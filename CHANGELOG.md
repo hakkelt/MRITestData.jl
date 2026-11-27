@@ -41,6 +41,12 @@ All notable changes to MRITestData.jl are documented here. The format follows
 
 ### Fixed
 
+- Range requests against pre-signed URLs retry transient failures. Synapse's S3 front
+  answers a fraction of valid range requests with 403 AccessDenied, so a CMRxRecon download
+  of many blocks almost always failed. A range request that fails with 403 or 5xx is now
+  repeated with exponential backoff, the pre-signed URL is renewed after every second
+  consecutive failure (it may also have expired), and the error is rethrown after 8 attempts.
+  USC Speech and M4Raw use the same retry loop and still renew an expired URL at once.
 - `load_raw` fills in a missing receiver dwell time. The USC Speech exporter leaves
   `sample_time_us = 0` in every profile header, which made `AcquisitionData(raw)` (and any
   other consumer of the trajectory) fail with `ArgumentError: range step cannot be zero`;
