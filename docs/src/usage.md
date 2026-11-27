@@ -359,11 +359,14 @@ acq   = AcquisitionData(raw)
 params = MRIReco.defaultRecoParams()
 params[:reco] = "multiCoil"
 
-# The ACS lines are in the same file, flagged ACQ_IS_PARALLEL_CALIBRATION.
-# AcquisitionData drops them from the imaging data; rebuild a calibration-only
-# acquisition (flag cleared) to estimate the sensitivity maps. Fall back to
-# self-calibration from the imaging data when no ACS lines are present.
-calib = [p for p in raw.profiles if flag_is_set(p, "ACQ_IS_PARALLEL_CALIBRATION")]
+# The ACS lines are in the same file: those that are also imaging lines are flagged
+# ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING, the others ACQ_IS_PARALLEL_CALIBRATION.
+# Rebuild a calibration-only acquisition (flag cleared) from both to estimate the
+# sensitivity maps. Fall back to self-calibration from the imaging data when no ACS
+# lines are present.
+is_acs(p) = flag_is_set(p, "ACQ_IS_PARALLEL_CALIBRATION") ||
+    flag_is_set(p, "ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING")
+calib = [p for p in raw.profiles if is_acs(p)]
 if !isempty(calib)
     clean = deepcopy(calib)
     foreach(p -> flag_remove!(p, "ACQ_IS_PARALLEL_CALIBRATION"), clean)

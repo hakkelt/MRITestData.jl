@@ -47,6 +47,16 @@ All notable changes to MRITestData.jl are documented here. The format follows
   repeated with exponential backoff, the pre-signed URL is renewed after every second
   consecutive failure (it may also have expired), and the error is rethrown after 8 attempts.
   USC Speech and M4Raw use the same retry loop and still renew an expired URL at once.
+- CMRxRecon-300 cine conversions place the `Calib` lines on the right phase-encode lines.
+  They are copies of imaging lines, found 2 lines above (`cine_lax`) or 1 line below
+  (`cine_sax`) the centered position the converter assumed, and were written as a second
+  profile on lines that already had one. The converter now finds the offset at which the
+  `Calib` lines equal the imaging lines, flags the overlapping imaging profiles
+  `ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING` and adds only the missing ACS lines as
+  `ACQ_IS_PARALLEL_CALIBRATION` profiles; ACS lines that hold no data in any slice of a
+  frame are left out. Converted files are named `<id>__mrd_v2.h5`, so conversions cached by
+  earlier versions are converted again. The `Calib` arrays of the T1/T2 mapping files
+  examined are not copies of imaging lines and are converted as before.
 - `load_raw` fills in a missing receiver dwell time. The USC Speech exporter leaves
   `sample_time_us = 0` in every profile header, which made `AcquisitionData(raw)` (and any
   other consumer of the trajectory) fail with `ArgumentError: range step cannot be zero`;

@@ -24,11 +24,10 @@ mkpath(outdir)
 function recon_sos(entry; reco = "direct")
     raw = load_raw(entry)
 
-    # Extract calibration profiles if any
-    calib_profiles = [p for p in raw.profiles if (p.head.flags & MRIFiles.ACQ_IS_PARALLEL_CALIBRATION) != 0]
+    # ACS profiles: calibration-only lines and imaging lines that are also ACS lines.
+    acs_flags = MRIFiles.ACQ_IS_PARALLEL_CALIBRATION | MRIFiles.ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING
+    calib_profiles = [p for p in raw.profiles if (p.head.flags & acs_flags) != 0]
 
-    # AcquisitionData(raw) drops the calib profiles because they are marked with ACQ_IS_PARALLEL_CALIBRATION.
-    # This is desired so that the main imaging data (with different phase) does not contain them.
     acq = AcquisitionData(raw)
 
     params = MRIReco.defaultRecoParams()

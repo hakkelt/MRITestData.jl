@@ -96,6 +96,113 @@ end
     @test length(raw.profiles) == length(acquired) * nz * nt
 end
 
+@testitem "CMRxRecon-300 calibration lines merged into the imaging grid (offline)" begin
+    using MRITestData
+    using MRITestData: _cmrxrecon_sampling_mask, _cmrxrecon_to_ismrmrd, _cmrxrecon_calib_offset
+    using MRIBase: MRIBase, ACQ_IS_PARALLEL_CALIBRATION, ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING
+
+    nx, ny, nc, nz, nt, ncal = 8, 24, 2, 2, 3, 6
+    full = randn(ComplexF64, nx, ny, nc, nz, nt)
+    acquired = 3:3:ny                      # R = 3, 1-based ky
+    k = zeros(ComplexF64, nx, ny, nc, nz, nt)
+    k[:, acquired, :, :, :] .= full[:, acquired, :, :, :]
+    k[:, :, :, 1, 3] .= 0                  # slice 1 has no data in frame 3
+    offset = 11                            # calib line j is ky j + 11, not centered (9)
+    @test offset != div(ny, 2) - div(ncal, 2)
+    c = full[:, (1:ncal) .+ offset, :, :, :]
+    c[:, :, :, :, 1] .= 0                  # no calibration data in frame 1
+    c[:, :, :, 2, 3] .= 0                  # nor for slice 2 in frame 3
+
+    @test _cmrxrecon_calib_offset(k, c) == offset
+
+    dest = tempname() * ".h5"
+    _cmrxrecon_to_ismrmrd(k, _cmrxrecon_sampling_mask(k), dest; calib_data = c)
+    raw = load_raw(dest)
+    key(p) = (Int(p.head.idx.kspace_encode_step_1) + 1, Int(p.head.idx.slice) + 1, Int(p.head.idx.contrast) + 1)
+    @test allunique(key.(raw.profiles))    # no line is written twice
+
+    is_cal(p) = p.head.flags & ACQ_IS_PARALLEL_CALIBRATION != 0
+    is_cai(p) = p.head.flags & ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING != 0
+    steps(pred, z, t) = sort([key(p)[1] for p in raw.profiles if pred(p) && key(p)[2:3] == (z, t)])
+    calib_kys = collect((1:ncal) .+ offset)                    # 12:17
+    # Every slice of a frame has the same steps; a frame's ACS lines are those any slice has.
+    for t in 1:nt, z in 1:nz
+        calib = t == 1 ? Int[] : calib_kys
+        @test steps(p -> !is_cal(p), z, t) == collect(acquired)
+        @test steps(is_cai, z, t) == intersect(acquired, calib)
+        @test steps(is_cal, z, t) == setdiff(calib, acquired)
+    end
+    @test !any(p -> is_cal(p) && is_cai(p), raw.profiles)
+    # calibration-only profiles carry the Calib data, merged ones the (identical) imaging data
+    for p in raw.profiles
+        ky, z, t = key(p)
+        expected = (z, t) == (1, 3) && !is_cal(p) || (z, t) == (2, 3) && is_cal(p) ?
+            zeros(ComplexF32, nx, nc) : ComplexF32.(full[:, ky, :, z, t])
+        @test p.data == expected
+    end
+
+    # MRIBase reads every slice of a contrast through the first slice's sampling pattern.
+    @test MRIBase.AcquisitionData(raw) isa MRIBase.AcquisitionData
+    acs = deepcopy([p for p in raw.profiles if is_cal(p) || is_cai(p)])
+    foreach(p -> (p.head.flags &= ~ACQ_IS_PARALLEL_CALIBRATION), acs)
+    @test MRIBase.AcquisitionData(MRIBase.RawAcquisitionData(raw.params, acs)) isa MRIBase.AcquisitionData
+end
+
+@testitem "CMRxRecon-300 calibration scan that is not a copy of imaging lines (offline)" begin
+    using MRITestData
+    using MRITestData: _cmrxrecon_sampling_mask, _cmrxrecon_to_ismrmrd, _cmrxrecon_calib_offset
+    using MRIBase: ACQ_IS_PARALLEL_CALIBRATION, ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING
+
+    nx, ny, nc, nz, nt, ncal = 8, 24, 2, 2, 3, 6
+    k = zeros(ComplexF64, nx, ny, nc, nz, nt)
+    k[:, 2:2:ny, :, :, :] .= randn(ComplexF64, nx, ny ÷ 2, nc, nz, nt)
+    c = randn(ComplexF64, nx, ncal, nc, nz, nt)
+    @test _cmrxrecon_calib_offset(k, c) === nothing
+
+    dest = tempname() * ".h5"
+    _cmrxrecon_to_ismrmrd(k, _cmrxrecon_sampling_mask(k), dest; calib_data = c)
+    raw = load_raw(dest)
+    cal = [p for p in raw.profiles if p.head.flags & ACQ_IS_PARALLEL_CALIBRATION != 0]
+    @test length(cal) == ncal * nz * nt
+    @test length(raw.profiles) == length(cal) + (ny ÷ 2) * nz * nt
+    @test !any(p -> p.head.flags & ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING != 0, raw.profiles)
+    lo = div(ny, 2) - div(ncal, 2)                             # 0-based first step
+    @test sort(unique(Int(p.head.idx.kspace_encode_step_1) for p in cal)) == collect(lo:(lo + ncal - 1))
+end
+
+@testitem "CMRxRecon-300 conversion is cached under a versioned name (offline)" begin
+    using MRITestData
+    using MRITestData: CACHE_DIR, cache_path, _write_meta, _sha256_hex, _CMRXRECON_ISMRMRD_VERSION
+    using MAT
+    using MRIBase: ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING
+
+    mktempdir() do tmp
+        old = CACHE_DIR[]
+        CACHE_DIR[] = tmp
+        try
+            e = first(list_datasets(CMRXRECON300; offline = true))
+            nx, ny, nc, nz, nt, ncal = 6, 12, 2, 1, 2, 4
+            full = randn(ComplexF64, nx, ny, nc, nz, nt)
+            k = zeros(ComplexF64, nx, ny, nc, nz, nt)
+            k[:, 1:2:ny, :, :, :] .= full[:, 1:2:ny, :, :, :]
+            path = cache_path(e)
+            mkpath(dirname(path))
+            matwrite(path, Dict("Recon_ks" => k, "Calib" => full[:, 5:8, :, :, :]))
+            _write_meta(e, path, _sha256_hex(path))
+            stem = first(splitext(path))
+            touch(stem * ".h5")            # a conversion cached under an older name is not reused
+
+            converted = MRITestData._ismrmrd_path(e.source, e)
+            @test converted == string(stem, "__mrd_v", _CMRXRECON_ISMRMRD_VERSION, ".h5")
+            raw = load_raw(e)
+            @test count(p -> p.head.flags & ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING != 0, raw.profiles) == 2 * nt
+            @test filesize(stem * ".h5") == 0
+        finally
+            CACHE_DIR[] = old
+        end
+    end
+end
+
 @testitem "CMRxRecon-300 zran random access (offline)" begin
     using MRITestData
     using MRITestData: Zran

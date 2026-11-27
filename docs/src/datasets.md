@@ -173,10 +173,17 @@ for the Training subjects.)
 **Reconstruction implication.** `load_raw` reads the true acquired-line pattern from the
 zero-fill pattern of `Recon_ks`, so the resulting `RawAcquisitionData` is correctly
 marked undersampled. A plain inverse FFT **aliases**; an artifact-free image needs
-parallel imaging (ESPIRiT / CG-SENSE) using the paired ACS. The ACS lines are written
-into the same ISMRMRD file, flagged `ACQ_IS_PARALLEL_CALIBRATION` and centred in the
-phase-encode extent; the calib file's coordinates are in `entry.locator["calib_path"]`
-(a transport detail, not DICOM metadata — kept out of `entry.extra`).
+parallel imaging (ESPIRiT / CG-SENSE) using the paired ACS, which is written into the same
+ISMRMRD file. In the cine files the `Calib` lines are copies of the central phase-encode
+lines of the same slice and frame: an imaging line that is also an ACS line is flagged
+`ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING`, and the ACS lines the R≈3 pattern skips are
+added as profiles flagged `ACQ_IS_PARALLEL_CALIBRATION`, so no line is written twice. In
+the T1/T2 mapping files examined (`TestSet/P111`) `Calib` is not a copy of imaging lines
+(it is the same for every weighting, and its 128 readout samples are not centered in the
+readout); it is written as `ACQ_IS_PARALLEL_CALIBRATION` profiles centered in the
+phase-encode extent, on the same steps as imaging lines, so remove those profiles before
+building an `AcquisitionData` from the imaging data. The calib file's coordinates are in `entry.locator["calib_path"]` (a
+transport detail, not DICOM metadata — kept out of `entry.extra`).
 
 **Series** — every subject has all four:
 
