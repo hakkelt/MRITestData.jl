@@ -156,6 +156,72 @@ function _cmrxrecon_profiles_with_calib(k, mb, c, offset::Int, nx, ny, nc, nz, n
     return profiles, counter
 end
 
+# Pearson correlation of the square-root energies of `ref` and `mov` over the positions
+# `i` (in `mov`'s non-zero support) whose shifted position `i + s` is marked in
+# `usable`, maximized over every shift `s` that keeps the whole support of `mov` inside
+# `ref`. Returns that `s`, or `nothing` when no shift has at least three usable positions
+# or every correlation is undefined (a constant profile).
+function _cmrxrecon_profile_shift(ref::AbstractVector, mov::AbstractVector, usable::AbstractVector{Bool})
+    support = findall(>(0), mov)
+    isempty(support) && return nothing
+    lo, hi = first(support), last(support)
+    best, best_s = -Inf, nothing
+    for s in (firstindex(ref) - lo):(lastindex(ref) - hi)
+        idx = [i for i in lo:hi if usable[i + s]]
+        length(idx) >= 3 || continue
+        a, b = sqrt.(ref[idx .+ s]), sqrt.(mov[idx])
+        da, db = a .- sum(a) / length(a), b .- sum(b) / length(b)
+        den = sqrt(sum(abs2, da) * sum(abs2, db))
+        den > 0 || continue
+        r = sum(da .* db) / den
+        r > best && ((best, best_s) = (r, s))
+    end
+    return best_s
+end
+
+_cmrxrecon_energy(a, dim) = vec(sum(abs2, a; dims = setdiff(1:ndims(a), dim)))
+
+# Readout shift `dx` and phase-encode offset `dy` that put a separately acquired
+# calibration array `c` (fewer phase-encode lines, possibly a shorter readout zero-padded
+# to the same length) on the grid of the imaging k-space `k`: calibration sample `x` of
+# line `j` belongs at readout sample `x + dx` of phase-encode step `j + dy`. Both are
+# found by matching energy profiles, since the k-space centre carries the most energy in
+# either scan: along the readout over all samples, along the phase-encode axis over the
+# lines the imaging data acquired. Where a profile gives no answer, the calibration block
+# is centered on that axis.
+function _cmrxrecon_calib_alignment(k::AbstractArray, c::AbstractArray)
+    ny, ncalib = size(k, 2), size(c, 2)
+    ex_k, ex_c = _cmrxrecon_energy(k, 1), _cmrxrecon_energy(c, 1)
+    ey_k, ey_c = _cmrxrecon_energy(k, 2), _cmrxrecon_energy(c, 2)
+    dx = something(_cmrxrecon_profile_shift(ex_k, ex_c, trues(length(ex_k))), 0)
+    dy = something(
+        _cmrxrecon_profile_shift(ey_k, ey_c, ey_k .> 0),
+        div(ny, 2) - div(ncalib, 2),
+    )
+    return dx, dy
+end
+
+# Frames of `k` ((nx, ny, nc, nz, nt)) that hold consecutive, non-overlapping
+# phase-encode ranges of one k-space: in every slice, the line ranges of its non-empty
+# frames follow one another along ky in frame order, and some slice has at least two
+# non-empty frames. A cine or mapping series repeats the sampled range in every frame,
+# so this pattern means the last axis is not the frame axis. Returns the ranges of the
+# first slice with two non-empty frames, or `nothing` when the layout is not of this kind.
+function _cmrxrecon_split_ky_ranges(k::AbstractArray)
+    ndims(k) == 5 && size(k, 5) >= 2 || return nothing
+    found = nothing
+    for z in axes(k, 4)
+        ranges = UnitRange{Int}[]
+        for t in axes(k, 5)
+            lines = findall(ky -> _cmrxrecon_nonzero_line(k, ky, z, t), axes(k, 2))
+            isempty(lines) || push!(ranges, first(lines):last(lines))
+        end
+        all(i -> last(ranges[i]) < first(ranges[i + 1]), 1:(length(ranges) - 1)) || return nothing
+        found === nothing && length(ranges) >= 2 && (found = ranges)
+    end
+    return found
+end
+
 # ── Builder + orchestration ─────────────────────────────────────────────────────
 
 """
@@ -170,9 +236,15 @@ as a FOV placeholder (encoding/recon size still reflect the true matrix dimensio
 When its lines are copies of imaging lines (`_cmrxrecon_calib_offset` finds the offset),
 they are merged into the imaging grid: imaging profiles on calibration lines are flagged
 `ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING` and only the calibration lines missing from the
-imaging data are added, flagged `ACQ_IS_PARALLEL_CALIBRATION`. Otherwise every calibration
-line is appended as an `ACQ_IS_PARALLEL_CALIBRATION` profile, centered in the phase-encode
-range.
+imaging data are added, flagged `ACQ_IS_PARALLEL_CALIBRATION`. Otherwise the calibration
+data is a separate scan: every calibration line is appended as an
+`ACQ_IS_PARALLEL_CALIBRATION` profile of the imaging readout length, its samples moved
+along the readout and its phase-encode steps chosen so that its k-space centre falls on
+the imaging data's (`_cmrxrecon_calib_alignment`).
+
+Throws an `ArgumentError` when the frames of `k` hold consecutive phase-encode ranges of
+one k-space (`_cmrxrecon_split_ky_ranges`) instead of repeating the sampled range, as
+no frame of such a file is an image on its own.
 """
 function _cmrxrecon_to_ismrmrd(
         k::AbstractArray,
@@ -185,6 +257,15 @@ function _cmrxrecon_to_ismrmrd(
     )
     k5 = _cmrxrecon_as5d(k)
     nx, ny, nc, nz, nt = size(k5)
+    split = _cmrxrecon_split_ky_ranges(k5)
+    split === nothing || throw(
+        ArgumentError(
+            "the $nt frames of this $(size(k5)) k-space hold consecutive phase-encode " *
+                "ranges of one k-space (lines $(join(split, ", ")) in the first slice) " *
+                "instead of repeating the sampled range: the file does not follow the " *
+                "(kx, ky, coil, slice, frame) layout",
+        ),
+    )
     mb = _cmrxrecon_mask3(mask, nx, ny)
     nmt = size(mb, 3)
     (nmt == 1 || nmt == nt) || error("mask has $nmt frames, incompatible with k-space $nt frames")
@@ -207,10 +288,15 @@ function _cmrxrecon_to_ismrmrd(
             "calibration array $(size(c5)) is incompatible with k-space $(size(k5)): " *
                 "readout (nx) and channel (nc) dimensions must match",
         )
-        # Center the ACS lines within the full phase-encode extent of the imaging k-space.
-        lo = div(ny, 2) - div(ncalib, 2) + 1
+        dx, dy = _cmrxrecon_calib_alignment(k5, c5)
+        (0 <= dy && ncalib + dy <= ny) || error(
+            "calibration lines 1:$ncalib at phase-encode offset $dy fall outside the $ny imaging lines",
+        )
+        c_aligned = zeros(eltype(c5), size(c5))
+        rows = max(1, 1 - dx):min(nx, nx - dx)
+        c_aligned[rows .+ dx, :, :, :, :] .= @view c5[rows, :, :, :, :]
         calib_mb = _cmrxrecon_mask3(trues(ncx, ncalib), ncx, ncalib)
-        c_profiles, _ = _cmrxrecon_cartesian_profiles(c5, calib_mb, ncx, ny, ncc, ncz, nct, 1; ky_offset = lo - 1, flags = MRIFiles.ACQ_IS_PARALLEL_CALIBRATION, start_counter = counter)
+        c_profiles, _ = _cmrxrecon_cartesian_profiles(c_aligned, calib_mb, ncx, ny, ncc, ncz, nct, 1; ky_offset = dy, flags = MRIFiles.ACQ_IS_PARALLEL_CALIBRATION, start_counter = counter)
         append!(profiles, c_profiles)
     end
 
@@ -244,7 +330,7 @@ end
 
 # Version of the `.mat` → ISMRMRD conversion, part of the converted file's name so that a
 # converter change which alters the output is not hidden by files an older version cached.
-const _CMRXRECON_ISMRMRD_VERSION = 2
+const _CMRXRECON_ISMRMRD_VERSION = 3
 
 # Resolve (building + caching if needed) the ISMRMRD `.h5` for a CMRxRecon entry. The
 # converted file lives next to the cached `.mat` (same name, `__mrd_v<version>.h5`

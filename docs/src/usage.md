@@ -407,7 +407,7 @@ and modality and was verified to succeed on all of them:
 | Source / modality | Example recon dimensions `[x, y, z, echo, coil, rep]` |
 | --- | --- |
 | CMRxRecon-300 Cine SAX | `(512, 162, 6, 24, 30, 1)` — 6 slices × 24 frames, 30 coils |
-| CMRxRecon-300 Cine LAX | `(448, 168, 19, 4, 30, 1)` |
+| CMRxRecon-300 Cine LAX | `(448, 204, 3, 19, 30, 1)` — 3 views × 19 frames (`TrainingSet/P001`) |
 | CMRxRecon-300 T1 / T2 map | `(512, 144, 5, 9, 30, 1)` / `(384, 116, 5, 3, 30, 1)` — echo axis = weightings |
 | CMRxRecon2024 Cine / Mapping | `(416, 168, 1, 12, 10, 1)` / `(384, 116, 5, 3, 10, 1)` — 10 virtual coils |
 | CMRxRecon2024 Aorta / Tagging / Flow2d | `(416, 168, 2, 12, 10, 1)` / `(448, 180, 3, 12, 10, 1)` / `(384, 144, 2, 12, 10, 1)` |

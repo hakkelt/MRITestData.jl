@@ -54,9 +54,20 @@ All notable changes to MRITestData.jl are documented here. The format follows
   `Calib` lines equal the imaging lines, flags the overlapping imaging profiles
   `ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING` and adds only the missing ACS lines as
   `ACQ_IS_PARALLEL_CALIBRATION` profiles; ACS lines that hold no data in any slice of a
-  frame are left out. Converted files are named `<id>__mrd_v2.h5`, so conversions cached by
-  earlier versions are converted again. The `Calib` arrays of the T1/T2 mapping files
-  examined are not copies of imaging lines and are converted as before.
+  frame are left out. Converted files carry the converter version in their name
+  (`<id>__mrd_v<N>.h5`), so conversions cached by earlier versions are converted again.
+- CMRxRecon-300 T1/T2 mapping conversions place the `Calib` scan at the k-space centre.
+  It is a separate reference scan with the imaging scan's k-space spacing, whose 128
+  readout samples were stored 137 (T1) or 95 (T2) samples before the imaging readout
+  centre, where consumers found zeros. The converter now moves the calibration samples
+  along the readout and chooses its phase-encode steps where the readout and phase-encode
+  energy profiles of the two scans match best (within 2 lines of the centered position in
+  the files examined, a difference that only adds a phase ramp to calibration). Converted
+  files are named `<id>__mrd_v3.h5`.
+- CMRxRecon-300 files whose frames hold consecutive phase-encode ranges of one k-space
+  (some Cine LAX files, e.g. `TrainingSet/P003`, shaped as 20 "slices" × 4 "frames" whose
+  lines stop at line 96 of 132) are refused with an `ArgumentError` instead of being
+  converted into frames that each hold a quarter of k-space.
 - `load_raw` fills in a missing receiver dwell time. The USC Speech exporter leaves
   `sample_time_us = 0` in every profile header, which made `AcquisitionData(raw)` (and any
   other consumer of the trajectory) fail with `ArgumentError: range step cannot be zero`;

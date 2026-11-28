@@ -138,9 +138,14 @@ ISMRMRD file and caches it next to the raw download:
   the imaging profiles on ACS lines are flagged `ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING`
   and the remaining ACS lines are added flagged `ACQ_IS_PARALLEL_CALIBRATION`, the same
   steps for every slice of a frame (MRIBase's `AcquisitionData` reads all slices of a
-  contrast through the first slice's sampling pattern); otherwise (the mapping files) every
-  ACS line is added flagged `ACQ_IS_PARALLEL_CALIBRATION`, centered in the phase-encode
-  extent;
+  contrast through the first slice's sampling pattern); otherwise (the mapping files, a
+  separate reference scan) every ACS line is added flagged `ACQ_IS_PARALLEL_CALIBRATION`,
+  shifted along the readout and placed on the phase-encode steps at which its readout and
+  phase-encode energy profiles best match the imaging data's
+  (`_cmrxrecon_calib_alignment`);
+- k-space whose frames hold consecutive phase-encode ranges of one k-space instead of
+  repeating the sampled range (`_cmrxrecon_split_ky_ranges`; some CMRxRecon-300 Cine LAX
+  files) is refused with an `ArgumentError`;
 - the converted file is named `<id>__mrd_v<N>.h5`; `_CMRXRECON_ISMRMRD_VERSION` (`N`) is
   bumped whenever a converter change alters the output, so files cached by an older
   version are converted again;
