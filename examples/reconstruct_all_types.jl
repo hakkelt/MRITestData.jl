@@ -202,14 +202,14 @@ let d3 = list_datasets(CMRXRECON300; offline = true)
             ("Cine SAX", "CMRxRecon300 Cine SAX"), ("Cine LAX", "CMRxRecon300 Cine LAX"),
             ("T1map", "CMRxRecon300 T1 map"), ("T2map", "CMRxRecon300 T2 map"),
         )
-        add!(lbl, smallest(filter(x -> get(x.extra, "modality", "") == mod, d3)))
+        add!(lbl, smallest(filter(x -> startswith(x.name, "CMRxRecon-300 $mod "), d3)))
     end
 end
 
 # CMRxRecon2024 — Cine, Mapping, Aorta, Tagging, Flow2d, BlackBlood.
 let d2 = list_datasets(CMRXRECON2024; offline = true)
     for mod in ("Cine", "Mapping", "Aorta", "Tagging", "Flow2d", "BlackBlood")
-        add!("CMRxRecon2024 $mod", smallest(filter(x -> get(x.extra, "modality", "") == mod, d2)))
+        add!("CMRxRecon2024 $mod", smallest(filter(x -> startswith(x.name, "CMRxRecon2024 $mod "), d2)))
     end
 end
 
