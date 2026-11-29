@@ -114,18 +114,21 @@ function _fetch_dataset(::CMRxRecon300, e::DatasetEntry, dest::AbstractString; p
     isempty(cps) && error("empty checkpoint index for $(set); regenerate $(spec.index_path)")
     ck = Zran.nearest_checkpoint(cps, data_offset)
 
-    # Presigned S3 URLs are per-fragment and valid for a while, so re-presign only when the
-    # stream crosses into a new fragment rather than on every range request.
+    # Presigned S3 URLs are per-fragment and valid for 900 s, so presign when the stream
+    # crosses into a new fragment, and again when a range request keeps failing.
     cur_frag = Ref(-1)
     url = Ref("")
+    presign! = () -> (url[] = _synapse_presigned_url(_cmrx300_entity_id(ordered, cur_frag[]), token))
     read_block = function (pos::Int)
         frag = div(pos, chunk)
         within = pos - frag * chunk
         if frag != cur_frag[]
-            url[] = _synapse_presigned_url(_cmrx300_entity_id(ordered, frag), token)
             cur_frag[] = frag
+            presign!()
         end
-        return _download_range(url[], within, min(within + _RANGE_BLOCK_BYTES - 1, chunk - 1))
+        return _download_range_retrying(
+            url[], presign!, within, min(within + _RANGE_BLOCK_BYTES - 1, chunk - 1),
+        )
     end
 
     bytes = _zran_extract(e, ck, data_offset - ck.unc_off, size, read_block; progress = progress)

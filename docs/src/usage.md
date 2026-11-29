@@ -359,11 +359,14 @@ acq   = AcquisitionData(raw)
 params = MRIReco.defaultRecoParams()
 params[:reco] = "multiCoil"
 
-# The ACS lines are in the same file, flagged ACQ_IS_PARALLEL_CALIBRATION.
-# AcquisitionData drops them from the imaging data; rebuild a calibration-only
-# acquisition (flag cleared) to estimate the sensitivity maps. Fall back to
-# self-calibration from the imaging data when no ACS lines are present.
-calib = [p for p in raw.profiles if flag_is_set(p, "ACQ_IS_PARALLEL_CALIBRATION")]
+# The ACS lines are in the same file: those that are also imaging lines are flagged
+# ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING, the others ACQ_IS_PARALLEL_CALIBRATION.
+# Rebuild a calibration-only acquisition (flag cleared) from both to estimate the
+# sensitivity maps. Fall back to self-calibration from the imaging data when no ACS
+# lines are present.
+is_acs(p) = flag_is_set(p, "ACQ_IS_PARALLEL_CALIBRATION") ||
+    flag_is_set(p, "ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING")
+calib = [p for p in raw.profiles if is_acs(p)]
 if !isempty(calib)
     clean = deepcopy(calib)
     foreach(p -> flag_remove!(p, "ACQ_IS_PARALLEL_CALIBRATION"), clean)
@@ -404,7 +407,7 @@ and modality and was verified to succeed on all of them:
 | Source / modality | Example recon dimensions `[x, y, z, echo, coil, rep]` |
 | --- | --- |
 | CMRxRecon-300 Cine SAX | `(512, 162, 6, 24, 30, 1)` — 6 slices × 24 frames, 30 coils |
-| CMRxRecon-300 Cine LAX | `(448, 168, 19, 4, 30, 1)` |
+| CMRxRecon-300 Cine LAX | `(448, 204, 3, 19, 30, 1)` — 3 views × 19 frames (`TrainingSet/P001`) |
 | CMRxRecon-300 T1 / T2 map | `(512, 144, 5, 9, 30, 1)` / `(384, 116, 5, 3, 30, 1)` — echo axis = weightings |
 | CMRxRecon2024 Cine / Mapping | `(416, 168, 1, 12, 10, 1)` / `(384, 116, 5, 3, 10, 1)` — 10 virtual coils |
 | CMRxRecon2024 Aorta / Tagging / Flow2d | `(416, 168, 2, 12, 10, 1)` / `(448, 180, 3, 12, 10, 1)` / `(384, 144, 2, 12, 10, 1)` |

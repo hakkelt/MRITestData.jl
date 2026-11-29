@@ -181,20 +181,66 @@ function _finalize_download(e::DatasetEntry, dest::AbstractString, bytes::Abstra
     return _finalize_part(e, dest, tmp)
 end
 
+# Range requests that fail with one of these may succeed when repeated: S3 behind
+# CloudFront (Synapse) answers a fraction of valid pre-signed range requests with 403
+# AccessDenied, and 5xx are server-side failures.
+_is_transient_http(err) =
+    err isa Downloads.RequestError &&
+    (err.response.status == 403 || 500 <= err.response.status <= 599)
+
+# Attempts per range request, the backoff before the second one (doubled after each
+# further failure), and how many consecutive transient failures trigger a fresh URL.
+const _RANGE_ATTEMPTS = 8
+const _RANGE_BACKOFF_SECONDS = 0.5
+const _RANGE_RESOLVE_EVERY = 2
+
+# Fetch the byte range [so, eo] starting from `url`, retrying transient failures.
+# `resolve()` returns a fresh URL; it is called at once when `is_expiry(err)` recognises
+# an expired pre-signed URL, and after every `resolve_every` consecutive transient failures
+# otherwise, since a pre-signed URL may also expire while a download is in progress
+# (Synapse's after 900 s, answered with 403 like a transient failure). Transient failures
+# wait `backoff * 2^(k-1)` seconds before the k-th retry. After `attempts` failed requests
+# the last error is rethrown; errors that are neither transient nor expiry are rethrown at
+# once. `fetch` and `pause` stand in for `_download_range` and `sleep` in tests.
+function _download_range_retrying(
+        url::AbstractString, resolve, so::Int, eo::Int;
+        is_expiry = Returns(false),
+        on_progress::Union{Nothing, Function} = nothing,
+        attempts::Int = _RANGE_ATTEMPTS,
+        backoff::Real = _RANGE_BACKOFF_SECONDS,
+        resolve_every::Int = _RANGE_RESOLVE_EVERY,
+        fetch = _download_range,
+        pause = sleep,
+    )::Vector{UInt8}
+    attempts >= 1 || throw(ArgumentError("attempts must be at least 1, got $attempts"))
+    transient = 0
+    for attempt in 1:attempts
+        try
+            return fetch(url, so, eo; on_progress = on_progress)
+        catch err
+            expired = is_expiry(err)
+            expired || _is_transient_http(err) || rethrow()
+            attempt == attempts && rethrow()
+            if expired
+                transient = 0
+            else
+                transient += 1
+                pause(backoff * 2.0^(transient - 1))
+            end
+            if expired || transient % resolve_every == 0
+                url = resolve()
+            end
+        end
+    end
+    return error("unreachable")   # every iteration returns or rethrows
+end
+
 # Fetch the byte range [so, eo] from a URL that must be resolved just in time and may
 # expire mid-flight (figshare / Zenodo redirect to a short-lived pre-signed URL).
 # `resolve()` returns a fresh URL; `is_expiry(err)` recognises the expiry response.
-function _download_range_resolving(
-        resolve, is_expiry, so::Int, eo::Int;
-        on_progress::Union{Nothing, Function} = nothing,
-    )::Vector{UInt8}
-    url = resolve()
-    return try
-        _download_range(url, so, eo; on_progress = on_progress)
-    catch err
-        is_expiry(err) || rethrow(err)
-        _download_range(resolve(), so, eo; on_progress = on_progress)
-    end
+# Keyword arguments are passed on to `_download_range_retrying`.
+function _download_range_resolving(resolve, is_expiry, so::Int, eo::Int; kwargs...)::Vector{UInt8}
+    return _download_range_retrying(resolve(), resolve, so, eo; is_expiry = is_expiry, kwargs...)
 end
 
 # Recover the member's ZIP coordinates from a catalog entry's `locator`.

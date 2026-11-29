@@ -173,10 +173,25 @@ for the Training subjects.)
 **Reconstruction implication.** `load_raw` reads the true acquired-line pattern from the
 zero-fill pattern of `Recon_ks`, so the resulting `RawAcquisitionData` is correctly
 marked undersampled. A plain inverse FFT **aliases**; an artifact-free image needs
-parallel imaging (ESPIRiT / CG-SENSE) using the paired ACS. The ACS lines are written
-into the same ISMRMRD file, flagged `ACQ_IS_PARALLEL_CALIBRATION` and centred in the
-phase-encode extent; the calib file's coordinates are in `entry.locator["calib_path"]`
-(a transport detail, not DICOM metadata — kept out of `entry.extra`).
+parallel imaging (ESPIRiT / CG-SENSE) using the paired ACS, which is written into the same
+ISMRMRD file. In the cine files the `Calib` lines are copies of the central phase-encode
+lines of the same slice and frame: an imaging line that is also an ACS line is flagged
+`ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING`, and the ACS lines the R≈3 pattern skips are
+added as profiles flagged `ACQ_IS_PARALLEL_CALIBRATION`, so no line is written twice. In
+the T1/T2 mapping files examined (`TestSet/P111`) `Calib` is a separate reference scan,
+not a copy of imaging lines: it is the same for every weighting, has the imaging scan's
+k-space spacing, and holds a 128-sample readout stored away from the readout centre. It is
+written as `ACQ_IS_PARALLEL_CALIBRATION` profiles of the imaging readout length, moved
+along the readout and placed on the phase-encode steps that put its k-space centre on the
+imaging data's (matched by energy profile), on the same steps as imaging lines, so remove
+those profiles before building an `AcquisitionData` from the imaging data.
+
+Some Cine LAX files (`TrainingSet/P003` and `ValidationSet/P023` among them, both far
+smaller than the other LAX files) do not follow the `(kx, ky, coils, slices, frames)`
+layout: their last axis splits one k-space into 4 consecutive phase-encode ranges, and the
+lines stop short of the k-space edge on one side (line 96 of 132, or of 168). `load_raw`
+refuses them with an `ArgumentError` instead of reading each range as a frame. The calib file's coordinates are in `entry.locator["calib_path"]` (a
+transport detail, not DICOM metadata — kept out of `entry.extra`).
 
 **Series** — every subject has all four:
 

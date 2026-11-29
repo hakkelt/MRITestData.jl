@@ -158,10 +158,13 @@ entry = first(list_datasets(CMRXRECON300; offline = true))   # R ≈ 3, ships AC
 raw   = load_raw(entry)
 acq   = AcquisitionData(raw)
 
-# CMRxRecon-300 writes the ACS lines into the same file, flagged
-# ACQ_IS_PARALLEL_CALIBRATION. AcquisitionData drops them from the imaging data;
-# rebuild a calibration-only acquisition (flag cleared) to estimate the maps.
-calib = [p for p in raw.profiles if flag_is_set(p, "ACQ_IS_PARALLEL_CALIBRATION")]
+# CMRxRecon-300 writes the ACS lines into the same file: those that are also imaging
+# lines are flagged ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING, the others
+# ACQ_IS_PARALLEL_CALIBRATION. Build a calibration-only acquisition from both
+# (flag cleared) to estimate the maps.
+is_acs(p) = flag_is_set(p, "ACQ_IS_PARALLEL_CALIBRATION") ||
+    flag_is_set(p, "ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING")
+calib = deepcopy([p for p in raw.profiles if is_acs(p)])
 for p in calib; flag_remove!(p, "ACQ_IS_PARALLEL_CALIBRATION"); end
 acq_calib = AcquisitionData(RawAcquisitionData(raw.params, calib))
 

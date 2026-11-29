@@ -95,19 +95,23 @@ function _fetch_fragment_bytes(
     )::Vector{UInt8}
     # The common case is a single fragment; returning its buffer directly avoids copying a
     # multi-hundred-MB member, so only the multi-fragment path stitches.
-    url = _synapse_presigned_url(_cmrxrecon_entity_id(spec, parts, sf), token)
+    presign(frag) = () -> _synapse_presigned_url(_cmrxrecon_entity_id(spec, parts, frag), token)
     if sf == ef
-        return _download_range(url, so, eo; on_progress = (_rng_total, now) -> update(now))
+        return _download_range_resolving(
+            presign(sf), Returns(false), so, eo; on_progress = (_rng_total, now) -> update(now),
+        )
     end
 
     buf = UInt8[]
     sizehint!(buf, total)
     done = Ref(0)
     for frag in sf:ef
-        frag == sf || (url = _synapse_presigned_url(_cmrxrecon_entity_id(spec, parts, frag), token))
         rstart = frag == sf ? so : 0
         rend = frag == ef ? eo : chunk_size - 1
-        chunk = _download_range(url, rstart, rend; on_progress = (_rng_total, now) -> update(done[] + Int(now)))
+        chunk = _download_range_resolving(
+            presign(frag), Returns(false), rstart, rend;
+            on_progress = (_rng_total, now) -> update(done[] + Int(now)),
+        )
         append!(buf, chunk)
         done[] += length(chunk)
         update(done[])
