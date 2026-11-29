@@ -6,6 +6,55 @@ All notable changes to MRITestData.jl are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.2]
+
+### Fixed
+
+- Range requests against pre-signed URLs retry transient failures. Synapse's S3 front
+  answers a fraction of valid range requests with 403 AccessDenied, so a CMRxRecon download
+  of many blocks almost always failed. A range request that fails with 403 or 5xx is now
+  repeated with exponential backoff, the pre-signed URL is renewed after every second
+  consecutive failure (it may also have expired), and the error is rethrown after 8 attempts.
+  USC Speech and M4Raw use the same retry loop and still renew an expired URL at once.
+- CMRxRecon-300 cine conversions place the `Calib` lines on the right phase-encode lines.
+  They are copies of imaging lines, found 2 lines above (`cine_lax`) or 1 line below
+  (`cine_sax`) the centered position the converter assumed, and were written as a second
+  profile on lines that already had one. The converter now finds the offset at which the
+  `Calib` lines equal the imaging lines, flags the overlapping imaging profiles
+  `ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING` and adds only the missing ACS lines as
+  `ACQ_IS_PARALLEL_CALIBRATION` profiles; ACS lines that hold no data in any slice of a
+  frame are left out. Converted files carry the converter version in their name
+  (`<id>__mrd_v<N>.h5`), so conversions cached by earlier versions are converted again.
+- CMRxRecon-300 T1/T2 mapping conversions place the `Calib` scan at the k-space centre.
+  It is a separate reference scan with the imaging scan's k-space spacing, whose 128
+  readout samples were stored 137 (T1) or 95 (T2) samples before the imaging readout
+  centre, where consumers found zeros. The converter now moves the calibration samples
+  along the readout and chooses its phase-encode steps where the readout and phase-encode
+  energy profiles of the two scans match best (within 2 lines of the centered position in
+  the files examined, a difference that only adds a phase ramp to calibration). Converted
+  files are named `<id>__mrd_v3.h5`.
+- CMRxRecon-300 files whose frames hold consecutive phase-encode ranges of one k-space
+  (some Cine LAX files, e.g. `TrainingSet/P003`, shaped as 20 "slices" × 4 "frames" whose
+  lines stop at line 96 of 132) are refused with an `ArgumentError` instead of being
+  converted into frames that each hold a quarter of k-space.
+
+## [0.1.1]
+
+### Fixed
+
+- `load_raw` fills in a missing receiver dwell time. The USC Speech exporter leaves
+  `sample_time_us = 0` in every profile header, which made `AcquisitionData(raw)` (and any
+  other consumer of the trajectory) fail with `ArgumentError: range step cannot be zero`;
+  the dwell time is now recovered from the sequence's `trajectoryDescription` (4 µs for the
+  2drt spirals: 2520 µs of readout over 630 samples). Non-Cartesian files whose header does
+  not imply a dwell time warn instead of failing later.
+
+## [0.1.0]
+
+- Initial development version: `MRIDATA`, `OCMR_SOURCE`, `CMRXRECON2024`, `CMRXRECON300`,
+  `USC_SPEECH`, `M4RAW` sources; self-updating catalog; Scratch-backed download cache;
+  `load_raw` → `RawAcquisitionData`; `mridata-browser` terminal app.
+
 ### Added
 
 - fastMRI source (`FASTMRI`): knee, brain, prostate and breast multi-coil k-space,
@@ -38,45 +87,3 @@ All notable changes to MRITestData.jl are documented here. The format follows
 - `RawAcquisitionData` documentation links now point at the MRIReco.jl raw-data page;
   `MRIBase` is no longer referenced in the README/docs. The OCMR ECG-header workaround
   is no longer called out in user-facing docs (the code still applies it).
-
-### Fixed
-
-- Range requests against pre-signed URLs retry transient failures. Synapse's S3 front
-  answers a fraction of valid range requests with 403 AccessDenied, so a CMRxRecon download
-  of many blocks almost always failed. A range request that fails with 403 or 5xx is now
-  repeated with exponential backoff, the pre-signed URL is renewed after every second
-  consecutive failure (it may also have expired), and the error is rethrown after 8 attempts.
-  USC Speech and M4Raw use the same retry loop and still renew an expired URL at once.
-- CMRxRecon-300 cine conversions place the `Calib` lines on the right phase-encode lines.
-  They are copies of imaging lines, found 2 lines above (`cine_lax`) or 1 line below
-  (`cine_sax`) the centered position the converter assumed, and were written as a second
-  profile on lines that already had one. The converter now finds the offset at which the
-  `Calib` lines equal the imaging lines, flags the overlapping imaging profiles
-  `ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING` and adds only the missing ACS lines as
-  `ACQ_IS_PARALLEL_CALIBRATION` profiles; ACS lines that hold no data in any slice of a
-  frame are left out. Converted files carry the converter version in their name
-  (`<id>__mrd_v<N>.h5`), so conversions cached by earlier versions are converted again.
-- CMRxRecon-300 T1/T2 mapping conversions place the `Calib` scan at the k-space centre.
-  It is a separate reference scan with the imaging scan's k-space spacing, whose 128
-  readout samples were stored 137 (T1) or 95 (T2) samples before the imaging readout
-  centre, where consumers found zeros. The converter now moves the calibration samples
-  along the readout and chooses its phase-encode steps where the readout and phase-encode
-  energy profiles of the two scans match best (within 2 lines of the centered position in
-  the files examined, a difference that only adds a phase ramp to calibration). Converted
-  files are named `<id>__mrd_v3.h5`.
-- CMRxRecon-300 files whose frames hold consecutive phase-encode ranges of one k-space
-  (some Cine LAX files, e.g. `TrainingSet/P003`, shaped as 20 "slices" × 4 "frames" whose
-  lines stop at line 96 of 132) are refused with an `ArgumentError` instead of being
-  converted into frames that each hold a quarter of k-space.
-- `load_raw` fills in a missing receiver dwell time. The USC Speech exporter leaves
-  `sample_time_us = 0` in every profile header, which made `AcquisitionData(raw)` (and any
-  other consumer of the trajectory) fail with `ArgumentError: range step cannot be zero`;
-  the dwell time is now recovered from the sequence's `trajectoryDescription` (4 µs for the
-  2drt spirals: 2520 µs of readout over 630 samples). Non-Cartesian files whose header does
-  not imply a dwell time warn instead of failing later.
-
-## [0.1.0]
-
-- Initial development version: `MRIDATA`, `OCMR_SOURCE`, `CMRXRECON2024`, `CMRXRECON300`,
-  `USC_SPEECH`, `M4RAW` sources; self-updating catalog; Scratch-backed download cache;
-  `load_raw` → `RawAcquisitionData`; `mridata-browser` terminal app.
