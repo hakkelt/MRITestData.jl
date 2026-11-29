@@ -1,7 +1,6 @@
 @testitem "range download retries transient HTTP failures (offline)" begin
     using MRITestData
-    using MRITestData: _download_range_retrying, _download_range_resolving
-    using Downloads
+    using MRITestData: _download_range_retrying, _download_range_resolving, Downloads
 
     http_error(status) = Downloads.RequestError(
         "https://example.invalid/x", 0, "HTTP/1.1 $status",
