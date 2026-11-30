@@ -77,7 +77,7 @@ function _cmrx300_entry(row, col; base_id::String)
         file_format = :matlab_v73,
         approx_size_bytes = size,
         url = "",
-        extra = Dict{String, Any}(),
+        extra = _cmrx300_extra(base_id, series.orientation, size),
         locator = locator,
     )
 end
@@ -118,10 +118,66 @@ function _cmrx300_entries(path::AbstractString)
     return entries
 end
 
+function _cmrx300_extra(base_id, orientation, size)
+    extra = Dict{String, Any}()
+    mark = _cmrx300_split_ky_mark(base_id, orientation, size)
+    mark === nothing || (extra["split_ky_frames"] = mark)
+    return extra
+end
+
 function _catalog_entries(::CMRxRecon300; offline::Bool = false)
     entries = DatasetEntry[]
     for set in _CMRX300_SETS
         append!(entries, _cached_index_entries(_cmrx300_map_path(set), _cmrx300_entries))
+    end
+    _cmrx300_mark_possible_duplicates!(entries)
+    return entries
+end
+
+extra_schema(::CMRxRecon300) = Dict(
+    "split_ky_frames" => "Cine LAX file whose last axis holds consecutive, truncated " *
+        "phase-encode ranges of one k-space instead of frames, which `load_raw` refuses: " *
+        "\"inspected\" when its arrays were checked, \"inferred from size\" for the " *
+        "unchecked `_ks` files under 150 MB; absent otherwise",
+    "possible_duplicate_of" => "ids of entries in other sets whose `_ks` and `_calib` " *
+        "files have the same byte sizes as this entry's: possibly the same scan, not " *
+        "compared by content",
+)
+
+# Cine LAX entries whose `_ks` file was loaded and found to hold consecutive phase-encode
+# ranges of one k-space on its last axis (`_cmrxrecon_split_ky_ranges`).
+const _CMRX300_SPLIT_KY_INSPECTED = Set(
+    [
+        "TrainingSet/P003/cine_lax",
+        "TrainingSet/P073/cine_lax",
+        "TrainingSet/P100/cine_lax",
+        "ValidationSet/P023/cine_lax",
+    ]
+)
+
+# Every Cine LAX `_ks` file inspected below this size has the split layout and the one
+# inspected above it (`TrainingSet/P001`, 318 MB) the regular one, so the unchecked files
+# below it are marked as likely split.
+const _CMRX300_SPLIT_KY_MAX_BYTES = 150_000_000
+
+function _cmrx300_split_ky_mark(id::AbstractString, orientation, size::Integer)
+    id in _CMRX300_SPLIT_KY_INSPECTED && return "inspected"
+    orientation === :long_axis && size < _CMRX300_SPLIT_KY_MAX_BYTES && return "inferred from size"
+    return nothing
+end
+
+# Records in `extra["possible_duplicate_of"]` the ids of the entries of other sets with the
+# same series and the same `_ks` and `_calib` byte sizes. Writing the same value again on
+# a later call leaves the memoised entries unchanged.
+function _cmrx300_mark_possible_duplicates!(entries::AbstractVector{DatasetEntry})
+    groups = Dict{Tuple{String, Int, Any}, Vector{DatasetEntry}}()
+    for e in entries
+        key = (String(e.locator["mat_file"]), Int(e.locator["size"]), get(e.locator, "calib_size", nothing))
+        push!(get!(groups, key, DatasetEntry[]), e)
+    end
+    for group in values(groups), e in group
+        others = [o.id for o in group if get(o.locator, "set", nothing) != get(e.locator, "set", nothing)]
+        isempty(others) || (e.extra["possible_duplicate_of"] = join(sort!(others), ", "))
     end
     return entries
 end

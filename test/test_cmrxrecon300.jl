@@ -54,6 +54,37 @@
         @test !isempty(query(; sources = CMRXRECON300, text = "cine", offline = true))
     end
 
+    @testset "Cine LAX files with split phase-encode ranges are marked" begin
+        es = list_datasets(CMRXRECON300; offline = true)
+        byid = Dict(e.id => e for e in es)
+        @test byid["TrainingSet/P003/cine_lax"].extra["split_ky_frames"] == "inspected"
+        @test byid["ValidationSet/P023/cine_lax"].extra["split_ky_frames"] == "inspected"
+        @test byid["TestSet/P048/cine_lax"].extra["split_ky_frames"] == "inferred from size"
+        @test !haskey(byid["TrainingSet/P001/cine_lax"].extra, "split_ky_frames")
+        marked = filter(e -> haskey(e.extra, "split_ky_frames"), es)
+        @test all(e -> e.orientation === :long_axis, marked)
+        @test all(e -> e.approx_size_bytes < 150_000_000, marked)
+        @test haskey(MRITestData.extra_schema(CMRXRECON300), "split_ky_frames")
+        kept = query(; sources = CMRXRECON300, orientation = :long_axis, split_ky_frames = nothing, offline = true)
+        @test length(kept) + length(marked) == count(e -> e.orientation === :long_axis, es)
+        @test all(e -> e.approx_size_bytes >= 150_000_000, kept)
+    end
+
+    @testset "entries with same-size files in other sets are noted" begin
+        es = list_datasets(CMRXRECON300; offline = true)
+        byid = Dict(e.id => e for e in es)
+        @test byid["TrainingSet/P003/t1map"].extra["possible_duplicate_of"] == "TestSet/P048/t1map"
+        @test byid["DemoData/P001/cine_lax"].extra["possible_duplicate_of"] ==
+            "TestSet/P046/cine_lax, TrainingSet/P001/cine_lax"
+        @test !haskey(byid["TestSet/P111/t1map"].extra, "possible_duplicate_of")
+        for e in es, id in split(get(e.extra, "possible_duplicate_of", ""), ", "; keepempty = false)
+            o = byid[id]
+            @test o.locator["set"] != e.locator["set"]
+            @test o.locator["size"] == e.locator["size"]
+            @test get(o.locator, "calib_size", nothing) == get(e.locator, "calib_size", nothing)
+        end
+    end
+
     @testset "cache file restores the .mat extension on the id" begin
         e = list_datasets(CMRXRECON300; offline = true)[1]
         @test !endswith(e.id, ".mat")
