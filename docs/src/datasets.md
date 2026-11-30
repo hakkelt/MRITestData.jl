@@ -181,7 +181,8 @@ added as profiles flagged `ACQ_IS_PARALLEL_CALIBRATION`, so no line is written t
 the T1/T2 mapping files examined (`TestSet/P111`) `Calib` is a separate reference scan,
 not a copy of imaging lines: it is the same for every weighting, has the imaging scan's
 k-space spacing, and holds a 128-sample readout stored away from the readout centre. It is
-written as `ACQ_IS_PARALLEL_CALIBRATION` profiles of the imaging readout length, moved
+written once per slice (as contrast 0, not repeated for each weighting) as
+`ACQ_IS_PARALLEL_CALIBRATION` profiles of the imaging readout length, moved
 along the readout and placed on the phase-encode steps that put its k-space centre on the
 imaging data's (matched by energy profile), on the same steps as imaging lines, so remove
 those profiles before building an `AcquisitionData` from the imaging data.

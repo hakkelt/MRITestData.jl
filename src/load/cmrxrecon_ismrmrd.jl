@@ -240,7 +240,9 @@ imaging data are added, flagged `ACQ_IS_PARALLEL_CALIBRATION`. Otherwise the cal
 data is a separate scan: every calibration line is appended as an
 `ACQ_IS_PARALLEL_CALIBRATION` profile of the imaging readout length, its samples moved
 along the readout and its phase-encode steps chosen so that its k-space centre falls on
-the imaging data's (`_cmrxrecon_calib_alignment`).
+the imaging data's (`_cmrxrecon_calib_alignment`). When that scan is the same in every
+frame (as in the mapping files, which repeat it for each weighting), it is written once
+per slice, as contrast 0; otherwise once per slice and frame.
 
 Throws an `ArgumentError` when the frames of `k` hold consecutive phase-encode ranges of
 one k-space (`_cmrxrecon_split_ky_ranges`) instead of repeating the sampled range, as
@@ -282,7 +284,9 @@ function _cmrxrecon_to_ismrmrd(
         # Calibration data that is not a copy of imaging lines: a separate acquisition that
         # shares the readout and coil axes and may carry a different number of
         # slices/frames, so its own dimensions drive the profiles. Readout (nx) and channels
-        # (nc) must match for the profiles to combine into one coherent acquisition.
+        # (nc) must match for the profiles to combine into one coherent acquisition. A
+        # reference scan repeated unchanged for every frame is written once per slice, as
+        # contrast 0.
         ncx, ncalib, ncc, ncz, nct = size(c5)
         (ncx == nx && ncc == nc) || error(
             "calibration array $(size(c5)) is incompatible with k-space $(size(k5)): " *
@@ -292,9 +296,12 @@ function _cmrxrecon_to_ismrmrd(
         (0 <= dy && ncalib + dy <= ny) || error(
             "calibration lines 1:$ncalib at phase-encode offset $dy fall outside the $ny imaging lines",
         )
-        c_aligned = zeros(eltype(c5), size(c5))
+        if all(t -> (@view c5[:, :, :, :, t]) == (@view c5[:, :, :, :, 1]), 2:nct)
+            nct = 1
+        end
+        c_aligned = zeros(eltype(c5), ncx, ncalib, ncc, ncz, nct)
         rows = max(1, 1 - dx):min(nx, nx - dx)
-        c_aligned[rows .+ dx, :, :, :, :] .= @view c5[rows, :, :, :, :]
+        c_aligned[rows .+ dx, :, :, :, :] .= @view c5[rows, :, :, :, 1:nct]
         calib_mb = _cmrxrecon_mask3(trues(ncx, ncalib), ncx, ncalib)
         c_profiles, _ = _cmrxrecon_cartesian_profiles(c_aligned, calib_mb, ncx, ny, ncc, ncz, nct, 1; ky_offset = dy, flags = MRIFiles.ACQ_IS_PARALLEL_CALIBRATION, start_counter = counter)
         append!(profiles, c_profiles)
@@ -330,7 +337,7 @@ end
 
 # Version of the `.mat` → ISMRMRD conversion, part of the converted file's name so that a
 # converter change which alters the output is not hidden by files an older version cached.
-const _CMRXRECON_ISMRMRD_VERSION = 3
+const _CMRXRECON_ISMRMRD_VERSION = 4
 
 # Resolve (building + caching if needed) the ISMRMRD `.h5` for a CMRxRecon entry. The
 # converted file lives next to the cached `.mat` (same name, `__mrd_v<version>.h5`
