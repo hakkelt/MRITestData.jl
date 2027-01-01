@@ -176,11 +176,14 @@ end
     @test _cmrxrecon_calib_offset(k, c) === nothing
     @test _cmrxrecon_calib_alignment(k, c) == (dx, dy)
 
+    # The scan is the same in every frame, so it is written once per slice, as contrast 0.
     dest = tempname() * ".h5"
     _cmrxrecon_to_ismrmrd(k, _cmrxrecon_sampling_mask(k), dest; calib_data = c)
     raw = load_raw(dest)
     cal = [p for p in raw.profiles if p.head.flags & ACQ_IS_PARALLEL_CALIBRATION != 0]
-    @test length(cal) == ncal * nz * nt
+    @test length(cal) == ncal * nz
+    @test all(p -> p.head.idx.contrast == 0, cal)
+    @test sort(unique(Int(p.head.idx.slice) for p in cal)) == collect(0:(nz - 1))
     @test length(raw.profiles) == length(cal) + (ny ÷ 2) * nz * nt
     @test !any(p -> p.head.flags & ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING != 0, raw.profiles)
     @test sort(unique(Int(p.head.idx.kspace_encode_step_1) for p in cal)) == collect((1:ncal) .+ (dy - 1))
@@ -191,6 +194,20 @@ end
         @test size(p.data) == (nx, nc)
         @test p.data[support .+ dx, :] == ComplexF32.(c[support, j, :, z, t])
         @test iszero(p.data[setdiff(1:nx, support .+ dx), :])
+    end
+
+    # A scan that differs between frames keeps one copy per slice and frame.
+    cv = copy(c)
+    cv[:, :, :, :, 2] .*= 2
+    @test _cmrxrecon_calib_alignment(k, cv) == (dx, dy)
+    dest = tempname() * ".h5"
+    _cmrxrecon_to_ismrmrd(k, _cmrxrecon_sampling_mask(k), dest; calib_data = cv)
+    cal = [p for p in load_raw(dest).profiles if p.head.flags & ACQ_IS_PARALLEL_CALIBRATION != 0]
+    @test length(cal) == ncal * nz * nt
+    for p in cal
+        j = Int(p.head.idx.kspace_encode_step_1) + 1 - dy
+        z, t = Int(p.head.idx.slice) + 1, Int(p.head.idx.contrast) + 1
+        @test p.data[support .+ dx, :] == ComplexF32.(cv[support, j, :, z, t])
     end
 end
 

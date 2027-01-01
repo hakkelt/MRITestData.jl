@@ -142,7 +142,8 @@ ISMRMRD file and caches it next to the raw download:
   separate reference scan) every ACS line is added flagged `ACQ_IS_PARALLEL_CALIBRATION`,
   shifted along the readout and placed on the phase-encode steps at which its readout and
   phase-encode energy profiles best match the imaging data's
-  (`_cmrxrecon_calib_alignment`);
+  (`_cmrxrecon_calib_alignment`), once per slice as contrast 0 if the scan is the same in
+  every frame;
 - k-space whose frames hold consecutive phase-encode ranges of one k-space instead of
   repeating the sampled range (`_cmrxrecon_split_ky_ranges`; some CMRxRecon-300 Cine LAX
   files) is refused with an `ArgumentError`;

@@ -6,6 +6,11 @@ All notable changes to MRITestData.jl are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- CMRxRecon-300 T1/T2 mapping conversions hold the calibration scan once per slice, as contrast
+  0, instead of once per weighting. All CMRxRecon files are converted again on the next load.
+
 ### Fixed
 
 - **CMRxRecon-300 downloads are no longer silently corrupted.** The shipped archive indexes
