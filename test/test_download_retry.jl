@@ -95,3 +95,21 @@
         @test resolves[] == 2
     end
 end
+
+@testitem "byte range responses are checked (offline)" begin
+    using MRITestData: _check_range_response, Downloads
+
+    response(status, headers = Pair{String, String}[]) =
+        Downloads.Response("https", "https://example.com", status, "", headers)
+    partial(range) = response(206, ["content-range" => range])
+
+    @test _check_range_response(partial("bytes 10-19/100"), 10, 10, 19) === nothing
+    @test _check_range_response(partial("bytes 10-19/*"), 10, 10, 19) === nothing
+    @test _check_range_response(partial("bytes 90-99/100"), 10, 90, 120) === nothing   # end of file
+    @test_throws "ignored the byte range" _check_range_response(response(200), 100, 10, 19)
+    @test_throws "Content-Range" _check_range_response(response(206), 10, 10, 19)
+    @test_throws "requested bytes 10-19" _check_range_response(partial("bytes 10-19/100"), 7, 10, 19)
+    @test_throws "requested bytes 10-19" _check_range_response(partial("bytes 10-15/100"), 6, 10, 19)
+    @test_throws "requested bytes 10-19" _check_range_response(partial("bytes 0-9/100"), 10, 10, 19)
+    @test_throws Downloads.RequestError _check_range_response(response(403), 0, 10, 19)
+end

@@ -22,15 +22,15 @@ function _m4raw_canonical_kspace(a::AbstractArray)
 end
 
 # Resolve (building + caching if needed) the ISMRMRD `.h5` for an M4Raw entry. The
-# converted file lives next to the downloaded fastMRI file (same name, `__mrd.h5` suffix,
-# so it is distinct from the source — which is itself `.h5`).
+# converted file lives next to the downloaded fastMRI file (see `_converted_path`).
 function _m4raw_ismrmrd_path(e::DatasetEntry)
-    dest = string(first(splitext(cache_path(e))), "__mrd.h5")
+    dest = _converted_path(e)
     _conversion_is_current(dest, cache_path(e)) && return dest
 
     src = download_dataset(e)
     k = _m4raw_canonical_kspace(_read_fastmri_layout(src).kspace)
     mask = trues(size(k, 1), size(k, 2))
-    fs = something(e.field_strength, 0.3)
-    return _cmrxrecon_to_ismrmrd(k, mask, dest; field_strength_T = fs)
+    return _cmrxrecon_to_ismrmrd(
+        k, mask, dest; field_strength_T = e.field_strength, vendor = _vendor_name(e),
+    )
 end

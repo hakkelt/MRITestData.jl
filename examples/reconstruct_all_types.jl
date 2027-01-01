@@ -59,9 +59,15 @@ _slug(label) = replace(lowercase(String(label)), r"[^a-z0-9]+" => "_")
 # frames: number them here, and sort the interleaves of each so that all frames share one
 # trajectory. The opening frames are skipped because the signal has not reached its steady
 # state yet. The third trajectory row holds the density compensation weights, which
-# `AcquisitionInfo` reads. Cartesian sources pass through untouched.
+# `AcquisitionInfo` reads. Of Cartesian data with several repetitions only number 2 is
+# kept: a fastMRI prostate diffusion file holds 50 images per slice, and this is its first
+# image with b = 50 s/mm².
 function prepare_raw!(raw; max_frames = 8, skip_frames = 100)
-    occursin("spiral", lowercase(get(raw.params, "trajectory", "cartesian"))) || return raw
+    if !occursin("spiral", lowercase(get(raw.params, "trajectory", "cartesian")))
+        allequal(p.head.idx.repetition for p in raw.profiles) ||
+            filter!(p -> p.head.idx.repetition == 2, raw.profiles)
+        return raw
+    end
     ninter = length(unique(p.head.idx.kspace_encode_step_1 for p in raw.profiles))
     total = length(raw.profiles) ÷ ninter
     nframes = min(max_frames, total)

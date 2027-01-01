@@ -84,8 +84,7 @@ function _cmrxrecon_entry(row, col)
     # challenge organisers), 1 for SingleCoil. hardware_coils is the physical element
     # count (30–38) and is informational only, kept above under extra.
     receiver_channels = coil_type == "multi" ? 10 : (coil_type == "single" ? 1 : nothing)
-    # Use measured field strength from info CSV; fall back to nominal 3 T.
-    fs_val = something(_csv_cell_float(row, col, "field_strength"), 3.0)
+    field_strength = something(_put_measured_field!(extra, _csv_cell_float(row, col, "field_strength")), 3.0)
 
     return DatasetEntry(;
         source = CMRXRECON2024,
@@ -94,7 +93,7 @@ function _cmrxrecon_entry(row, col)
         subject_id = isempty(subject) ? nothing : subject,
         split = _normalize_split(dataset_set),
         vendor = :siemens,
-        field_strength = fs_val,
+        field_strength = field_strength,
         receiver_channels = receiver_channels,
         coil_data = :derived,
         anatomy = series.anatomy,
@@ -127,6 +126,7 @@ function _catalog_entries(s::CMRxRecon2024; offline::Bool = false)
 end
 
 extra_schema(::CMRxRecon2024) = Dict(
+    "measured_field_strength_tesla" => "exact field strength reported by the scanner; `field_strength` is the nominal value",
     "repetition_time_ms" => "Repetition Time (0018,0080), ms",
     "echo_time_ms" => "Echo Time (0018,0081), ms",
     "flip_angle_deg" => "Flip Angle (0018,1314), degrees",

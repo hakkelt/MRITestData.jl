@@ -120,12 +120,105 @@ end
     @test result === nothing || result isa DateTime
 end
 
+@testitem "FastMRI: prostate and breast conversion (offline)" tags = [] begin
+    using MRITestData
+    using MRITestData: CACHE_DIR, cache_path, _write_meta
+    const HDF5 = MRITestData.HDF5
+
+    function header(; enc, recon, limits)
+        size_xml(s) = "<matrixSize><x>$(s[1])</x><y>$(s[2])</y><z>1</z></matrixSize>"
+        fov_xml(f) = "<fieldOfView_mm><x>$(f[1])</x><y>$(f[2])</y><z>3.0</z></fieldOfView_mm>"
+        return """<ismrmrdHeader><acquisitionSystemInformation><systemVendor>SIEMENS</systemVendor>
+        <systemModel>Vida</systemModel><systemFieldStrength_T>2.893620</systemFieldStrength_T>
+        </acquisitionSystemInformation><experimentalConditions>
+        <H1resonanceFrequency_Hz>123201823</H1resonanceFrequency_Hz></experimentalConditions>
+        <encoding><encodedSpace>$(size_xml(enc[1]))$(fov_xml(enc[2]))</encodedSpace>
+        <reconSpace>$(size_xml(recon[1]))$(fov_xml(recon[2]))</reconSpace>
+        <encodingLimits><kspace_encoding_step_1><minimum>$(limits[1])</minimum>
+        <maximum>$(limits[2])</maximum><center>$(limits[3])</center></kspace_encoding_step_1>
+        </encodingLimits></encoding></ismrmrdHeader>"""
+    end
+    function load_synthetic(e, kspace, xml = nothing)
+        path = cache_path(e)
+        mkpath(dirname(path))
+        HDF5.h5open(path, "w") do h
+            h["kspace"] = kspace
+            xml === nothing || (h["ismrmrd_header"] = xml)
+        end
+        _write_meta(e, path, "")
+        return load_raw(e)
+    end
+    entries = list_datasets(FASTMRI; offline = true)
+    find_entry(pred) = entries[findfirst(pred, entries)]
+
+    mktempdir() do tmp
+        old = CACHE_DIR[]
+        CACHE_DIR[] = tmp
+        try
+            @testset "the images of a diffusion file stay separate" begin
+                e = find_entry(e -> e.anatomy === :prostate && e.contrast === :diffusion)
+                k = zeros(ComplexF32, 12, 8, 2, 3, 4)     # (ky, kx, coil, slice, image)
+                k[2:2:12, :, :, :, :] .= randn(ComplexF32, 6, 8, 2, 3, 4)
+                xml = header(; enc = ((8, 24), (400.0, 200.0)), recon = ((4, 10), (200.0, 200.0)), limits = (0, 11, 6))
+                raw = load_synthetic(e, k, xml)
+                @test length(raw.profiles) == 6 * 3 * 4
+                for p in raw.profiles
+                    i = p.head.idx
+                    @test p.data == k[i.kspace_encode_step_1 + 1, :, :, i.slice + 1, i.repetition + 1]
+                end
+                # 12 stored lines of 20 mm / 10 pixels.
+                @test raw.params["encodedSize"][1:2] == [8, 12]
+                @test raw.params["encodedFOV"][1:2] ≈ [400, 240]
+                @test raw.params["systemVendor"] == "SIEMENS"
+                @test raw.params["systemModel"] == "Vida"
+                @test raw.params["systemFieldStrength_T"] ≈ 2.89362
+                @test raw.params["H1resonanceFrequency_Hz"] == 123201823
+            end
+
+            @testset "T2 averages are combined line by line" begin
+                e = find_entry(e -> e.anatomy === :prostate && e.contrast === :t2)
+                full = randn(ComplexF32, 12, 8, 2, 3)
+                k = zeros(ComplexF32, 12, 8, 2, 3, 3)
+                for (t, lines) in ((1, 2:2:12), (2, 1:2:11), (3, 2:2:12))
+                    k[lines, :, :, :, t] .= full[lines, :, :, :]
+                end
+                raw = load_synthetic(e, k)
+                @test length(raw.profiles) == 12 * 3
+                @test all(raw.profiles) do p
+                    p.data ≈ full[p.head.idx.kspace_encode_step_1 + 1, :, :, p.head.idx.slice + 1]
+                end
+            end
+
+            @testset "breast partitions are encoded along kz" begin
+                e = find_entry(e -> e.anatomy === :breast)
+                k = randn(83, 2, 8, 5, 2)                 # (partition, coil, kx, spoke, re/im)
+                raw = load_synthetic(e, k)
+                @test length(raw.profiles) == 83 * 5
+                @test all(p -> p.head.idx.slice == 0 && size(p.traj) == (3, 8), raw.profiles)
+                for p in raw.profiles
+                    z = Int(p.head.idx.kspace_encode_step_2)
+                    @test all(≈((z - 31) / 192), p.traj[3, :])
+                    spoke = p.head.idx.kspace_encode_step_1 + 1
+                    @test p.data ≈ permutedims(complex.(k[z + 1, :, :, spoke, 1], k[z + 1, :, :, spoke, 2]))
+                end
+                limits = raw.params["enc_lim_kspace_encoding_step_2"]
+                @test (limits.minimum, limits.maximum, limits.center) == (0, 82, 31)
+                # No header in the file: a Siemens 3 T magnet resonates at 123.2 MHz.
+                @test raw.params["H1resonanceFrequency_Hz"] ≈ 123.2e6 rtol = 1.0e-3
+                @test raw.params["encodedSize"] == raw.params["encodedFOV"] == [8, 8, 192]
+            end
+        finally
+            CACHE_DIR[] = old
+        end
+    end
+end
+
 @testitem "FastMRI: download + load (network)" tags = [:network] begin
     using MRITestData
     using MRIBase
     using Dates: now, UTC
     # Requires:
-    #   1. set_fastmri_urls!(email_text) called previously with valid credentials
+    #   1. set_fastmri_urls!(email_text) called with valid credentials
     #   2. data/fastmri_map.csv populated by scripts/index_fastmri.jl
     entries = list_datasets(FASTMRI; offline = true)
     if isempty(entries)

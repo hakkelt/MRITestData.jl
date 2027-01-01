@@ -17,10 +17,10 @@
         # All CMRxRecon2024 files are Siemens cardiac Cartesian, sizes known.
         @test all_of(e -> e.anatomy in (:heart, :aorta), es)
         @test all_of(e -> e.vendor === :siemens, es)
-        # Measured field strength from info CSVs (~2.89 T); nominal 3 T for entries
-        # without acquisition parameters.
+        # Nominal value, with the exact one of the info CSVs in `extra`.
         @test all_of(e -> e.field_strength !== nothing, es)
-        @test all_of(e -> 2.5 <= e.field_strength <= 3.5, es)
+        @test all_of(e -> e.field_strength == 3.0, es)
+        @test all_of(e -> e.extra["measured_field_strength_tesla"] == 2.89362, es)
         @test all_of(e -> e.trajectory === :cartesian, es)
         @test all_of(e -> e.approx_size_bytes !== nothing, es)
         # ids are modality-rooted paths with no .mat extension; no static download URL.

@@ -37,7 +37,7 @@ function _mridata_entry(d::AbstractDict)
         name = get(d, "name", uuid),
         anatomy = _sym(d, "anatomy", :unknown),
         vendor = _sym_or_nothing(d, "vendor"),
-        field_strength = haskey(d, "field_strength") ? Float64(d["field_strength"]) : nothing,
+        field_strength = _put_measured_field!(extra, get(d, "field_strength", nothing)),
         trajectory = _sym(d, "trajectory", :unknown),
         receiver_channels = haskey(d, "receiver_channels") ? Int(d["receiver_channels"]) : nothing,
         fully_sampled = get(d, "fully_sampled", nothing),
@@ -94,6 +94,7 @@ end
 # TE/TR, download count, institution, ...) that vary per card, so this is a representative
 # set rather than an exhaustive one — `query` only `@warn`s on an unlisted key.
 extra_schema(::MridataOrg) = Dict(
+    "measured_field_strength_tesla" => "exact field strength where it differs from the nominal `field_strength`",
     "matrix_size" => "acquisition matrix, as scraped from the mridata.org card",
     "protocol_name" => "Protocol Name (0018,1030), as scraped or curated",
     "institution" => "Institution Name (0008,0080), as scraped",

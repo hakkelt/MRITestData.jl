@@ -148,20 +148,36 @@ end
 """
     clear_cache(; source = nothing)
 
-Delete cached files. With `source = nothing` (default) clears every source;
-otherwise clears only that source's subdirectory.
+Delete the downloaded files and the ISMRMRD files converted from them. With
+`source = nothing` (default) clears every source, otherwise only the given one. Other files
+in the download directory are left alone.
 """
 function clear_cache(; source::Union{AbstractSource, Nothing} = nothing)
     root = !isempty(CACHE_DIR[]) ? CACHE_DIR[] : _SCRATCH_DIR[]
     isempty(root) && return nothing
-    if source === nothing
-        for s in list_sources()
-            dir = joinpath(root, source_name(s))
-            isdir(dir) && rm(dir; recursive = true)
+    for s in (source === nothing ? list_sources() : (source,))
+        dir = joinpath(root, source_name(s))
+        isdir(dir) && _remove_cached_files(dir)
+    end
+    return nothing
+end
+
+# Remove the files that this package wrote below `dir`, and the directories left empty. They
+# are recognised by the metadata sidecar of a download and by the `__mrd` suffix of a
+# conversion, because `dir` may have existed before, with files of the user in it.
+function _remove_cached_files(dir::AbstractString)
+    for (folder, _, files) in walkdir(dir; topdown = false)
+        for f in files
+            path = joinpath(folder, f)
+            if endswith(f, ".meta.toml")
+                download = chopsuffix(path, ".meta.toml")
+                rm(download; force = true)
+                rm(path; force = true)
+            elseif occursin(r"(__mrd(_v\d+)?\.h5|\.(h5|mat)\.part)$", f)
+                rm(path; force = true)
+            end
         end
-    else
-        dir = joinpath(root, source_name(source))
-        isdir(dir) && rm(dir; recursive = true)
+        isempty(readdir(folder)) && rm(folder)
     end
     return nothing
 end
