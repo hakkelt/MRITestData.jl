@@ -66,9 +66,9 @@ the `[workspace] projects = ["test"]` layout, never editing `Manifest.toml`,
   source (ISMRMRD path or entry/handle). `load_mat` exposes the raw CMRxRecon `.mat`
   arrays. Both CMRxRecon sources are converted to cached Cartesian ISMRMRD by
   `cmrxrecon_ismrmrd.jl` (`_cmrxrecon_to_ismrmrd`); CMRxRecon-300 is fully sampled, so it
-  reuses that converter with an all-true mask (k-space var `Recon_ks`). The package deliberately does **not** build `AcquisitionData` or expose an
-  `acq_spec`/reconstruction API — reconstruction is left to the caller (build an
-  `AcquisitionData` from the raw data and hand it to MRIReco.jl; see `docs/src/usage.md`).
+  reuses that converter with an all-true mask (k-space var `Recon_ks`). The package deliberately does **not** build an acquisition object or expose an
+  `acq_spec`/reconstruction API — reconstruction is left to the caller (hand the raw
+  data to Ristretto.jl's `AcquisitionInfo`; see `docs/src/usage.md`).
 - **Browse** (`src/browse.jl`): standalone Julia App (`mridata-browser`) built on
   Tachikoma.jl's `PagedDataTable` for interactive browse/filter/search/download. The
   app's `julia_flags` (Project.toml `[apps.mridata-browser]`) minimise launch compile

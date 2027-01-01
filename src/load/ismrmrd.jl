@@ -69,7 +69,7 @@ end
 # builds each profile's sample times as `0:dt:(nsamples - 1) * dt` with
 # `dt = sample_time_us * 1e-6`, so a zero dwell time makes anything that asks for the
 # trajectory fail with `ArgumentError: range step cannot be zero` — `AcquisitionData(raw)`,
-# or MriReconstructionToolbox's `AcquisitionInfo(raw)`.
+# for example.
 #
 # The USC Speech spiral files (GE/HeartVista exporter) are that case here: every profile has
 # `sample_time_us = 0`, yet the sequence's `trajectoryDescription` does record the timing —
@@ -134,9 +134,8 @@ spiral file — get the dwell time implied by the sequence's `trajectoryDescript
 without which building a non-Cartesian trajectory throws
 `ArgumentError: range step cannot be zero`.
 
-To reconstruct, build an `AcquisitionData` from the result and hand it to a
-reconstruction package such as MRIReco.jl — see the "Reconstruction with MRIReco"
-section of the documentation.
+To reconstruct, hand the result to a reconstruction package such as Ristretto.jl — see the
+"Reconstruction with Ristretto" section of the documentation.
 """
 function load_raw(path::AbstractString; slice = nothing, repetition = nothing, contrast = nothing)
     _patch_ismrmrd_if_needed!(path)

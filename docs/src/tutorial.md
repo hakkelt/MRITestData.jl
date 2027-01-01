@@ -17,7 +17,7 @@ Pkg.add(url = "https://github.com/hakkelt/MRITestData.jl")   # not yet in the Ge
 package. For the reconstruction step below you also need:
 
 ```julia
-Pkg.add(["MRIReco", "MRICoilSensitivities"])
+Pkg.add("Ristretto")        # needs Julia 1.11 or later
 ```
 
 ## 2. Find a dataset
@@ -94,43 +94,41 @@ raw = load_raw(entry)          # or load_raw(path)
 
 ```julia
 julia> length(raw.profiles)               # readout lines
-5808
+3952
 
 julia> size(raw.profiles[1].data)         # samples × channels
-(384, 18)                                  # 18-channel coil array
+(404, 15)                                  # 15-channel coil array
 
 julia> raw.params["encodedSize"]
-3-element Vector{Int64}: [384, 176, 1]
+3-element Vector{Int64}: [512, 208, 1]
 
 julia> raw.params["trajectory"]
 "cartesian"
 ```
 
-See [What `load_raw` returns](@ref) for the full structure. The temporal cine frames
-are on the ISMRMRD **contrast** axis.
+See [What `load_raw` returns](@ref) for the full structure. The cine frames of this
+file are on the ISMRMRD **phase** counter.
 
 ## 5. Reconstruct (fully sampled → direct)
 
-`MRITestData` stops at raw data. Hand it to [MRIReco.jl](https://github.com/MagneticResonanceImaging/MRIReco.jl):
+`MRITestData` stops at raw data. Hand it to [Ristretto.jl](https://github.com/hakkelt/Ristretto.jl):
 
 ```julia
-using MRIReco
+using Ristretto
 
-acq = AcquisitionData(raw)                 # re-exported by MRIReco
+acq = AcquisitionInfo(raw)
 
-params = MRIReco.defaultRecoParams()
-params[:reco] = "direct"                    # inverse FFT — correct for fully-sampled data
-img = MRIReco.reconstruction(acq, params)   # AxisArray [x, y, z, echo, coil, rep]
+# Inverse FFT, then root-sum-of-squares over the coils — correct for fully-sampled data
+img = reconstruct(acq, DirectReconstruction(; coil_combination = RootSumSquares()))
 
-julia> size(img)
-(384, 176, 1, 25, 18, 1)                    # 25 cine frames, 18 coils
+julia> dimnames(img), size(img)
+((:x, :y, :time), (512, 208, 19))           # 19 cine frames
 ```
 
-Combine coils (root-sum-of-squares) and view the first frame:
+View the first frame:
 
 ```julia
-using MRIReco: AxisArrays
-mag = sqrt.(sum(abs2, img.data; dims = 5))[:, :, 1, 1, 1, 1]
+mag = abs.(unname(img))[:, :, 1]
 
 # (optional) drop the 2× readout oversampling
 mag = mag[(size(mag, 1) ÷ 4 + 1):(3 * size(mag, 1) ÷ 4), :]
@@ -146,43 +144,30 @@ That is a clean cardiac cine frame:
 ## 6. Reconstruct undersampled data (parallel imaging)
 
 `OCMR`'s `us_*` files, all of `CMRXRECON300`, and fastMRI test/prostate/breast are
-**undersampled** — a direct recon aliases. Use CG-SENSE (`"multiCoil"`) with coil
+**undersampled** — a direct recon aliases. Use CG-SENSE with coil
 sensitivity maps from an ESPIRiT calibration. Full runnable example:
 [Reconstructing undersampled data](@ref).
 
 ```julia
-using MRITestData, MRIReco, MRICoilSensitivities
-using MRIReco: flag_is_set, flag_remove!
+using MRITestData, Ristretto
 
-entry = first(list_datasets(CMRXRECON300; offline = true))   # R ≈ 3, ships ACS
-raw   = load_raw(entry)
-acq   = AcquisitionData(raw)
+entry = first(list_datasets(CMRXRECON300; offline = true, orientation = :short_axis))   # R ≈ 3, ships ACS
+acq   = AcquisitionInfo(load_raw(entry))
 
-# CMRxRecon-300 writes the ACS lines into the same file: those that are also imaging
-# lines are flagged ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING, the others
-# ACQ_IS_PARALLEL_CALIBRATION. Build a calibration-only acquisition from both
-# (flag cleared) to estimate the maps.
-is_acs(p) = flag_is_set(p, "ACQ_IS_PARALLEL_CALIBRATION") ||
-    flag_is_set(p, "ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING")
-calib = deepcopy([p for p in raw.profiles if is_acs(p)])
-for p in calib; flag_remove!(p, "ACQ_IS_PARALLEL_CALIBRATION"); end
-acq_calib = AcquisitionData(RawAcquisitionData(raw.params, calib))
+# CMRxRecon-300 files carry the ACS lines, which `AcquisitionInfo` keeps next to the
+# imaging k-space as `:calibration` extra profiles. Estimate the sensitivity maps from them.
+acq = estimate_sensitivities(acq; method = ESPIRiT(; calib_size = 24), calibration = :extra_profiles)
 
-params = MRIReco.defaultRecoParams()
-params[:reco] = "multiCoil"
-params[:senseMaps] = espirit(acq_calib, (6, 6), 24; eigThresh_1 = 0.02, eigThresh_2 = 0.95)
-img = MRIReco.reconstruction(acq, params)   # de-aliased, coil-combined
+img = reconstruct(acq, IterativeReconstruction(; maxit = 15))   # CG-SENSE: de-aliased, coil-combined
 ```
 
-The same direct recon on this data would show ~3-fold aliasing:
-
-![CMRxRecon-300 direct recon aliases](assets/recon/cmrxrecon300_cine_sax.png)
+![CMRxRecon-300 cine slices reconstructed by CG-SENSE](assets/recon/cmrxrecon300_cine_sax_sense.png)
 
 ## Next steps
 
 - [Usage](@ref) — filtering, the interactive browser, the self-updating index, caching.
 - [Dataset contents](@ref) — exactly what each of the seven sources contains.
-- [Reconstruction with MRIReco](@ref) — every source and modality, with example
+- [Reconstruction with Ristretto](@ref) — every source and modality, with example
   output dimensions and the reconstruction-method references.
 - [FAQ & troubleshooting](@ref) — Synapse tokens, fastMRI credentials, disk footprint,
   network failures.
