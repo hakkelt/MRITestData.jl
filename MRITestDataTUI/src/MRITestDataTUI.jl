@@ -1,10 +1,10 @@
 """
-    MRITestDataBrowser
+    MRITestDataTUI
 
 A terminal browser for the datasets of [MRITestData.jl](https://github.com/hakkelt/MRITestData.jl):
 [`run_browser`](@ref) from Julia, or the shell command `mridata-browser`.
 """
-module MRITestDataBrowser
+module MRITestDataTUI
 
 using MRITestData: MRITestData, DatasetEntry, cache_path, download_original, is_cached, list_sources, query
 using PrecompileTools: @compile_workload

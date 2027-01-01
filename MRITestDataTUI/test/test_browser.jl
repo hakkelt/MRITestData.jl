@@ -1,6 +1,6 @@
 @testitem "Browse: provider + column mapping (offline)" begin
     using MRITestData
-    using MRITestDataBrowser: _build_provider, _entry_row, _COLUMNS
+    using MRITestDataTUI: _build_provider, _entry_row, _COLUMNS
     using Tachikoma.Paged: column_defs, fetch_page, supports_search, supports_filter,
         PageRequest, ColumnFilter, filter_contains, sort_none
 
@@ -52,7 +52,7 @@ end
 
 @testitem "Browse: R column is numeric — sorts missing last, filters exclude them" begin
     using MRITestData
-    using MRITestDataBrowser: _build_provider, _COLUMNS, _fmt_accel
+    using MRITestDataTUI: _build_provider, _COLUMNS, _fmt_accel
     using Tachikoma.Paged: fetch_page, PageRequest, sort_asc, ColumnFilter, filter_lt, apply_filter
 
     @test _fmt_accel(nothing) == ""
@@ -80,7 +80,7 @@ end
 
 @testitem "Browse: source-adaptive extra columns (offline)" begin
     using MRITestData
-    using MRITestDataBrowser: _build_provider, _source_columns, _BROWSE_HIGHLIGHTS, BrowserModel
+    using MRITestDataTUI: _build_provider, _source_columns, _BROWSE_HIGHLIGHTS, BrowserModel
     using Tachikoma.Paged: column_defs
 
     # A single-source session gains that source's highlight columns.
@@ -108,7 +108,7 @@ end
 
 @testitem "Browse: details pane (offline)" begin
     using MRITestData
-    using MRITestDataBrowser: BrowserModel, _update_browse!, _update_details!
+    using MRITestDataTUI: BrowserModel, _update_browse!, _update_details!
     using Tachikoma: KeyEvent
 
     ocmr_only = query(; source = :ocmr, offline = true)
@@ -142,7 +142,7 @@ end
 
 @testitem "Browse: sampling/header/token modal (offline)" begin
     using MRITestData
-    using MRITestDataBrowser: _sampling_value, _fmt_sampling, _header_title,
+    using MRITestDataTUI: _sampling_value, _fmt_sampling, _header_title,
         BrowserModel, _update_token!
     using Tachikoma: KeyEvent
 
@@ -170,7 +170,7 @@ end
         m.stage = :token
         _update_token!(m, KeyEvent('p'))
         _update_token!(m, KeyEvent('w'))
-        @test MRITestDataBrowser.text(m.token_input) == "pw"
+        @test MRITestDataTUI.text(m.token_input) == "pw"
         _update_token!(m, KeyEvent(:escape))      # Esc: back to confirm, no set_synapse_token!
         @test m.stage == :confirm
     end
@@ -178,7 +178,7 @@ end
 
 @testitem "browse: quitting records why" begin
     using MRITestData
-    using MRITestDataBrowser: BrowserModel, DownloadRequest, _quit!
+    using MRITestDataTUI: BrowserModel, DownloadRequest, _quit!
 
     entries = [DatasetEntry(; source = :ocmr, id = "x", name = "X", location = MRITestData.FileLocation(""))]
 
@@ -196,22 +196,23 @@ end
     @test m2.request.entry.id == "x"
 end
 
-@testitem "browse: app source selection" begin
-    using MRITestData
-    using MRITestDataBrowser: _browser_sources
+@testitem "browse: arguments of the app" begin
+    using MRITestData: list_sources
+    using MRITestDataTUI: _USAGE, _parse_arguments
 
-    @test _browser_sources(String[]) === missing
-    @test _browser_sources(["--offline"]) === missing
-    @test _browser_sources(["--source", "ocmr"]) == [:ocmr]
-    @test Set(_browser_sources(["--source", "ocmr", "--source", "m4raw"])) ==
-        Set([:ocmr, :m4raw])
-    # A trailing --source with no value names nothing, so every source is browsed.
-    @test _browser_sources(["--source"]) === missing
+    @test _parse_arguments(String[]) === (; source = missing, offline = false)
+    @test _parse_arguments(["--offline"]) === (; source = missing, offline = true)
+    @test _parse_arguments(["--source", "ocmr", "--offline", "--source=m4raw"]) ==
+        (; source = [:ocmr, :m4raw], offline = true)
+    @test _parse_arguments(["--offline", "--help"]) === _parse_arguments(["-h"]) === nothing
+    @test_throws "--source needs a name" _parse_arguments(["--source"])
+    @test_throws "unknown argument --ofline" _parse_arguments(["--ofline"])
+    @test all(s -> occursin(String(s.name), _USAGE), list_sources())
 end
 
 @testitem "browse: _build_provider row subset + column visibility" begin
     using MRITestData
-    using MRITestDataBrowser: _build_provider
+    using MRITestDataTUI: _build_provider
     using Tachikoma.Paged: fetch_page, PageRequest, sort_none, ColumnFilter
 
     entries = [
@@ -239,7 +240,7 @@ end
 
 @testitem "browse: query overlay narrows rows; a bad expression leaves query_error set" begin
     using MRITestData
-    using MRITestDataBrowser: BrowserModel, _update_query!
+    using MRITestDataTUI: BrowserModel, _update_query!
     using Tachikoma: KeyEvent
 
     entries = query(; offline = true)
@@ -247,7 +248,7 @@ end
     total = m.pdt.total_count
     @test total == length(entries)
 
-    MRITestDataBrowser.set_text!(m.expr_input, "dataset=fastmri")
+    MRITestDataTUI.set_text!(m.expr_input, "dataset=fastmri")
     _update_query!(m, KeyEvent(:enter))
     @test m.stage === :browse
     @test m.active_query == "dataset=fastmri"
@@ -256,14 +257,14 @@ end
 
     # Enter on empty text clears the active query and restores the full row set.
     m.stage = :query
-    MRITestDataBrowser.set_text!(m.expr_input, "")
+    MRITestDataTUI.set_text!(m.expr_input, "")
     _update_query!(m, KeyEvent(:enter))
     @test m.active_query_indices === nothing
     @test m.pdt.total_count == total
 
     # An invalid expression stays in :query with an error message; the table is untouched.
     m.stage = :query
-    MRITestDataBrowser.set_text!(m.expr_input, "dataset=")
+    MRITestDataTUI.set_text!(m.expr_input, "dataset=")
     _update_query!(m, KeyEvent(:enter))
     @test m.stage === :query
     @test !isempty(m.query_error)
@@ -278,7 +279,7 @@ end
 
 @testitem "browse: column-visibility picker toggles and applies" begin
     using MRITestData
-    using MRITestDataBrowser: BrowserModel, _update_columns!, _selected_entry, _source_columns
+    using MRITestDataTUI: BrowserModel, _update_columns!, _selected_entry, _source_columns
     using Tachikoma: KeyEvent
 
     entries = query(; source = :ocmr, offline = true)
@@ -306,7 +307,7 @@ end
 
 @testitem "browse: 's' and '/' open the search overlay, 'c' the column picker" begin
     using MRITestData
-    using MRITestDataBrowser: BrowserModel
+    using MRITestDataTUI: BrowserModel
     using Tachikoma: KeyEvent
     import Tachikoma: update!
 
@@ -324,7 +325,7 @@ end
 
 @testitem "browse: details pane renders the keyword/value/description table" begin
     using MRITestData
-    using MRITestDataBrowser: BrowserModel, _render_details!, _wrap_text
+    using MRITestDataTUI: BrowserModel, _render_details!, _wrap_text
     using Tachikoma: Buffer, Rect, Frame, GraphicsRegion, PixelSnapshot
 
     @testset "word wrap" begin
@@ -348,7 +349,7 @@ end
 
 @testitem "browse: filter modal present/missing cycle and 'clear all'" begin
     using MRITestData
-    using MRITestDataBrowser: BrowserModel, _column_present, _cycle_missingness_filter!, _clear_all_filters!
+    using MRITestDataTUI: BrowserModel, _column_present, _cycle_missingness_filter!, _clear_all_filters!
     using Tachikoma: KeyEvent
     import Tachikoma: update!
 
@@ -376,7 +377,7 @@ end
     @test m.pdt.total_count == total
 
     # compose an expression query + a restriction, then clear everything
-    MRITestDataBrowser.set_text!(m.expr_input, "dataset=ocmr")
+    MRITestDataTUI.set_text!(m.expr_input, "dataset=ocmr")
     update!(m, KeyEvent(:enter))
     _cycle_missingness_filter!(m, findfirst(c -> c.name == "R", m.columns))
     @test m.pdt.total_count < total
@@ -389,12 +390,12 @@ end
 
 @testitem "browse: an unknown field in a query is shown as an error" begin
     using MRITestData
-    using MRITestDataBrowser: MRITestDataBrowser, BrowserModel, _update_query!
+    using MRITestDataTUI: MRITestDataTUI, BrowserModel, _update_query!
     using Tachikoma: KeyEvent
 
     m = BrowserModel(query(source = :ocmr, offline = true))
     m.stage = :query
-    MRITestDataBrowser.set_text!(m.expr_input, "anatomi=knee")
+    MRITestDataTUI.set_text!(m.expr_input, "anatomi=knee")
     _update_query!(m, KeyEvent(:enter))
     @test m.stage === :query
     @test contains(m.query_error, "anatomi")

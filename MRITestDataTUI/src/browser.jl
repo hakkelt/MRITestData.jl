@@ -806,7 +806,7 @@ Returns the path of the downloaded file, or `nothing` if you quit without downlo
 A failed download is reported and then rethrown, so the cause reaches the REPL.
 
 ```julia
-using MRITestDataBrowser
+using MRITestDataTUI
 run_browser()                             # browse all sources
 run_browser(source = :ocmr)              # one source only
 run_browser(offline = true)              # skip the network
@@ -850,16 +850,45 @@ function run_browser(; source = missing, offline::Bool = false)
     return request.dest
 end
 
-# The names after `--source`, which can be repeated; `missing` if there are none.
-function _browser_sources(args::AbstractVector{<:AbstractString})
-    wanted = [Symbol(args[i + 1]) for i in eachindex(args) if args[i] == "--source" && i < lastindex(args)]
-    return isempty(wanted) ? missing : wanted
+const _USAGE = """
+Usage: mridata-browser [options]
+
+Search and download free MRI k-space datasets in the terminal.
+
+Options:
+  --source NAME   browse only this source; can be repeated
+  --offline       use the catalog on this computer, without looking for a newer version
+  -h, --help      show this help
+
+Sources: $(join((s.name for s in list_sources()), ", "))
+"""
+
+# The keywords of `run_browser` for the arguments of the command, or `nothing` for `--help`.
+function _parse_arguments(args::AbstractVector{<:AbstractString})
+    names, offline = Symbol[], false
+    rest = Iterators.Stateful(args)
+    for arg in rest
+        if arg in ("-h", "--help")
+            return nothing
+        elseif arg == "--offline"
+            offline = true
+        elseif arg == "--source"
+            isempty(rest) && throw(ArgumentError("--source needs a name"))
+            push!(names, Symbol(popfirst!(rest)))
+        elseif startswith(arg, "--source=")
+            push!(names, Symbol(chopprefix(arg, "--source=")))
+        else
+            throw(ArgumentError("unknown argument $(arg), see mridata-browser --help"))
+        end
+    end
+    return (; source = isempty(names) ? missing : names, offline)
 end
 
 @static if VERSION >= v"1.11"
-    function (@main)(ARGS)
+    function (@main)(args)
         try
-            run_browser(; source = _browser_sources(ARGS), offline = "--offline" in ARGS)
+            keywords = _parse_arguments(args)
+            keywords === nothing ? print(_USAGE) : run_browser(; keywords...)
         catch err
             println(stderr, sprint(showerror, err))
             return 1

@@ -99,14 +99,15 @@ query(text = "prisma")
 
 ## Interactive browser
 
-The package [`MRITestDataBrowser`](https://hakkelt.github.io/MRITestData.jl/dev/browser/), in the same
+The package [`MRITestDataTUI`](https://hakkelt.github.io/MRITestData.jl/dev/browser/), in the same
 repository, is a full-screen terminal browser to filter, search, sort and download datasets. It is
-also available as the shell command `mridata-browser`:
+also available as the shell command `mridata-browser`, which `Pkg.Apps.add("MRITestDataTUI")` installs
+(Julia 1.12 or later):
 
 ![The mridata-browser terminal UI](docs/src/assets/browser-demo.gif)
 
 ```julia
-using MRITestDataBrowser             # Pkg.add("MRITestDataBrowser")
+using MRITestDataTUI                 # Pkg.add("MRITestDataTUI")
 run_browser()                        # all sources
 run_browser(source = :ocmr, offline = true)
 ```

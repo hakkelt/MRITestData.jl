@@ -65,7 +65,7 @@ the `[workspace] projects = ["test"]` layout, never editing `Manifest.toml`,
 - **Settings** (`src/settings.jl`): download path, Synapse token, fastMRI links and the dismissed terms
   notice, in `~/.config/MRITestData/settings.toml` (mode 600). Environment variables take precedence.
   Tests set `XDG_CONFIG_HOME` to a temporary directory.
-- **Browser** (`MRITestDataBrowser/`): a package of its own in this repository, with the terminal
+- **Browser** (`MRITestDataTUI/`): a package of its own in this repository, with the terminal
   browser built on Tachikoma.jl's `PagedDataTable`, its query language (`query_language.jl`), and the
   app `mridata-browser`, whose `julia_flags` minimize the compile time at launch. It uses only public
   names of MRITestData. CMRxRecon downloads prompt for a Synapse token if none is set.
@@ -74,7 +74,7 @@ the `[workspace] projects = ["test"]` layout, never editing `Manifest.toml`,
 
 - **Instantiate**: `julia --project=. -e 'using Pkg; Pkg.instantiate()'`
 - **Run tests** (offline; default): `julia --project=test test/runtests.jl`
-- **Run the tests of the browser**: `julia --project=MRITestDataBrowser/test MRITestDataBrowser/test/runtests.jl`
+- **Run the tests of the browser**: `julia --project=MRITestDataTUI/test MRITestDataTUI/test/runtests.jl`
 - **Run a subset** (by tag or exact name):
   `julia --project=test test/runtests.jl ":quality"`
   `julia --project=test test/runtests.jl "OCMR: refresh index + download + load"`

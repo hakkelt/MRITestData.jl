@@ -22,7 +22,7 @@ const FILTER_NAMES = filter(x -> !startswith(x, ":"), FILTER_PARTS)
 
 @run_package_tests filter = ti -> begin
     # The browser is a package of its own, with its own tests.
-    contains(ti.filename, "MRITestDataBrowser") && return false
+    contains(ti.filename, "MRITestDataTUI") && return false
     # When an explicit subset filter is given, honour it unconditionally (the
     # caller opts in to whatever they ask for, including :network).
     if !isempty(FILTER_PARTS)

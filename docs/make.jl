@@ -1,7 +1,7 @@
 using Documenter
 using Documenter.Remotes: GitHub
 using MRITestData
-using MRITestDataBrowser
+using MRITestDataTUI
 
 # Explicit remote so docs build even when no git remote is configured locally.
 const REPO = GitHub("hakkelt", "MRITestData.jl")
@@ -27,7 +27,7 @@ makedocs(
         "API Reference" => "api.md",
         "Internals & maintainer notes" => "internals.md",
     ],
-    modules = [MRITestData, MRITestDataBrowser],
+    modules = [MRITestData, MRITestDataTUI],
     repo = REPO,
     remotes = nothing,
     checkdocs = :public,

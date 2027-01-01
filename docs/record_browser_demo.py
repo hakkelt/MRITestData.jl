@@ -73,10 +73,10 @@ SCRIPT: list[tuple[float, "bytes | None"]] = [
 
 JULIA = os.environ.get("JULIA", "julia")
 BOOT = (
-    "using MRITestData, MRITestDataBrowser; "
+    "using MRITestData, MRITestDataTUI; "
     'MRITestData.set_download_path!(:cache); '
     # start from the default (all) columns so the recording is reproducible
-    'MRITestDataBrowser._persist_columns(nothing); '
+    'MRITestDataTUI._persist_columns(nothing); '
     "run_browser(offline = true)"
 )
 

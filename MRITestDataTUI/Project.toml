@@ -1,4 +1,4 @@
-name = "MRITestDataBrowser"
+name = "MRITestDataTUI"
 uuid = "3ca502de-d31c-485e-ba74-a399380a2f17"
 version = "0.1.0"
 authors = ["Tamas Hakkel <hakkelt@gmail.com>"]

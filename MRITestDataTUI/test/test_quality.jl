@@ -1,13 +1,13 @@
 @testitem "Aqua" tags = [:quality] begin
     using Aqua
-    using MRITestDataBrowser
+    using MRITestDataTUI
 
-    Aqua.test_all(MRITestDataBrowser)
+    Aqua.test_all(MRITestDataTUI)
 end
 
 @testitem "ExplicitImports" tags = [:quality] begin
     using ExplicitImports
-    using MRITestDataBrowser
+    using MRITestDataTUI
 
     # The functions of Tachikoma's model interface, which its documentation describes but the package
     # does not declare public.
@@ -15,7 +15,7 @@ end
 
     # Before Julia 1.11, names that are public but not exported count as non-public.
     test_explicit_imports(
-        MRITestDataBrowser;
+        MRITestDataTUI;
         all_explicit_imports_are_public = VERSION >= v"1.11",
         all_qualified_accesses_are_public = VERSION >= v"1.11" ? (; ignore = undeclared) : false,
     )
@@ -23,7 +23,7 @@ end
 
 @testitem "JET static analysis" tags = [:quality] begin
     using JET
-    using MRITestDataBrowser
+    using MRITestDataTUI
 
-    JET.test_package(MRITestDataBrowser; target_modules = (MRITestDataBrowser,))
+    JET.test_package(MRITestDataTUI; target_modules = (MRITestDataTUI,))
 end

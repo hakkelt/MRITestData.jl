@@ -1,19 +1,19 @@
 ```@meta
-CurrentModule = MRITestDataBrowser
+CurrentModule = MRITestDataTUI
 ```
 
 # Interactive browser
 
 ![The mridata-browser terminal UI — paging, the details pane, filters and the query language](assets/browser-demo.gif)
 
-The package `MRITestDataBrowser`, which is in the same repository, is a full-screen terminal browser
+The package `MRITestDataTUI`, which is in the same repository, is a full-screen terminal browser
 built on [Tachikoma.jl](https://github.com/kahliburke/Tachikoma.jl):
 
 ```julia
 using Pkg
-Pkg.add("MRITestDataBrowser")
+Pkg.add("MRITestDataTUI")
 
-using MRITestDataBrowser
+using MRITestDataTUI
 run_browser()                          # browse all sources
 run_browser(source = :ocmr)            # one source only
 run_browser(offline = true)          # skip the network
@@ -48,21 +48,24 @@ regardless of whether a default download path is configured.
 
 ## Standalone shell command
 
-The browser can also be installed as a shell command:
+With Julia 1.12 or later, the browser can be installed as an app:
 
 ```julia
 using Pkg
-Pkg.Apps.add("MRITestDataBrowser")                  # from the registry
-Pkg.Apps.develop(path = "/path/to/MRITestData/MRITestDataBrowser")   # from a local clone
+Pkg.Apps.add("MRITestDataTUI")
 ```
 
-With `~/.julia/bin` on your `PATH`:
+This makes the command `mridata-browser` in `~/.julia/bin`, which has to be on your `PATH`:
 
 ```sh
 mridata-browser                     # browse every source
 mridata-browser --offline           # no network
 mridata-browser --source ocmr       # one source (repeatable)
+mridata-browser --help
 ```
+
+To install it from a clone of the repository, use
+`Pkg.Apps.develop(path = "/path/to/MRITestData/MRITestDataTUI")`.
 
 ## Query language
 
@@ -103,6 +106,6 @@ is an error, as in the keyword form.
 ## Reference
 
 ```@docs
-MRITestDataBrowser
+MRITestDataTUI
 run_browser
 ```

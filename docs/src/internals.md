@@ -241,4 +241,4 @@ for the full archive lists and the parallel-execution recipe.
      ```bash
      agg --font-size 13 --fps-cap 12 --speed 1.15 --last-frame-duration 3 --theme asciinema docs/assets/browser-demo.cast docs/src/assets/browser-demo.gif
      ```
-  Re-record it whenever the column set in `MRITestDataBrowser/src/browser.jl` or the key bindings change.
+  Re-record it whenever the column set in `MRITestDataTUI/src/browser.jl` or the key bindings change.

@@ -1,5 +1,5 @@
 @testitem "query language: parser" begin
-    using MRITestDataBrowser: _QMISSING, parse_query_expr, QueryParseError, QCmp, QAnd, QOr
+    using MRITestDataTUI: _QMISSING, parse_query_expr, QueryParseError, QCmp, QAnd, QOr
 
     @testset "single comparison, every operator" begin
         for (txt, op) in
@@ -67,7 +67,7 @@ end
 
 @testitem "query language: evaluation" begin
     using MRITestData
-    using MRITestDataBrowser: _compile_query_expr, parse_query_expr
+    using MRITestDataTUI: _compile_query_expr, parse_query_expr
 
     search(text) = filter(_compile_query_expr(parse_query_expr(text), list_sources()), query(offline = true))
 
@@ -141,7 +141,7 @@ end
 end
 
 @testitem "display: byte sizes" begin
-    using MRITestDataBrowser: _human_bytes
+    using MRITestDataTUI: _human_bytes
     # Binary prefixes: these sizes come from Content-Length / filesize and are
     # compared against on-disk footprints, so 1024-based units with IEC names.
     @test _human_bytes(0) == "0B"

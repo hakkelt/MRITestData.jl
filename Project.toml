@@ -4,7 +4,7 @@ version = "0.2.0-DEV"
 authors = ["Tamas Hakkel <hakkelt@gmail.com>"]
 
 [workspace]
-projects = ["test", "docs", "examples", "MRITestDataBrowser", "MRITestDataBrowser/test"]
+projects = ["test", "docs", "examples", "MRITestDataTUI", "MRITestDataTUI/test"]
 
 [deps]
 CodecZlib = "944b1d66-785c-5afd-91f1-9de20f533193"
