@@ -242,6 +242,25 @@ end
     @test tar[(byname[longpath].data_offset + 1):(byname[longpath].data_offset + 1234)] == c
 end
 
+@testitem "copy of a byte range: blocks that arrive out of order" begin
+    using MRITestData: _BLOCK_BYTES, _copy_range
+
+    nbytes = 2 * _BLOCK_BYTES + 1_000
+    data = [UInt8(i % 251) for i in 0:(nbytes + 6)]
+    function read_range(first_byte, last_byte)
+        first_byte == 7 && sleep(0.3)
+        return data[(first_byte + 1):(last_byte + 1)]
+    end
+    io = IOBuffer()
+    _copy_range(io, read_range, 7, nbytes)
+    @test take!(io) == data[8:end]
+    mktemp() do path, file
+        _copy_range(file, read_range, 7, nbytes)
+        close(file)
+        @test read(path) == data[8:end]
+    end
+end
+
 @testitem "zran: every archive has an index with a checkpoint for every file (network)" tags = [:network] begin
     using MRITestData
     using MRITestData: TARGZ_MEMBER, _checkpoints

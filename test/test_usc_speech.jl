@@ -63,7 +63,15 @@ end
     @test !isempty(es)
     # Smallest member, pulled via figshare ZIP range-extraction + DEFLATE inflate.
     fs = first(sort(es; by = e -> e.location.stored_bytes))
-    raw = load_ismrmrd(fs)
+    raw = mktempdir() do dir
+        old = MRITestData.CACHE_DIR[]
+        MRITestData.CACHE_DIR[] = dir
+        try
+            load_ismrmrd(fs)
+        finally
+            MRITestData.CACHE_DIR[] = old
+        end
+    end
     @test !isempty(raw.profiles)
     # USC 2drt is a 13-interleaf spiral acquisition — not Cartesian.
     @test lowercase(get(raw.params, "trajectory", "")) != "cartesian"

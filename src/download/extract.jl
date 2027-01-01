@@ -32,6 +32,8 @@ end
 
 # Copy `nbytes` bytes from `offset` on to the start of `io`, with several requests at a time.
 function _copy_range(io::IO, read_range, offset::Int, nbytes::Int; update = Returns(nothing))
+    # Blocks arrive in any order, and `seek` does not go past the end of an `IOBuffer`.
+    truncate(io, nbytes)
     next, done = Ref(0), Ref(0)
     failure = Ref{Any}(nothing)
     @sync for _ in 1:_PARALLEL_REQUESTS

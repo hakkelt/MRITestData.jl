@@ -191,7 +191,15 @@ end
     training = filter(e -> e.split === :train, es)
     @test !isempty(training)
     fs = first(sort(training; by = e -> something(e.size_bytes, typemax(Int))))
-    raw = load_ismrmrd(fs)
+    raw = mktempdir() do dir
+        old = MRITestData.CACHE_DIR[]
+        MRITestData.CACHE_DIR[] = dir
+        try
+            load_ismrmrd(fs)
+        finally
+            MRITestData.CACHE_DIR[] = old
+        end
+    end
     @test lowercase(get(raw.params, "trajectory", "")) == "cartesian"
     @test !isempty(raw.profiles)
 end
@@ -204,7 +212,15 @@ end
     @test !isempty(aftercomp)
     # Smallest entry across ValidationSet and TestSet, fetched via Synapse range requests.
     fs = first(sort(aftercomp; by = e -> something(e.size_bytes, typemax(Int))))
-    raw = load_ismrmrd(fs)
+    raw = mktempdir() do dir
+        old = MRITestData.CACHE_DIR[]
+        MRITestData.CACHE_DIR[] = dir
+        try
+            load_ismrmrd(fs)
+        finally
+            MRITestData.CACHE_DIR[] = old
+        end
+    end
     @test lowercase(get(raw.params, "trajectory", "")) == "cartesian"
     @test !isempty(raw.profiles)
 end
