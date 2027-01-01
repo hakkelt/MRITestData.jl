@@ -68,7 +68,8 @@ the `[workspace] projects = ["test"]` layout, never editing `Manifest.toml`,
 - **Browser** (`MRITestDataTUI/`): a package of its own in this repository, with the terminal
   browser built on Tachikoma.jl's `PagedDataTable`, its query language (`query_language.jl`), and the
   app `mridata-browser`, whose `julia_flags` minimize the compile time at launch. It uses only public
-  names of MRITestData. CMRxRecon downloads prompt for a Synapse token if none is set.
+  names of MRITestData. Its `Project.toml` must not have `[sources]`: a relative path there breaks
+  `Pkg.Apps.add`, and the workspace already leads to the MRITestData of the repository. CMRxRecon downloads prompt for a Synapse token if none is set.
 
 ## Commands
 

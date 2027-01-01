@@ -9,9 +9,6 @@ PrecompileTools = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
 Scratch = "6c6a2e73-6563-6170-7368-637461726353"
 Tachikoma = "468859d6-42d8-48b7-8ad9-1d312e0e3b0a"
 
-[sources]
-MRITestData = {path = ".."}
-
 [compat]
 MRITestData = "0.2"
 PrecompileTools = "1"
