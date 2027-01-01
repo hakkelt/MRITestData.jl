@@ -240,7 +240,8 @@ imaging data are added, flagged `ACQ_IS_PARALLEL_CALIBRATION`. Otherwise the cal
 data is a separate scan: every calibration line is appended as an
 `ACQ_IS_PARALLEL_CALIBRATION` profile of the imaging readout length, its samples moved
 along the readout and its phase-encode steps chosen so that its k-space centre falls on
-the imaging data's (`_cmrxrecon_calib_alignment`).
+the imaging data's (`_cmrxrecon_calib_alignment`). A scan that is the same in every frame
+is written once per slice, as contrast 0.
 
 Throws an `ArgumentError` when the frames of `k` hold consecutive phase-encode ranges of
 one k-space (`_cmrxrecon_split_ky_ranges`) instead of repeating the sampled range, as
@@ -292,9 +293,13 @@ function _cmrxrecon_to_ismrmrd(
         (0 <= dy && ncalib + dy <= ny) || error(
             "calibration lines 1:$ncalib at phase-encode offset $dy fall outside the $ny imaging lines",
         )
-        c_aligned = zeros(eltype(c5), size(c5))
+        # The mapping files repeat one reference scan for every weighting.
+        if all(t -> (@view c5[:, :, :, :, t]) == (@view c5[:, :, :, :, 1]), 2:nct)
+            nct = 1
+        end
+        c_aligned = zeros(eltype(c5), ncx, ncalib, ncc, ncz, nct)
         rows = max(1, 1 - dx):min(nx, nx - dx)
-        c_aligned[rows .+ dx, :, :, :, :] .= @view c5[rows, :, :, :, :]
+        c_aligned[rows .+ dx, :, :, :, :] .= @view c5[rows, :, :, :, 1:nct]
         calib_mb = _cmrxrecon_mask3(trues(ncx, ncalib), ncx, ncalib)
         c_profiles, _ = _cmrxrecon_cartesian_profiles(c_aligned, calib_mb, ncx, ny, ncc, ncz, nct, 1; ky_offset = dy, flags = MRIBase.ACQ_IS_PARALLEL_CALIBRATION, start_counter = counter)
         append!(profiles, c_profiles)
@@ -330,7 +335,7 @@ end
 
 # Version of the `.mat` → ISMRMRD conversion, part of the converted file's name so that a
 # converter change which alters the output is not hidden by files an older version cached.
-const _CMRXRECON_ISMRMRD_VERSION = 3
+const _CMRXRECON_ISMRMRD_VERSION = 4
 
 # The paired `_calib.mat` of a CMRxRecon-300 entry, as an entry of its own to download.
 function _cmrxrecon300_calib_entry(e::DatasetEntry)

@@ -181,16 +181,52 @@ added as profiles flagged `ACQ_IS_PARALLEL_CALIBRATION`, so no line is written t
 the T1/T2 mapping files examined (`TestSet/P111`) `Calib` is a separate reference scan,
 not a copy of imaging lines: it is the same for every weighting, has the imaging scan's
 k-space spacing, and holds a 128-sample readout stored away from the readout centre. It is
-written as `ACQ_IS_PARALLEL_CALIBRATION` profiles of the imaging readout length, moved
-along the readout and placed on the phase-encode steps that put its k-space centre on the
+written once per slice, as `ACQ_IS_PARALLEL_CALIBRATION` profiles of the imaging readout
+length, moved along the readout and placed on the phase-encode steps that put its k-space centre on the
 imaging data's (matched by energy profile), on the same steps as imaging lines, so remove
 those profiles before building an `AcquisitionData` from the imaging data.
 
-Some Cine LAX files (`TrainingSet/P003` and `ValidationSet/P023` among them, both far
-smaller than the other LAX files) do not follow the `(kx, ky, coils, slices, frames)`
-layout: their last axis splits one k-space into 4 consecutive phase-encode ranges, and the
-lines stop short of the k-space edge on one side (line 96 of 132, or of 168). `load_raw`
-refuses them with an `ArgumentError` instead of reading each range as a frame. The calib file's coordinates are in `entry.locator["calib_path"]` (a
+**Cine LAX files that cannot be loaded.** In 38 of the 264 Cine LAX files the last axis holds 4
+or 5 consecutive phase-encode ranges of one k-space instead of frames. `load_raw` refuses them
+with an `ArgumentError`:
+
+- `TrainingSet`: P003, P021, P022, P026, P027, P040, P044, P049, P051, P059, P073, P085,
+  P100, P103, P108, P111, P117
+- `ValidationSet`: P012, P023, P025, P030, P032, P034, P045, P054, P058
+- `TestSet`: P001, P011, P025, P035, P041, P048, P073, P075, P079, P081, P096, P100
+
+**Subjects published twice.** 70 Test subjects are also Training or Validation subjects under
+another number, with the same data. Keep both copies on the same side of a train/test split.
+
+Training subjects in the Test set (`TrainingSet/P001` is also `DemoData/P001`):
+
+| Training | Test | Training | Test | Training | Test | Training | Test |
+|:---|:---|:---|:---|:---|:---|:---|:---|
+| P001 | P046 | P013 | P063 | P025 | P078 | P037 | P093 |
+| P002 | P047 | P014 | P065 | P026 | P079 | P038 | P094 |
+| P003 | P048 | P015 | P066 | P027 | P081 | P039 | P095 |
+| P004 | P049 | P016 | P067 | P028 | P082 | P040 | P096 |
+| P005 | P050 | P017 | P068 | P029 | P084 | P041 | P097 |
+| P006 | P051 | P018 | P069 | P030 | P086 | P042 | P098 |
+| P007 | P053 | P019 | P071 | P031 | P087 | P043 | P099 |
+| P008 | P054 | P020 | P072 | P032 | P088 | P044 | P100 |
+| P009 | P056 | P021 | P073 | P033 | P089 | P045 | P101 |
+| P010 | P059 | P022 | P075 | P034 | P090 | P046 | P102 |
+| P011 | P060 | P023 | P076 | P035 | P091 | P047 | P103 |
+| P012 | P061 | P024 | P077 | P036 | P092 | P048 | P104 |
+
+Validation subjects in the Test set:
+
+| Validation | Test | Validation | Test | Validation | Test | Validation | Test |
+|:---|:---|:---|:---|:---|:---|:---|:---|
+| P002 | P039 | P045 | P025 | P051 | P032 | P057 | P040 |
+| P040 | P018 | P046 | P026 | P052 | P033 | P058 | P041 |
+| P041 | P019 | P047 | P027 | P053 | P034 | P059 | P043 |
+| P042 | P020 | P048 | P029 | P054 | P035 | P060 | P044 |
+| P043 | P021 | P049 | P030 | P055 | P036 |  |  |
+| P044 | P022 | P050 | P031 | P056 | P038 |  |  |
+
+The calib file's coordinates are in `entry.locator["calib_path"]` (a
 transport detail, not DICOM metadata — kept out of `entry.extra`).
 
 **Series** — every subject has all four:
