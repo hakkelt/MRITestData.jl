@@ -425,6 +425,8 @@ img  = bart(1, "pics -l2 -r 0.01", kspace, maps)     # regularized SENSE
   of compressed sensing for rapid MR imaging.* Magn Reson Med, 2007, 58(6): 1182–1195.
 - **MRIReco.jl** — Knopp T, Grosser M. *MRIReco.jl: An MRI reconstruction framework
   written in Julia.* Magn Reson Med, 2021, 86(3): 1633–1646.
+- **BART** — Uecker M, Ong F, Tamir JI, et al. *Berkeley Advanced Reconstruction Toolbox.*
+  Proc Intl Soc Mag Reson Med, 2015, 23: 2486.
 - **ISMRMRD format** — Inati SJ, Naegele JD, Zwart NR, et al. *ISMRM Raw Data format:
   A proposed standard for MRI raw datasets.* Magn Reson Med, 2017, 77(1): 411–421.
 
@@ -471,10 +473,16 @@ OCMR — a cardiac cine frame:
 
 ![OCMR cardiac cine](assets/recon/ocmr_cine.png)
 
-CMRxRecon-300 — cine slices, k-t undersampled (R ≈ 3), reconstructed by CG-SENSE with
-sensitivity maps from the ACS lines:
+**Why undersampled data needs parallel imaging.** CMRxRecon-300 acquires only about every
+third k-space line (R ≈ 3). An inverse FFT of such data folds the image: the heart appears
+several times along the phase-encode direction. This is expected and does not mean that the
+file is damaged:
 
-![CMRxRecon-300 Cine (R≈3 undersampled, CG-SENSE)](assets/recon/cmrxrecon300_cine_sax_sense.png)
+![CMRxRecon-300 cine slices, direct reconstruction: aliased](assets/recon/cmrxrecon300_cine_sax.png)
+
+CG-SENSE with sensitivity maps from the ACS lines of the same file removes the aliasing:
+
+![CMRxRecon-300 cine slices, CG-SENSE: no aliasing](assets/recon/cmrxrecon300_cine_sax_sense.png)
 
 ## Persistent settings
 

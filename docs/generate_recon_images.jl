@@ -19,7 +19,7 @@ haskey(ENV, "RECON_CACHE") && (MRITestData.CACHE_DIR[] = ENV["RECON_CACHE"])
 outdir = normpath(joinpath(@__DIR__, "src", "assets", "recon"))
 mkpath(outdir)
 
-# Root-sum-of-squares of the coil images, for fully sampled data.
+# Root-sum-of-squares of the coil images: aliased if the data is undersampled.
 recon_rss(acq) = abs.(unname(reconstruct(acq, DirectReconstruction(; coil_combination = RootSumSquares()))))
 
 # CG-SENSE with ESPIRiT maps estimated from the ACS profiles of the file.
@@ -55,9 +55,13 @@ function save_montage(vol3d, file, title; rotate = false)
     return println("wrote ", file, "  ", size(vol3d))
 end
 
-# CMRxRecon-300 Cine (short-axis): slice stack at one cardiac frame.
-sax = recon_sense(AcquisitionInfo(load_raw(pick(CMRXRECON300, e -> startswith(e.name, "CMRxRecon-300 Cine SAX ")))))
-save_montage(sax[:, :, :, cld(size(sax, 4), 2)], "cmrxrecon300_cine_sax_sense.png", "CMRxRecon-300 Cine (R≈3, CG-SENSE)")
+# CMRxRecon-300 Cine (short-axis): slice stack at one cardiac frame. The data is undersampled
+# (R≈3), so the direct reconstruction is aliased and CG-SENSE is not.
+sax = AcquisitionInfo(load_raw(pick(CMRXRECON300, e -> startswith(e.name, "CMRxRecon-300 Cine SAX "))))
+sax_direct, sax_sense = recon_rss(sax), recon_sense(sax)
+frame = cld(size(sax_sense, 4), 2)
+save_montage(sax_direct[:, :, :, frame], "cmrxrecon300_cine_sax.png", "Wrong method: direct reconstruction (aliased)")
+save_montage(sax_sense[:, :, :, frame], "cmrxrecon300_cine_sax_sense.png", "Right method: CG-SENSE")
 
 # CMRxRecon2024 BlackBlood: dark-blood anatomical slices (single contrast).
 bb = recon_rss(AcquisitionInfo(load_raw(pick(CMRXRECON2024, e -> startswith(e.name, "CMRxRecon2024 BlackBlood ")))))
