@@ -19,8 +19,7 @@ haskey(ENV, "RECON_CACHE") && (MRITestData.CACHE_DIR[] = ENV["RECON_CACHE"])
 outdir = normpath(joinpath(@__DIR__, "src", "assets", "recon"))
 mkpath(outdir)
 
-# Root-sum-of-squares of the coil images: the right answer for fully sampled data, an aliased
-# one for undersampled data.
+# Root-sum-of-squares of the coil images, for fully sampled data.
 recon_rss(acq) = abs.(unname(reconstruct(acq, DirectReconstruction(; coil_combination = RootSumSquares()))))
 
 # CG-SENSE with ESPIRiT maps estimated from the ACS profiles of the file.
@@ -34,7 +33,7 @@ pick(src, pred) = smallest(filter(pred, list_datasets(src; offline = true)))
 
 using Statistics: quantile
 
-function save_montage(vol3d, file, title)
+function save_montage(vol3d, file, title; rotate = false)
     # Crop the readout (1st) axis when it is ~2× oversampled, as CMRxRecon acquires it —
     # this drops the empty oversampled border so the heart fills the frame.
     nx, ny = size(vol3d, 1), size(vol3d, 2)
@@ -42,6 +41,8 @@ function save_montage(vol3d, file, title)
         lo = nx ÷ 4 + 1
         vol3d = vol3d[lo:(lo + nx ÷ 2 - 1), :, :]
     end
+    # A clockwise quarter turn of the displayed image.
+    rotate && (vol3d = reverse(permutedims(vol3d, (2, 1, 3)); dims = 1))
     # Normalize to a robust maximum: clip a handful of hot pixels so the anatomy is not crushed
     # to black. Filter out NaNs/Infs, which would make the quantile NaN and crash GR.
     valid = filter(isfinite, vec(vol3d))
@@ -54,13 +55,9 @@ function save_montage(vol3d, file, title)
     return println("wrote ", file, "  ", size(vol3d))
 end
 
-# CMRxRecon-300 Cine (short-axis): slice stack at one cardiac frame. The `_ks` data is
-# undersampled (R≈3): the direct reconstruction aliases, SENSE does not.
-sax = AcquisitionInfo(load_raw(pick(CMRXRECON300, e -> startswith(e.name, "CMRxRecon-300 Cine SAX "))))
-sax_direct = recon_rss(sax)
-frame = cld(size(sax_direct, 4), 2)
-save_montage(sax_direct[:, :, :, frame], "cmrxrecon300_cine_sax.png", "CMRxRecon-300 Cine (R≈3, direct recon)")
-save_montage(recon_sense(sax)[:, :, :, frame], "cmrxrecon300_cine_sax_sense.png", "CMRxRecon-300 Cine (R≈3, CG-SENSE)")
+# CMRxRecon-300 Cine (short-axis): slice stack at one cardiac frame.
+sax = recon_sense(AcquisitionInfo(load_raw(pick(CMRXRECON300, e -> startswith(e.name, "CMRxRecon-300 Cine SAX ")))))
+save_montage(sax[:, :, :, cld(size(sax, 4), 2)], "cmrxrecon300_cine_sax_sense.png", "CMRxRecon-300 Cine (R≈3, CG-SENSE)")
 
 # CMRxRecon2024 BlackBlood: dark-blood anatomical slices (single contrast).
 bb = recon_rss(AcquisitionInfo(load_raw(pick(CMRXRECON2024, e -> startswith(e.name, "CMRxRecon2024 BlackBlood ")))))
@@ -71,7 +68,8 @@ save_montage(bb, "cmrxrecon2024_blackblood.png", "CMRxRecon2024 BlackBlood (slic
 # are calibration and spectroscopy scans.
 mr = recon_rss(AcquisitionInfo(load_raw(dataset(MRIDATA, "25952770-5d0e-4cc1-917d-a77538f44a08"; offline = true))))
 zk = round.(Int, range(size(mr, 3) ÷ 4, 3 * size(mr, 3) ÷ 4; length = 6))
-save_montage(mr[:, :, zk], "mridata_3d.png", "mridata.org (3-D volume slices)")
+# The sagittal slices are rotated so that the head is upright.
+save_montage(mr[:, :, zk], "mridata_3d.png", "mridata.org (3-D volume slices)"; rotate = true)
 
 # OCMR: one cardiac cine frame.
 oc = recon_rss(AcquisitionInfo(load_raw(first(filter(e -> e.fully_sampled === true, list_datasets(OCMR_SOURCE; offline = true))))))

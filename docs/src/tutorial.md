@@ -161,9 +161,7 @@ acq = estimate_sensitivities(acq; method = ESPIRiT(; calib_size = 24), calibrati
 img = reconstruct(acq, IterativeReconstruction(; maxit = 15))   # CG-SENSE: de-aliased, coil-combined
 ```
 
-The same direct recon on this data would show ~3-fold aliasing:
-
-![CMRxRecon-300 direct recon aliases](assets/recon/cmrxrecon300_cine_sax.png)
+![CMRxRecon-300 cine slices reconstructed by CG-SENSE](assets/recon/cmrxrecon300_cine_sax_sense.png)
 
 ## Next steps
 

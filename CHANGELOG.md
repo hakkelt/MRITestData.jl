@@ -11,8 +11,8 @@ All notable changes to MRITestData.jl are documented here. The format follows
 - CMRxRecon-300 T1/T2 mapping conversions hold the calibration scan once per slice, as contrast
   0, instead of once per weighting. All CMRxRecon files are converted again on the next load.
 - The documentation and `examples/reconstruct_all_types.jl` reconstruct with
-  [Ristretto.jl](https://github.com/hakkelt/Ristretto.jl) instead of MRIReco.jl, and need
-  Julia 1.11 or later. The package itself still does not depend on a reconstruction package.
+  [Ristretto.jl](https://github.com/hakkelt/Ristretto.jl), and need Julia 1.11 or later. The
+  usage page also has an example for MRIReco.jl and one for BART. The package itself still does not depend on a reconstruction package.
 
 ### Fixed
 

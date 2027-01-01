@@ -368,6 +368,49 @@ Regularized reconstruction adds penalties to the same call, for example
 `IterativeReconstruction(L1Wavelet(0.2f0), TotalVariation(0.1f0); maxit = 50)`; see the
 [Ristretto documentation](https://hakkelt.github.io/Ristretto.jl/stable/).
 
+### Other packages: MRIReco.jl and BART
+
+[MRIReco.jl](https://github.com/MagneticResonanceImaging/MRIReco.jl) builds its own
+`AcquisitionData` from the same raw data. Fully sampled data, direct reconstruction:
+
+```julia
+using MRITestData, MRIReco
+
+entry = first(list_datasets(M4RAW; offline = true, split = :val))
+acq   = AcquisitionData(load_raw(entry))
+
+params = MRIReco.defaultRecoParams()
+params[:reco] = "direct"
+img = MRIReco.reconstruction(acq, params)   # AxisArray [x, y, z, echo, coil, repetition]
+```
+
+[BART](https://mrirecon.github.io/bart/) takes plain arrays.
+[BartIO.jl](https://github.com/MagneticResonanceImaging/BartIO.jl) calls it from Julia and
+ships the BART program for Linux and macOS. Undersampled data, one slice and frame:
+
+```julia
+using MRITestData, BartIO
+using MRIBase: flag_is_set
+
+entry = first(list_datasets(CMRXRECON300; offline = true, orientation = :short_axis))
+raw   = load_raw(entry)
+
+# k-space and calibration lines of the first slice and frame, as (x, y, z, coil) arrays
+nx, ny, _ = raw.params["encodedSize"]
+kspace = zeros(ComplexF32, nx, ny, 1, size(raw.profiles[1].data, 2))
+calib  = zero(kspace)
+for p in raw.profiles
+    (p.head.idx.slice == 0 && p.head.idx.contrast == 0) || continue
+    ky = p.head.idx.kspace_encode_step_1 + 1
+    acs_only = flag_is_set(p, "ACQ_IS_PARALLEL_CALIBRATION")
+    acs_only || (kspace[:, ky, 1, :] = p.data)
+    (acs_only || flag_is_set(p, "ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING")) && (calib[:, ky, 1, :] = p.data)
+end
+
+maps = bart(1, "ecalib -m 1", calib)                 # ESPIRiT sensitivity maps
+img  = bart(1, "pics -l2 -r 0.01", kspace, maps)     # regularized SENSE
+```
+
 ### Method references
 
 - **SENSE** — Pruessmann KP, Weiger M, Scheidegger MB, Boesiger P. *SENSE: Sensitivity
@@ -380,8 +423,8 @@ Regularized reconstruction adds penalties to the same call, for example
   990–1001.
 - **Compressed sensing MRI** — Lustig M, Donoho D, Pauly JM. *Sparse MRI: The application
   of compressed sensing for rapid MR imaging.* Magn Reson Med, 2007, 58(6): 1182–1195.
-- **Ristretto.jl** — Hakkel T. *Ristretto.jl: Regularized Imaging Solvers Toolbox for MRI
-  reconstruction in Julia.* 2026, <https://github.com/hakkelt/Ristretto.jl>.
+- **MRIReco.jl** — Knopp T, Grosser M. *MRIReco.jl: An MRI reconstruction framework
+  written in Julia.* Magn Reson Med, 2021, 86(3): 1633–1646.
 - **ISMRMRD format** — Inati SJ, Naegele JD, Zwart NR, et al. *ISMRM Raw Data format:
   A proposed standard for MRI raw datasets.* Magn Reson Med, 2017, 77(1): 411–421.
 
@@ -405,12 +448,13 @@ and modality. Coil-combined image sizes it gives (`dimnames(img) => size(img)`):
 | fastMRI Knee single-coil / multi-coil | `x=640 y=372 z=30` / `x=640 y=322 z=28` |
 | fastMRI Brain | `x=640 y=320 z=16` |
 | fastMRI Prostate T2 / diffusion | `x=640 y=642 z=30` / `x=200 y=300 z=30` — the diffusion EPI keeps ghosts without phase correction |
-Some mridata.org files store k-space lines twice. `AcquisitionInfo` refuses them with an `ArgumentError` naming the profiles;
-remove one copy from `raw.profiles` first.
+
+Some mridata.org files store k-space lines twice. `AcquisitionInfo` refuses them with an
+`ArgumentError` naming the profiles; remove one copy from `raw.profiles` first.
 
 #### Representative reconstructions
 
-Coil-combined (sum-of-squares) magnitude images, produced by
+Coil-combined magnitude images, produced by
 `docs/generate_recon_images.jl` (readout axis cropped to remove CMRxRecon's 2×
 oversampling). They are pre-rendered and committed because reconstruction needs real
 data downloads (a Synapse token and several GB).
@@ -427,13 +471,8 @@ OCMR — a cardiac cine frame:
 
 ![OCMR cardiac cine](assets/recon/ocmr_cine.png)
 
-**CMRxRecon-300 is k-t undersampled** (here R ≈ 3), so the *same direct recon* shows the
-expected aliasing — the heart replicated along the phase-encode direction. `load_raw`
-records the true sampling pattern, so this is faithful:
-
-![CMRxRecon-300 Cine (R≈3 undersampled, direct recon aliases)](assets/recon/cmrxrecon300_cine_sax.png)
-
-CG-SENSE with sensitivity maps from the ACS lines resolves it:
+CMRxRecon-300 — cine slices, k-t undersampled (R ≈ 3), reconstructed by CG-SENSE with
+sensitivity maps from the ACS lines:
 
 ![CMRxRecon-300 Cine (R≈3 undersampled, CG-SENSE)](assets/recon/cmrxrecon300_cine_sax_sense.png)
 
