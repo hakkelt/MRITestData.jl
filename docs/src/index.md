@@ -51,11 +51,11 @@ page does not repeat it.
 
 ## Installation
 
-The package is **not yet registered in the General registry**:
+The package is in the General registry:
 
 ```julia
 using Pkg
-Pkg.add(url = "https://github.com/hakkelt/MRITestData.jl")
+Pkg.add("MRITestData")
 ```
 
 `MRITestData` depends on `MRIFiles` (which pulls in HDF5) but **not** on any

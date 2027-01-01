@@ -2,13 +2,13 @@
 
 ## `reconstruct_all_types.jl`
 
-Validates the full `load_raw` → `AcquisitionData` → `reconstruction` pipeline across every
+Validates the full `load_raw` → `AcquisitionInfo` → `reconstruct` pipeline across every
 supported data source, then exports representative slices as PNGs under `examples/results/`.
 
 ### Prerequisites
 
-The `examples/` folder ships its own `Project.toml` that includes MRIReco, MRICoilSensitivities,
-and PNGFiles alongside MRITestData itself. Instantiate it once, then run the script:
+The `examples/` folder ships its own `Project.toml` that includes Ristretto and PNGFiles alongside
+MRITestData itself. It needs Julia 1.11 or later. Instantiate it once, then run the script:
 
 ```sh
 julia --project=examples -e 'using Pkg; Pkg.instantiate()'
@@ -67,23 +67,21 @@ contribute zero candidates).
 
 PNG files are written to `examples/results/` (gitignored), named
 `<source_slug>_frame<NN>.png`. Fully-sampled data is reconstructed with the direct
-(gridding) method; undersampled data (CMRxRecon-300, R≈3) uses SENSE with ESPIRiT coil
+method (inverse FFT or gridding) and a root-sum-of-squares over the coils; undersampled data (CMRxRecon-300, R≈3) uses SENSE with ESPIRiT coil
 sensitivities estimated from embedded ACS lines.
 
 ### Example output (abbreviated)
 
 ```
-=== MRIReco reconstruction across data types ===
+=== Ristretto reconstruction across data types ===
 results → /path/to/examples/results
-CMRxRecon300 Cine SAX          OK   dims=(320, 320, 1, 1, 12)    profiles=3840   pngs=4
-CMRxRecon300 Cine LAX          OK   dims=(320, 320, 1, 1, 12)    profiles=1920   pngs=4
-CMRxRecon300 T1 map            OK   dims=(320, 320, 1, 1, 4)     profiles=1280   pngs=4
-CMRxRecon300 T2 map            OK   dims=(320, 320, 1, 1, 3)     profiles=960    pngs=3
-CMRxRecon2024 Cine             OK   dims=(512, 256, 1, 1, 12)    profiles=3072   pngs=4
+CMRxRecon300 Cine SAX              OK   x=512 y=162 z=6 contrast=24              profiles=9300   pngs=3
+CMRxRecon300 T2 map                OK   x=384 y=116 z=5 contrast=3               profiles=825    pngs=4
+CMRxRecon2024 Cine                 OK   x=416 y=168 contrast=12                  profiles=2016   pngs=4
+mridata.org (2-D FSE ankle)        OK   x=288 y=202 z=15 contrast=2              profiles=6060   pngs=4
+OCMR (cardiac cine)                OK   x=512 y=208 time=19                      profiles=3952   pngs=4
+USC Speech 09_northwind1_r1        OK   x=84 y=84 repetition=8                   profiles=104    pngs=4
+M4Raw T1                           OK   x=256 y=256 z=18                         profiles=4608   pngs=4
+fastMRI Brain multicoil            OK   x=640 y=320 z=16                         profiles=5120   pngs=4
 ...
-fastMRI Knee singlecoil        OK   dims=(640, 368, 1, 1, 1)     profiles=368    pngs=1
-fastMRI Knee multicoil         OK   dims=(640, 368, 1, 15, 1)    profiles=368    pngs=1
-fastMRI Brain multicoil        OK   dims=(640, 320, 1, 16, 1)    profiles=320    pngs=1
-fastMRI Prostate T2            OK   dims=(320, 320, 1, 16, 1)    profiles=320    pngs=1
-fastMRI Breast                 OK   dims=(640, 320, 1, 16, 1)    profiles=320    pngs=1
 ```

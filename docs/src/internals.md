@@ -197,8 +197,8 @@ for the full archive lists and the parallel-execution recipe.
 ## Documentation assets
 
 - `docs/generate_recon_images.jl` renders the coil-combined magnitude images in
-  [Reconstruction with MRIReco](@ref). They are committed rather than built live because
-  reconstruction needs MRIReco plus multi-GB real downloads (and a Synapse token).
+  [Reconstruction with Ristretto](@ref). They are committed rather than built live because
+  reconstruction needs multi-GB real downloads (and a Synapse token).
 - `docs/src/assets/browser-demo.gif` is a screen recording of a real
   `run_browser(offline = true)` session that walks through **paging** (`PgDn`),
   the **details pane** (`d`), a **string query** (`s` → `dataset=ocmr AND R!=nothing`)
