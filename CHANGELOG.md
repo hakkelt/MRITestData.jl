@@ -6,6 +6,25 @@ All notable changes to MRITestData.jl are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- CMRxRecon-300 entries carry two new `extra` keys, available to `query`, free-text search and
+  the browser. `split_ky_frames` marks the Cine LAX files whose last axis splits one k-space
+  into phase-encode ranges, which `load_raw` refuses: `"inspected"` for 5 files whose arrays
+  were checked, `"inferred from size"` for 33 others. `split_ky_frames = nothing` leaves them
+  out of a query. `possible_duplicate_of` names the entries of other sets that have the same
+  file sizes.
+- The documentation lists the 70 CMRxRecon-300 Test subjects that are also Training or
+  Validation subjects.
+
+### Changed
+
+- CMRxRecon-300 T1/T2 mapping conversions write the separate `Calib` scan once per slice, as
+  contrast 0, instead of repeating it for every weighting. Code that reads the
+  `ACQ_IS_PARALLEL_CALIBRATION` profiles of a later contrast no longer finds any. Converted
+  files are named `<id>__mrd_v4.h5`, so CMRxRecon2024 and CMRxRecon-300 files are converted
+  again on the next load; files of earlier versions are not deleted.
+
 ## [0.1.2]
 
 ### Fixed

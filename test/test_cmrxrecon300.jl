@@ -59,7 +59,8 @@
         byid = Dict(e.id => e for e in es)
         @test byid["TrainingSet/P003/cine_lax"].extra["split_ky_frames"] == "inspected"
         @test byid["ValidationSet/P023/cine_lax"].extra["split_ky_frames"] == "inspected"
-        @test byid["TestSet/P048/cine_lax"].extra["split_ky_frames"] == "inferred from size"
+        @test byid["TestSet/P048/cine_lax"].extra["split_ky_frames"] == "inspected"
+        @test count(e -> get(e.extra, "split_ky_frames", "") == "inferred from size", es) == 33
         @test !haskey(byid["TrainingSet/P001/cine_lax"].extra, "split_ky_frames")
         marked = filter(e -> haskey(e.extra, "split_ky_frames"), es)
         @test all(e -> e.orientation === :long_axis, marked)

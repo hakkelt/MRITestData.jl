@@ -187,9 +187,9 @@ along the readout and placed on the phase-encode steps that put its k-space cent
 imaging data's (matched by energy profile), on the same steps as imaging lines, so remove
 those profiles before building an `AcquisitionData` from the imaging data.
 
-Some Cine LAX files (`TrainingSet/P003`, `TrainingSet/P073`, `TrainingSet/P100` and
-`ValidationSet/P023` among them, all far smaller than the other LAX files) do not follow the
-`(kx, ky, coils, slices, frames)` layout: their last axis splits one k-space into 4 or 5
+Some Cine LAX files (`TrainingSet/P003`, `TrainingSet/P073`, `TrainingSet/P100`,
+`ValidationSet/P023` and `TestSet/P048` among them, all far smaller than the other LAX
+files) do not follow the `(kx, ky, coils, slices, frames)` layout: their last axis splits one k-space into 4 or 5
 consecutive phase-encode ranges, and the lines stop short of the k-space edge on one side
 (line 96 of 132 or of 168, line 132 of 204). `load_raw` refuses them with an
 `ArgumentError` instead of reading each range as a frame. `entry.extra["split_ky_frames"]`
@@ -198,13 +198,46 @@ checked, `"inferred from size"` for the other Cine LAX entries whose `_ks` file 
 150 MB (every inspected LAX file below that size is split; the one inspected above it,
 `TrainingSet/P001` at 318 MB, is not). `query(; sources = CMRXRECON300, split_ky_frames = nothing)` leaves them out.
 
-**Possible duplicates (same byte size).** 70 subjects of the Test set have, for every
-series they share, `_ks` and `_calib` files of exactly the same byte sizes as a Training or
-Validation subject, and the Demo subject matches `TrainingSet/P001` the same way.
-These may be the same scans published twice; no pair has been compared by content.
-`entry.extra["possible_duplicate_of"]` names the matching entries of the other sets:
+**Subjects published twice.** 70 of the Test subjects are also Training or Validation subjects
+under another number, and the Demo subject is `TrainingSet/P001`. Keep the two copies on the
+same side of a train/test split.
 
-`DemoData/P001` = `TrainingSet/P001` = `TestSet/P046`, `TrainingSet/P002` = `TestSet/P047`, `TrainingSet/P003` = `TestSet/P048`, `TrainingSet/P004` = `TestSet/P049`, `TrainingSet/P005` = `TestSet/P050`, `TrainingSet/P006` = `TestSet/P051`, `TrainingSet/P007` = `TestSet/P053`, `TrainingSet/P008` = `TestSet/P054`, `TrainingSet/P009` = `TestSet/P056`, `TrainingSet/P010` = `TestSet/P059`, `TrainingSet/P011` = `TestSet/P060`, `TrainingSet/P012` = `TestSet/P061`, `TrainingSet/P013` = `TestSet/P063`, `TrainingSet/P014` = `TestSet/P065`, `TrainingSet/P015` = `TestSet/P066`, `TrainingSet/P016` = `TestSet/P067`, `TrainingSet/P017` = `TestSet/P068`, `TrainingSet/P018` = `TestSet/P069`, `TrainingSet/P019` = `TestSet/P071`, `TrainingSet/P020` = `TestSet/P072`, `TrainingSet/P021` = `TestSet/P073`, `TrainingSet/P022` = `TestSet/P075`, `TrainingSet/P023` = `TestSet/P076`, `TrainingSet/P024` = `TestSet/P077`, `TrainingSet/P025` = `TestSet/P078`, `TrainingSet/P026` = `TestSet/P079`, `TrainingSet/P027` = `TestSet/P081`, `TrainingSet/P028` = `TestSet/P082`, `TrainingSet/P029` = `TestSet/P084`, `TrainingSet/P030` = `TestSet/P086`, `TrainingSet/P031` = `TestSet/P087`, `TrainingSet/P032` = `TestSet/P088`, `TrainingSet/P033` = `TestSet/P089`, `TrainingSet/P034` = `TestSet/P090`, `TrainingSet/P035` = `TestSet/P091`, `TrainingSet/P036` = `TestSet/P092`, `TrainingSet/P037` = `TestSet/P093`, `TrainingSet/P038` = `TestSet/P094`, `TrainingSet/P039` = `TestSet/P095`, `TrainingSet/P040` = `TestSet/P096`, `TrainingSet/P041` = `TestSet/P097`, `TrainingSet/P042` = `TestSet/P098`, `TrainingSet/P043` = `TestSet/P099`, `TrainingSet/P044` = `TestSet/P100`, `TrainingSet/P045` = `TestSet/P101`, `TrainingSet/P046` = `TestSet/P102`, `TrainingSet/P047` = `TestSet/P103`, `TrainingSet/P048` = `TestSet/P104`, `ValidationSet/P002` = `TestSet/P039`, `ValidationSet/P040` = `TestSet/P018`, `ValidationSet/P041` = `TestSet/P019`, `ValidationSet/P042` = `TestSet/P020`, `ValidationSet/P043` = `TestSet/P021`, `ValidationSet/P044` = `TestSet/P022`, `ValidationSet/P045` = `TestSet/P025`, `ValidationSet/P046` = `TestSet/P026`, `ValidationSet/P047` = `TestSet/P027`, `ValidationSet/P048` = `TestSet/P029`, `ValidationSet/P049` = `TestSet/P030`, `ValidationSet/P050` = `TestSet/P031`, `ValidationSet/P051` = `TestSet/P032`, `ValidationSet/P052` = `TestSet/P033`, `ValidationSet/P053` = `TestSet/P034`, `ValidationSet/P054` = `TestSet/P035`, `ValidationSet/P055` = `TestSet/P036`, `ValidationSet/P056` = `TestSet/P038`, `ValidationSet/P057` = `TestSet/P040`, `ValidationSet/P058` = `TestSet/P041`, `ValidationSet/P059` = `TestSet/P043`, `ValidationSet/P060` = `TestSet/P044`.
+The pairs were found by size: every series the two subjects share has `_ks` and `_calib`
+files of the same byte sizes. One `t2map_calib.mat` file per pair was then compared by
+content. It is byte-identical in every pair except `ValidationSet/P002` and `TestSet/P039`,
+whose files hold equal arrays and differ only in the dates MATLAB wrote into them. The
+`_ks` files were compared for five pairs (`t2map` of `TrainingSet/P038`, `TrainingSet/P048`
+and `ValidationSet/P044`; `cine_lax` of `TrainingSet/P001`, including its Demo copy, and
+`TrainingSet/P003`) and are byte-identical. The remaining files match by size only.
+`entry.extra["possible_duplicate_of"]` names the matching entries of the other sets.
+
+Training subjects in the Test set (`TrainingSet/P001` is also `DemoData/P001`):
+
+| Training | Test | Training | Test | Training | Test | Training | Test |
+|:---|:---|:---|:---|:---|:---|:---|:---|
+| P001 | P046 | P013 | P063 | P025 | P078 | P037 | P093 |
+| P002 | P047 | P014 | P065 | P026 | P079 | P038 | P094 |
+| P003 | P048 | P015 | P066 | P027 | P081 | P039 | P095 |
+| P004 | P049 | P016 | P067 | P028 | P082 | P040 | P096 |
+| P005 | P050 | P017 | P068 | P029 | P084 | P041 | P097 |
+| P006 | P051 | P018 | P069 | P030 | P086 | P042 | P098 |
+| P007 | P053 | P019 | P071 | P031 | P087 | P043 | P099 |
+| P008 | P054 | P020 | P072 | P032 | P088 | P044 | P100 |
+| P009 | P056 | P021 | P073 | P033 | P089 | P045 | P101 |
+| P010 | P059 | P022 | P075 | P034 | P090 | P046 | P102 |
+| P011 | P060 | P023 | P076 | P035 | P091 | P047 | P103 |
+| P012 | P061 | P024 | P077 | P036 | P092 | P048 | P104 |
+
+Validation subjects in the Test set:
+
+| Validation | Test | Validation | Test | Validation | Test | Validation | Test |
+|:---|:---|:---|:---|:---|:---|:---|:---|
+| P002 | P039 | P045 | P025 | P051 | P032 | P057 | P040 |
+| P040 | P018 | P046 | P026 | P052 | P033 | P058 | P041 |
+| P041 | P019 | P047 | P027 | P053 | P034 | P059 | P043 |
+| P042 | P020 | P048 | P029 | P054 | P035 | P060 | P044 |
+| P043 | P021 | P049 | P030 | P055 | P036 |  |  |
+| P044 | P022 | P050 | P031 | P056 | P038 |  |  |
 
 The calib file's coordinates are in `entry.locator["calib_path"]` (a
 transport detail, not DICOM metadata — kept out of `entry.extra`).

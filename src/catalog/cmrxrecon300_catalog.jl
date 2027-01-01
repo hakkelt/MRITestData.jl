@@ -140,8 +140,8 @@ extra_schema(::CMRxRecon300) = Dict(
         "\"inspected\" when its arrays were checked, \"inferred from size\" for the " *
         "unchecked `_ks` files under 150 MB; absent otherwise",
     "possible_duplicate_of" => "ids of entries in other sets whose `_ks` and `_calib` " *
-        "files have the same byte sizes as this entry's: possibly the same scan, not " *
-        "compared by content",
+        "files have the same byte sizes as this entry's. The subjects are the same: one " *
+        "file per subject pair was compared by content, most others only by size",
 )
 
 # Cine LAX entries whose `_ks` file was loaded and found to hold consecutive phase-encode
@@ -152,6 +152,7 @@ const _CMRX300_SPLIT_KY_INSPECTED = Set(
         "TrainingSet/P073/cine_lax",
         "TrainingSet/P100/cine_lax",
         "ValidationSet/P023/cine_lax",
+        "TestSet/P048/cine_lax",
     ]
 )
 
