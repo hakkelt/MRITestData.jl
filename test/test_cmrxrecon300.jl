@@ -270,7 +270,7 @@ end
 @testitem "CMRxRecon-300 transparent load — DemoData (network)" tags = [:network] begin
     using MRITestData
 
-    if isempty(get_synapse_token())
+    if isempty(MRITestData._synapse_token())
         @test_skip "no Synapse token configured"
     else
         mktempdir() do tmp

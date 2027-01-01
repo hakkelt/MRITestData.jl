@@ -24,11 +24,7 @@ function _index_dir()
     return mkpath(joinpath(root, "index", _INDEX_FORMAT))
 end
 
-"""
-    index_path(source) -> String
-
-Path to the cached index file for `source` (may not exist yet).
-"""
+# Where the fetched index of a source is stored. The file may not exist.
 index_path(source::Symbol) = joinpath(_index_dir(), "$(source).tsv")
 
 _index_meta_path(source::Symbol) = joinpath(_index_dir(), "$(source).index_meta.toml")
@@ -76,7 +72,7 @@ function _fetch_index(source::Symbol, url::AbstractString, dest::AbstractString)
 end
 
 """
-    ensure_index(source; force=false, ttl_days=INDEX_TTL_DAYS[], offline=false) -> String
+    ensure_index(source; force=false, ttl_days=INDEX_TTL_DAYS, offline=false) -> String
 
 Return the path to a usable index file for `source`:
 
@@ -87,7 +83,7 @@ Return the path to a usable index file for `source`:
 If the fetch fails, or if `offline=true`, the result is the cached index if there is one and
 the shipped index if not. A failed fetch warns and does not throw.
 """
-function ensure_index(source::Symbol; force::Bool = false, ttl_days::Real = INDEX_TTL_DAYS[], offline::Bool = false)
+function ensure_index(source::Symbol; force::Bool = false, ttl_days::Real = INDEX_TTL_DAYS, offline::Bool = false)
     _source(source).updated || return _bundled_index_path(source)
 
     cached = index_path(source)

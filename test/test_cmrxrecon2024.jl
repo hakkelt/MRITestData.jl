@@ -88,13 +88,6 @@
         e = query(; source = :cmrxrecon2024, offline = true)[1]
         @test dataset(:cmrxrecon2024, e.id; offline = true) === e
     end
-
-    @testset "synapse token preference" begin
-        # With no env var and no stored preference the token is empty.
-        if !haskey(ENV, "SYNAPSE_AUTH_TOKEN")
-            @test get_synapse_token() isa String
-        end
-    end
 end
 
 @testitem "CMRxRecon2024 sampling/ids (offline)" begin

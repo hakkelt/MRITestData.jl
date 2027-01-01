@@ -24,17 +24,13 @@ query
 dataset
 ```
 
-## Taxonomy API
+## Vocabularies
 
 Field names, value vocabularies and units are anchored in the DICOM standard where a term
-exists; see [Taxonomy](@ref) for the full mapping, the seven extensions, and the external
+exists; see [Taxonomy](@ref) for the full mapping, the extensions, and the external
 references consulted.
 
 ```@docs
-dicom_tag
-dicom_keyword
-DICOM_ATTRIBUTES
-TAXONOMY_EXTENSIONS
 CONTRASTS
 TRAJECTORIES
 ANATOMIES
@@ -51,17 +47,13 @@ ORIENTATIONS
 
 ```@docs
 refresh_index
-index_path
 index_age_days
-INDEX_TTL_DAYS
 ```
 
 ## Download & cache
 
 ```@docs
 set_download_path!
-get_download_path
-unset_download_path!
 download_original
 ismrmrd_file
 cache_path
@@ -88,26 +80,24 @@ MRITestData.load_mat
 run_browser
 ```
 
-## Persistent settings
+## Functions for settings
+
+These functions are not exported: call them as `MRITestData.set_download_path!(…)`.
 
 ```@docs
 dismiss_terms_notice!
 enable_terms_notice!
-set_refresh_period!
-get_refresh_period
 set_synapse_token!
-get_synapse_token
 ```
 
 ### fastMRI credentials
 
 fastMRI access is form-gated; the confirmation email carries 90-day pre-signed S3 URLs.
-Register them once with [`set_fastmri_urls!`](@ref) — see
+Register them once with [`set_fastmri_urls!`](@ref MRITestData.set_fastmri_urls!) — see
 [fastMRI: form-gated credentials](@ref).
 
 ```@docs
 set_fastmri_urls!
-get_fastmri_url
 fastmri_url_expires
 ```
 

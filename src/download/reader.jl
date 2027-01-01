@@ -89,11 +89,11 @@ function _resolve_url(access::Access, address::AbstractString)::String
     if access === PUBLIC_URL
         return address
     elseif access === SIGNED_URL
-        return get_fastmri_url(address)
+        return _fastmri_url(address)
     elseif access === REDIRECTING_URL
         return _get(address, devnull, "Range" => "bytes=0-0").url
     end
-    token = get_synapse_token()
+    token = _synapse_token()
     isempty(token) && error(
         "no Synapse token set; call MRITestData.set_synapse_token!(token) or set " *
             "ENV[\"SYNAPSE_AUTH_TOKEN\"]. It needs a free Synapse account, and CMRxRecon2024 also the " *

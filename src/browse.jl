@@ -303,7 +303,7 @@ end
 # CMRxRecon (2024 and -300) downloads require a Synapse Personal Access Token. An entry
 # needs the token-entry modal when it comes from a Synapse source and none is configured.
 _needs_synapse_token(e::DatasetEntry) =
-    e.location.access === SYNAPSE_PARTS && isempty(get_synapse_token())
+    e.location.access === SYNAPSE_PARTS && isempty(_synapse_token())
 _needs_synapse_token(::Nothing) = false
 
 Tachikoma.should_quit(m::BrowserModel) = m.quit
@@ -722,7 +722,7 @@ function _render_token!(m::BrowserModel, area::Rect, buf)
         width = 72,
         lines = [
             ("CMRxRecon downloads need a Synapse Personal Access Token.", tstyle(:text)),
-            ("Paste it below (stored in LocalPreferences.toml for reuse).", tstyle(:text_dim)),
+            ("Paste it below (stored in your settings for reuse).", tstyle(:text_dim)),
             ("", tstyle(:text_dim)),
             ("", tstyle(:text_dim)),
             ("Enter to save & continue, Esc to go back:", tstyle(:text_dim)),
@@ -824,7 +824,7 @@ keeps it.
 After selecting a dataset you are asked to confirm (`y`/`n`) and to choose a
 destination path. The default is `<current directory>/<id>.h5`; press Enter to
 accept it. CMRxRecon downloads need a Synapse access token; if none is
-configured you are prompted for one (saved to `LocalPreferences.toml` for reuse).
+configured you are prompted for one (stored in your settings for reuse).
 
 Returns the path of the downloaded file, or `nothing` if you quit without downloading.
 A failed download is reported and then rethrown, so the cause reaches the REPL.

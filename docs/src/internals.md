@@ -25,9 +25,7 @@ A field becomes a documented extension only when DICOM genuinely has no attribut
 the concept — not when the mapping is merely inconvenient. Check the standard first
 (DICOM PS3.3, PS3.16 Annex L for body parts) before concluding there's no anchor.
 
-Each extension needs a one-line justification recorded in `TAXONOMY_EXTENSIONS`
-(`src/catalog/dicom_map.jl`) and in the extension list of [Taxonomy](@ref) — keep both
-in sync.
+Each extension needs a one-line justification in the extension list of [Taxonomy](@ref).
 
 Promoting an extension's local `Symbol` vocabulary to a real coding system later (e.g.
 `orientation` to SNOMED View Code Sequence terms) is a separate, deliberate change, not

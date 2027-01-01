@@ -61,6 +61,9 @@ the `[workspace] projects = ["test"]` layout, never editing `Manifest.toml`,
   undersampled, and its mask is read from the zeros in the data (`_cmrxrecon_sampling_mask`). The package deliberately does **not** build an acquisition object or expose an
   `acq_spec`/reconstruction API — reconstruction is left to the caller (hand the raw
   data to Ristretto.jl's `AcquisitionInfo`; see `docs/src/usage.md`).
+- **Settings** (`src/settings.jl`): download path, Synapse token, fastMRI links and the dismissed terms
+  notice, in `~/.config/MRITestData/settings.toml` (mode 600). Environment variables take precedence.
+  Tests set `XDG_CONFIG_HOME` to a temporary directory.
 - **Browse** (`src/browse.jl`): standalone Julia App (`mridata-browser`) built on
   Tachikoma.jl's `PagedDataTable` for interactive browse/filter/search/download. The
   app's `julia_flags` (Project.toml `[apps.mridata-browser]`) minimise launch compile

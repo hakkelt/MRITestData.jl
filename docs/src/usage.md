@@ -180,7 +180,7 @@ mridata-browser --source ocmr       # one source (repeatable)
 The package ships with the tables of all sources, so discovery works without a network. The
 tables of `:mridata` and `:ocmr` are also updated between package releases. The latest
 version is fetched on first use and again once older than
-[`MRITestData.INDEX_TTL_DAYS`](@ref) (default 30 days). If that fails, the package warns and
+30 days. If that fails, the package warns and
 uses the copy fetched earlier or the one that it ships with.
 
 ```julia
@@ -189,22 +189,18 @@ refresh_index()                # every source
 index_age_days(:ocmr)    # nothing if never fetched (shipped table in use)
 
 query(source = :ocmr, offline = true)   # skip the network entirely
-
-MRITestData.INDEX_TTL_DAYS[] = 7             # refresh weekly
 ```
 
 ## Downloading and caching
 
 ### Choosing where downloads go
 
-Nothing is downloaded until you configure a destination once (persisted in
-`LocalPreferences.toml`):
+Nothing is downloaded until you configure a destination once:
 
 ```julia
 MRITestData.set_download_path!("/data/mri")   # download into this directory
 MRITestData.set_download_path!(:cache)        # …or the per-package Scratch cache
-MRITestData.get_download_path()               # current value (`nothing` until set)
-MRITestData.unset_download_path!()            # forget it — downloads refused again
+MRITestData.set_download_path!(nothing)       # forget it: downloads are refused again
 ```
 
 Until then nothing is downloaded: [`download_original`](@ref), and [`ismrmrd_file`](@ref) and
@@ -293,7 +289,7 @@ fastMRI-layout sources are converted to a cached ISMRMRD file transparently.
 Access is form-gated. Fill the request form at
 [fastmri.med.nyu.edu](https://fastmri.med.nyu.edu); the confirmation email contains AWS
 S3 **pre-signed URLs** (one per anatomy + coil type + split), valid **90 days**.
-Register them all at once with [`set_fastmri_urls!`](@ref) — pass the whole email body
+Register them all at once with [`set_fastmri_urls!`](@ref MRITestData.set_fastmri_urls!) — pass the whole email body
 or just the `curl` block:
 
 ```julia
@@ -475,28 +471,24 @@ CG-SENSE with sensitivity maps from the ACS lines of the same file removes the a
 
 ![CMRxRecon-300 cine slices, CG-SENSE: no aliasing](assets/recon/cmrxrecon300_cine_sax_sense.png)
 
-## Persistent settings
+## Settings
 
-Tunables persisted across sessions via `LocalPreferences.toml`:
+Settings are kept for all later sessions of the user, whatever project is active, in
+`~/.config/MRITestData/settings.toml` (or below `$XDG_CONFIG_HOME`), which only the user can read:
 
 ```julia
-# Download location (required before any download; see above)
-MRITestData.set_download_path!(:cache)         # or a directory path
-MRITestData.get_download_path()
-
-# Terms-of-use notice
-MRITestData.dismiss_terms_notice!()   # suppress startup warning (after reviewing terms)
-MRITestData.enable_terms_notice!()
-
-# Dataset-index TTL in days (default 30)
-MRITestData.set_refresh_period!(7)
-
-# Synapse token (CMRxRecon2024 and CMRxRecon-300)
-MRITestData.set_synapse_token!("your-synapse-pat")
-
-# fastMRI signed URLs (paste the full email body or curl-command block)
-MRITestData.set_fastmri_urls!(email_text)
-MRITestData.fastmri_url_expires()
+MRITestData.set_download_path!(:cache)               # or a directory
+MRITestData.set_synapse_token!("your-synapse-pat")   # CMRxRecon2024 and CMRxRecon-300
+MRITestData.set_fastmri_urls!(email_text)            # the whole access email of fastMRI
+MRITestData.dismiss_terms_notice!()                  # after reading the terms
 ```
+
+Environment variables take precedence, for example on a CI server:
+
+| Variable | Value |
+|---|---|
+| `MRITESTDATA_DOWNLOAD_PATH` | a directory, or `cache` |
+| `SYNAPSE_AUTH_TOKEN` | the Synapse token |
+| `MRITESTDATA_FASTMRI_EMAIL` | path of a text file with the access email |
 
 See [FAQ & troubleshooting](@ref) for credential setup and common errors.

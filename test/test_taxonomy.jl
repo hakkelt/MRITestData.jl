@@ -35,27 +35,11 @@ end
     @test DatasetEntry(; source = :ocmr, id = "x", name = "x", location = MRITestData.FileLocation("")) isa DatasetEntry
 end
 
-@testitem "taxonomy: dicom_tag coverage — every core field is anchored or a documented extension" begin
+@testitem "taxonomy: the documentation has every field" begin
     using MRITestData
-
-    # Fields that are transport/identity, not imaging metadata, and so are neither DICOM-
-    # anchored nor a documented "extension" (that list is only for imaging concepts DICOM
-    # could plausibly cover but doesn't).
-    non_imaging = Set([:source, :id, :size_bytes, :location, :calibration, :extra])
-    for f in fieldnames(DatasetEntry)
-        f in non_imaging && continue
-        has_tag = dicom_tag(f) !== nothing
-        is_extension = haskey(TAXONOMY_EXTENSIONS, f)
-        @test has_tag || is_extension
-        @test !(has_tag && is_extension)   # never both
+    page = read(joinpath(pkgdir(MRITestData), "docs", "src", "taxonomy.md"), String)
+    not_imaging = (:source, :id, :size_bytes, :location, :calibration, :extra)
+    for field in fieldnames(DatasetEntry)
+        field in not_imaging || @test contains(page, "`$(field)`")
     end
-end
-
-@testitem "taxonomy: dicom_keyword round-trips through DICOM_ATTRIBUTES" begin
-    using MRITestData
-
-    @test dicom_keyword(:field_strength) == "MagneticFieldStrength"
-    @test dicom_keyword(:anatomy) == "BodyPartExamined"
-    @test dicom_keyword(:receiver_channels) === nothing   # extension, no DICOM tag
-    @test dicom_tag(:field_strength) == (0x0018, 0x0087, "MagneticFieldStrength")
 end

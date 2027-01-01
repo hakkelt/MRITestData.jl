@@ -1,7 +1,7 @@
 @testitem "FastMRI: parse email URLs" tags = [] begin
     using MRITestData
     # Unit-test the parser behind set_fastmri_urls! directly, so the test exercises the
-    # shipped regex rather than a copy of it and stays free of Preferences side effects.
+    # shipped regex rather than a copy of it and does not change the settings.
 
     sample_email = """
     Dear Researcher,
@@ -13,7 +13,7 @@
     curl -C - "https://fastmri-dataset.s3.amazonaws.com/brain_multicoil_train.tar.xz?AWSAccessKeyId=AKIATEST&Expires=9999999999&Signature=ghi789" --output brain_multicoil_train.tar.xz
     """
 
-    urls, expires = MRITestData._parse_fastmri_email(sample_email)
+    urls = MRITestData._parse_fastmri_email(sample_email)
 
     @test length(urls) == 3
     @test haskey(urls, "knee_singlecoil_train.tar.xz")
@@ -21,7 +21,6 @@
     @test haskey(urls, "brain_multicoil_train.tar.xz")
     @test contains(urls["knee_singlecoil_train.tar.xz"], "Signature=abc123")
     @test contains(urls["knee_multicoil_train.tar.xz"], "Signature=def456")
-    @test expires == 9999999999
 end
 
 @testitem "FastMRI: parse fails on empty input" tags = [] begin
@@ -105,24 +104,29 @@ end
     @test :fastmri in [s.name for s in list_sources()]
 end
 
-@testitem "FastMRI: missing credentials error" tags = [] begin
+@testitem "FastMRI: stored links" begin
     using MRITestData
-    # A filename that will certainly not have a stored URL.
-    name = "__nonexistent_test_archive_$(rand(UInt32))__.tar.xz"
-    @test_throws ErrorException MRITestData.get_fastmri_url(name)
-    try
-        MRITestData.get_fastmri_url(name)
-    catch e
-        @test occursin("fastmri.med.nyu.edu", sprint(showerror, e))
-    end
-end
-
-@testitem "FastMRI: fastmri_url_expires type" tags = [] begin
-    using MRITestData
+    using MRITestData: set_fastmri_urls!, fastmri_url_expires, _fastmri_url
     using Dates: DateTime
-    # The return is always either `nothing` or a `DateTime` — never some other type.
-    result = MRITestData.fastmri_url_expires()
-    @test result === nothing || result isa DateTime
+
+    link(expires, file) = "curl -C - \"https://example.com/$(file)?Expires=$(expires)&Signature=x\" --output $(file)\n"
+    mktempdir() do dir
+        withenv("XDG_CONFIG_HOME" => dir, "MRITESTDATA_FASTMRI_EMAIL" => nothing) do
+            @test fastmri_url_expires() === nothing
+            @test_throws "fastmri.med.nyu.edu" _fastmri_url("a.tar.xz")
+            set_fastmri_urls!(link(4102444800, "a.tar.xz") * link(946684800, "b.tar.xz"))
+            @test fastmri_url_expires() == DateTime(2000)
+            @test startswith(_fastmri_url("a.tar.xz"), "https://example.com/a.tar.xz?")
+            @test_throws "expired on 2000-01-01" _fastmri_url("b.tar.xz")
+            @test_throws "No fastMRI signed URL" _fastmri_url("c.tar.xz")
+
+            email = joinpath(dir, "email.txt")
+            write(email, link(4102444800, "c.tar.xz"))
+            withenv("MRITESTDATA_FASTMRI_EMAIL" => email) do
+                @test startswith(_fastmri_url("c.tar.xz"), "https://example.com/c.tar.xz?")
+            end
+        end
+    end
 end
 
 @testitem "FastMRI: prostate and breast conversion (offline)" tags = [] begin
@@ -223,11 +227,11 @@ end
     using Dates: now, UTC
     # Requires:
     #   1. set_fastmri_urls!(email_text) called with valid credentials
-    #   2. data/fastmri_map.csv populated by scripts/index_fastmri.jl
+    #   2. a catalog with entries
     entries = query(; source = :fastmri, offline = true)
     if isempty(entries)
-        @warn "FastMRI network test skipped: data/fastmri_map.csv is empty (run scripts/index_fastmri.jl first)"
-    elseif something(fastmri_url_expires(), now(UTC)) <= now(UTC)
+        @warn "FastMRI network test skipped: no entries"
+    elseif something(MRITestData.fastmri_url_expires(), now(UTC)) <= now(UTC)
         @test_skip "no valid fastMRI download links stored"
     else
         e = first(entries)

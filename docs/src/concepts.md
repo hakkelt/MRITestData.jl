@@ -106,7 +106,7 @@ deliberately stops at the raw-data boundary.
 Datasets are described by a [`DatasetEntry`](@ref) whose field names, value sets and
 units follow the **DICOM** standard wherever DICOM has an attribute for the concept
 (`anatomy` is Body Part Examined, `contrast` is Acquisition Contrast, `field_strength`
-is Magnetic Field Strength in tesla, …). Seven fields with no DICOM equivalent are
+is Magnetic Field Strength in tesla, …). Fields with no DICOM equivalent are
 documented extensions. The full mapping, the extensions and the standards consulted are
 in [Taxonomy](@ref).
 

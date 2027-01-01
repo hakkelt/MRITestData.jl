@@ -10,23 +10,16 @@
 
 using Downloads
 using TOML
+using MRITestData: MRITestData
 
 const SYNAPSE_REPO = "https://repo-prod.prod.sagebase.org/repo/v1"
 
-# Resolve a Synapse Personal Access Token from, in order: the explicit value, the
-# SYNAPSE_AUTH_TOKEN environment variable, or the `synapse_token` preference in the
-# project's gitignored LocalPreferences.toml (written by MRITestData.set_synapse_token!).
-# This lets maintainers store the PAT once and never pass it on the command line.
+# The Synapse Personal Access Token: the explicit value, or the one that the package uses
+# (`SYNAPSE_AUTH_TOKEN` or `MRITestData.set_synapse_token!`).
 function resolve_synapse_token(explicit::Union{AbstractString, Nothing} = nothing)
     explicit !== nothing && !isempty(explicit) && return String(explicit)
-    env = get(ENV, "SYNAPSE_AUTH_TOKEN", "")
-    isempty(env) || return env
-    lp = normpath(joinpath(@__DIR__, "..", "LocalPreferences.toml"))
-    if isfile(lp)
-        prefs = TOML.parsefile(lp)
-        tok = get(get(prefs, "MRITestData", Dict{String, Any}()), "synapse_token", "")
-        isempty(tok) || return String(tok)
-    end
+    token = MRITestData._synapse_token()
+    isempty(token) || return token
     return error(
         "no Synapse token found; pass --token <PAT>, set the SYNAPSE_AUTH_TOKEN " *
             "environment variable, or store one with MRITestData.set_synapse_token!(token)",

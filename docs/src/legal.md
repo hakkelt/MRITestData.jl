@@ -55,7 +55,7 @@ The [CMRxRecon2024](https://cmrxrecon.github.io/2024/) challenge dataset is host
    this is mandatory. Until the challenge registration is finalized, a generated
    Personal Access Token (PAT) will **not** have permission to download the data.
 3. Create a Synapse PAT with *view* and *download* scopes and provide it to this
-   package via [`set_synapse_token!`](@ref) (or the `SYNAPSE_AUTH_TOKEN` environment
+   package via [`set_synapse_token!`](@ref MRITestData.set_synapse_token!) (or the `SYNAPSE_AUTH_TOKEN` environment
    variable).
 
 See the [Task 2 page](https://cmrxrecon.github.io/2024/Task2.html) for technical
@@ -73,7 +73,7 @@ account suffices:
 
 1. Register for a free Synapse account.
 2. Create a Synapse PAT with *view* and *download* scopes and provide it to this package
-   via [`set_synapse_token!`](@ref) (or the `SYNAPSE_AUTH_TOKEN` environment variable).
+   via [`set_synapse_token!`](@ref MRITestData.set_synapse_token!) (or the `SYNAPSE_AUTH_TOKEN` environment variable).
 
 CC-BY permits redistribution and reuse **with attribution**: cite the CMRxRecon
 *Scientific Data* paper (Wang C, Lyu J, Wang S, et al. *CMRxRecon: A publicly available
@@ -129,7 +129,7 @@ Key obligations:
   prostate, breast) you wish to use. Approval is typically automatic but requires an
   institutional affiliation.
 - Re-request download links after 90 days. Supply new links to MRITestData with
-  [`set_fastmri_urls!`](@ref).
+  [`set_fastmri_urls!`](@ref MRITestData.set_fastmri_urls!).
 - Cite the relevant fastMRI publications for the anatomy or task you use:
 
   - **fastMRI benchmark dataset (knee + brain)**:

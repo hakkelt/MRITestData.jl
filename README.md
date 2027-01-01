@@ -63,15 +63,14 @@ reconstruction package — reconstruction is left to the caller (see below).
 
 ## Choosing where downloads go
 
-Before anything is downloaded you must pick a destination once — it is persisted in
-`LocalPreferences.toml` and remembered across sessions:
+Before anything is downloaded you must pick a destination once — it is kept for
+later sessions:
 
 ```julia
 using MRITestData
 
 MRITestData.set_download_path!("/data/mri")   # download into this directory
 MRITestData.set_download_path!(:cache)        # …or use the package Scratch cache
-MRITestData.get_download_path()               # current value (nothing until set)
 ```
 
 Until then `download_original`, and `ismrmrd_file` and `load_ismrmrd` of an entry, throw. For a
@@ -198,7 +197,7 @@ query(source = :cmrxrecon2024, offline = true, fully_sampled = true)
 
 entry = first(query(source = :cmrxrecon2024, offline = true))
 path  = download_original(entry)     # range-extracts + inflates just this .mat
-data  = load_mat(entry)             # downloads (cached) then reads via MAT.jl
+data  = MRITestData.load_mat(entry)             # downloads (cached) then reads via MAT.jl
 ```
 
 See the [FAQ](https://cmrxrecon.github.io/2024/FAQ.html) for terms and citation

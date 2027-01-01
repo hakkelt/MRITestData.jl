@@ -22,6 +22,13 @@ All notable changes to MRITestData.jl are documented here. The format follows
   vocabulary of the field, or one of a wrong type. The keyword `strict` is gone. A function is not
   called for unknown values, so `receiver_channels = >=(8)` works.
 - All sources have a catalog table in the same format, `data/<source>.tsv`.
+- **Breaking:** the download path, the Synapse token and the fastMRI links are stored for the user, in
+  `~/.config/MRITestData/settings.toml`, which only the user can read, and no longer as plain text in
+  `LocalPreferences.toml` of the active project. Set them again, and delete the `[MRITestData]` section
+  of your `LocalPreferences.toml`. New environment variables `MRITESTDATA_DOWNLOAD_PATH` and
+  `MRITESTDATA_FASTMRI_EMAIL` take precedence, as `SYNAPSE_AUTH_TOKEN` does.
+- **Breaking:** the functions for settings are not exported: `MRITestData.set_download_path!(…)`.
+  `set_download_path!(nothing)` replaces `unset_download_path!`.
 - **Breaking:** where a file is downloaded from is in `entry.location`, and for CMRxRecon-300 also in
   `entry.calibration`. They replace `entry.url` and the dictionary `entry.locator`.
 - **Breaking:** `download_dataset` is `download_original`, and `load_raw` is `load_ismrmrd`. The
@@ -50,6 +57,11 @@ All notable changes to MRITestData.jl are documented here. The format follows
 
 ### Removed
 
+- **Breaking:** `get_download_path`, `get_synapse_token`, `get_fastmri_url`, `index_path`, and
+  `set_refresh_period!`, `get_refresh_period` and `INDEX_TTL_DAYS`: a table is always fetched again
+  after 30 days.
+- **Breaking:** `dicom_tag`, `dicom_keyword`, `DICOM_ATTRIBUTES` and `TAXONOMY_EXTENSIONS`. The mapping
+  to DICOM is in the documentation.
 - **Breaking:** the fields `num_averages` and `fat_suppression`, which no source had, and
   `FAT_SUPPRESSION`.
 - **Breaking:** `fetch_sizes`, `sizes_path`, `read_sizes`, `write_sizes`, and the keywords

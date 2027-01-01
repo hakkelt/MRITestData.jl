@@ -6,15 +6,6 @@ DICOM equivalent; those are documented **extensions**, each with a one-line
 justification. This page is the reference for both, plus the ISMRMRD trajectory crosswalk
 and the external sources consulted while designing it.
 
-Use [`dicom_tag`](@ref)/[`dicom_keyword`](@ref) to look the mapping up programmatically:
-
-```julia
-julia> dicom_tag(:field_strength)
-(0x0018, 0x0087, "MagneticFieldStrength")
-
-julia> dicom_keyword(:receiver_channels)  # an extension — no DICOM tag
-```
-
 ## Core fields → DICOM attributes
 
 | Field | DICOM attribute | Tag |
@@ -50,7 +41,7 @@ julia> dicom_keyword(:receiver_channels)  # an extension — no DICOM tag
 | `blood_signal_nulling` | Blood Signal Nulling | (0018,9022) |
 | `contrast_agent` | Contrast/Bolus Agent | (0018,0010) |
 
-`source`, `id`, `size_bytes`, `location`, `calibration` and `extra` are transport
+`source`, `id`, `file_format`, `size_bytes`, `location`, `calibration` and `extra` are transport
 or identity fields, not imaging metadata, and are not DICOM-anchored.
 
 A field is `nothing` when the source does not state its value. A fast spin echo (GE) and a turbo

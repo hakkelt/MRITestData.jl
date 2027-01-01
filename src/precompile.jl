@@ -1,12 +1,8 @@
 # PrecompileTools workload — exercises call paths that don't require __init__ to
 # have run (i.e. no CACHE_DIR, no network). This covers module loading, type
-# construction, and the settings layer.
+# construction, and the browser.
 @compile_workload begin
     _ = terms_notice()
-
-    # Settings getters — these only read Preferences, no file I/O at precompile time.
-    _ = get_refresh_period()
-    _ = _terms_accepted()
 
     # ── Catalog parsing from bundled files ───────────────────────────────────────
     # Not through `query`, which needs CACHE_DIR.

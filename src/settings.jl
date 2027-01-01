@@ -1,96 +1,70 @@
-# Persistent per-user settings backed by Preferences.jl.
-# Values are stored in LocalPreferences.toml and survive across Julia sessions.
-# The module's __init__ reads these into the runtime Refs on startup.
+# Settings of the user, in a file that only the user can read, because it holds credentials. An
+# environment variable takes precedence over a setting.
+
+function _settings_path()
+    config = get(ENV, "XDG_CONFIG_HOME", "")
+    isempty(config) && (config = joinpath(homedir(), ".config"))
+    return joinpath(config, "MRITestData", "settings.toml")
+end
+
+function _read_settings()::Dict{String, Any}
+    path = _settings_path()
+    return isfile(path) ? TOML.parsefile(path) : Dict{String, Any}()
+end
+
+# Store `value` under `key`, or remove the key if `value` is `nothing`.
+function _store_setting(key::String, value)
+    settings = _read_settings()
+    value === nothing ? delete!(settings, key) : (settings[key] = value)
+    path = _settings_path()
+    mkpath(dirname(path); mode = 0o700)
+    # `mktemp` creates a file that only the user can read, and `mv` keeps its permissions.
+    tmp, io = mktemp(dirname(path))
+    try
+        TOML.print(io, settings; sorted = true)
+    finally
+        close(io)
+    end
+    mv(tmp, path; force = true)
+    return nothing
+end
 
 # ── Terms-of-use notice ────────────────────────────────────────────────────────
 
-function _terms_accepted()::Bool
-    return load_preference(MRITestData, "terms_notice_dismissed", false)
-end
+"""
+    MRITestData.dismiss_terms_notice!()
+
+Do not show the notice about the terms of use of the data when the package is loaded. Call this
+after you have read the terms, which `MRITestData.terms_notice()` lists.
+[`enable_terms_notice!`](@ref) shows the notice again.
+"""
+dismiss_terms_notice!() = _store_setting("terms_notice_dismissed", true)
 
 """
-    dismiss_terms_notice!()
+    MRITestData.enable_terms_notice!()
 
-Permanently suppress the data-source terms-of-use warning that is printed when
-`using MRITestData` is called. Only call this after you have reviewed the terms. The
-notice lists them, and `MRITestData.terms_notice()` returns it at any time.
-
-The setting is stored in `LocalPreferences.toml` and persists across Julia sessions.
-Re-enable the notice with [`enable_terms_notice!`](@ref).
+Show the notice about the terms of use again when the package is loaded.
 """
-function dismiss_terms_notice!()
-    set_preferences!(MRITestData, "terms_notice_dismissed" => true; export_prefs = false, force = true)
-    @info "Terms notice permanently disabled. Re-enable with `MRITestData.enable_terms_notice!()`."
-    return nothing
-end
-
-"""
-    enable_terms_notice!()
-
-Re-enable the data-source terms-of-use warning printed on `using MRITestData`.
-Reverts a previous [`dismiss_terms_notice!`](@ref) call.
-"""
-function enable_terms_notice!()
-    set_preferences!(MRITestData, "terms_notice_dismissed" => false; export_prefs = false, force = true)
-    @info "Terms notice re-enabled."
-    return nothing
-end
-
-# ── Index refresh period ───────────────────────────────────────────────────────
-
-"""
-    get_refresh_period() -> Int
-
-Return the dataset-index TTL in days (see [`MRITestData.INDEX_TTL_DAYS`](@ref)).
-Defaults to `30`.
-"""
-function get_refresh_period()::Int
-    return load_preference(MRITestData, "refresh_period_days", 30)
-end
-
-"""
-    set_refresh_period!(days::Int)
-
-Persistently set how many days a cached dataset index is kept before it is
-re-fetched from upstream. Also updates [`MRITestData.INDEX_TTL_DAYS`](@ref) for
-the current session.
-"""
-function set_refresh_period!(days::Int)
-    days >= 0 || throw(ArgumentError("refresh_period_days must be >= 0"))
-    set_preferences!(MRITestData, "refresh_period_days" => days; export_prefs = false, force = true)
-    INDEX_TTL_DAYS[] = days
-    return nothing
-end
+enable_terms_notice!() = _store_setting("terms_notice_dismissed", nothing)
 
 # ── Download path ──────────────────────────────────────────────────────────────
 
-# Absolute path of the package Scratch space, filled in by `__init__`. `set_download_path!`
-# points downloads either here (`:cache`) or at a user directory.
+# The Scratch space of the package, set by `__init__`.
 const _SCRATCH_DIR = Ref{String}("")
 
-# Whether a download destination has been chosen (via `set_download_path!` or a persisted
-# preference). Downloads are refused until it is `true`; see `_require_download_path`.
-const DOWNLOAD_PATH_SET = Ref(false)
+# The directory for a setting, which is a path, "cache" for the Scratch space, or "" for none.
+_download_dir(setting::AbstractString) =
+    isempty(setting) ? "" : setting == "cache" ? _SCRATCH_DIR[] : abspath(expanduser(setting))
 
-# Apply the persisted `download_path` preference to the runtime Refs. Called from `__init__`
-# after `_SCRATCH_DIR` is known.
-function _apply_download_path_preference()
-    pref = load_preference(MRITestData, "download_path", nothing)
-    if pref === nothing
-        CACHE_DIR[] = ""
-        DOWNLOAD_PATH_SET[] = false
-    elseif pref == "cache"
-        CACHE_DIR[] = _SCRATCH_DIR[]
-        DOWNLOAD_PATH_SET[] = true
-    else
-        CACHE_DIR[] = String(pref)
-        DOWNLOAD_PATH_SET[] = true
-    end
+function _init_download_path()
+    setting = get(ENV, "MRITESTDATA_DOWNLOAD_PATH", "")
+    isempty(setting) && (setting = get(_read_settings(), "download_path", "")::String)
+    CACHE_DIR[] = _download_dir(setting)
     return nothing
 end
 
 function _require_download_path()
-    (DOWNLOAD_PATH_SET[] || !isempty(CACHE_DIR[])) && return nothing
+    isempty(CACHE_DIR[]) || return nothing
     error(
         """
         No download path is configured. MRITestData does not download anything until you
@@ -99,194 +73,127 @@ function _require_download_path()
           MRITestData.set_download_path!("/path/to/directory")  # download into this folder
           MRITestData.set_download_path!(:cache)                # use the package Scratch cache
 
-        The choice is persisted across sessions. Alternatively pass `path=` to
-        `download_original` for a one-off destination without setting a default.
+        The choice is kept for later sessions. To download one file to another directory, pass
+        `path` to `download_original`.
         """,
     )
 end
 
 """
-    set_download_path!(dir::AbstractString)
-    set_download_path!(:cache)
+    MRITestData.set_download_path!(dir::AbstractString)
+    MRITestData.set_download_path!(:cache)
+    MRITestData.set_download_path!(nothing)
 
-Choose where downloaded datasets (and their cached ISMRMRD conversions) are stored, and
-persist the choice in `LocalPreferences.toml`.
+Choose the directory for downloads and for the ISMRMRD files made from them, for this and later
+sessions: `dir`, which is created if it does not exist, or the Scratch space of the package.
 
-Until this is called, nothing is downloaded: [`download_original`](@ref),
-[`ismrmrd_file`](@ref) and [`load_ismrmrd`](@ref) of an entry throw with instructions. Only
+Nothing is downloaded before a directory is chosen, or after `nothing` removes the choice:
+[`download_original`](@ref), [`ismrmrd_file`](@ref) and [`load_ismrmrd`](@ref) of an entry throw. Only
 `download_original(entry; path)` works without it.
 
-- `set_download_path!(dir)` uses `dir` (created if missing) as the cache root.
-- `set_download_path!(:cache)` uses the package's per-user Scratch space — the original
-  default behaviour.
-
-Retrieve the current value with [`get_download_path`](@ref); clear it with
-[`unset_download_path!`](@ref).
+The environment variable `MRITESTDATA_DOWNLOAD_PATH` (a directory or `cache`) takes precedence when
+the package is loaded.
 """
 function set_download_path!(dir::AbstractString)
-    p = abspath(String(dir))
-    mkpath(p)
-    set_preferences!(MRITestData, "download_path" => p; export_prefs = false, force = true)
-    CACHE_DIR[] = p
-    DOWNLOAD_PATH_SET[] = true
-    @info "MRITestData download path set to $p (persisted across sessions)."
+    isempty(dir) && throw(ArgumentError("the download path is empty"))
+    path = abspath(expanduser(dir))
+    mkpath(path)
+    _store_setting("download_path", path)
+    CACHE_DIR[] = path
     return nothing
 end
 
 function set_download_path!(which::Symbol)
-    which === :cache || which === :scratch ||
-        throw(ArgumentError("expected a directory path or `:cache`, got `:$which`"))
-    set_preferences!(MRITestData, "download_path" => "cache"; export_prefs = false, force = true)
+    which === :cache || throw(ArgumentError("expected a directory path or `:cache`, got `:$which`"))
+    _store_setting("download_path", "cache")
     CACHE_DIR[] = _SCRATCH_DIR[]
-    DOWNLOAD_PATH_SET[] = true
-    @info "MRITestData downloads will use the package Scratch cache ($(_SCRATCH_DIR[]))."
     return nothing
 end
 
-"""
-    get_download_path() -> Union{String, Nothing}
-
-Return the configured download directory, or `nothing` if none has been set (in which
-case downloads are refused — see [`set_download_path!`](@ref)).
-"""
-function get_download_path()::Union{String, Nothing}
-    isempty(CACHE_DIR[]) && return nothing
-    return CACHE_DIR[]
-end
-
-"""
-    unset_download_path!()
-
-Forget the persisted download path. Downloads are refused again until
-[`set_download_path!`](@ref) is called.
-"""
-function unset_download_path!()
-    set_preferences!(MRITestData, "download_path" => nothing; export_prefs = false, force = true)
+function set_download_path!(::Nothing)
+    _store_setting("download_path", nothing)
     CACHE_DIR[] = ""
-    DOWNLOAD_PATH_SET[] = false
-    @info "MRITestData download path cleared; downloads are refused until it is set again."
     return nothing
 end
 
-# ── Synapse Personal Access Token (CMRxRecon2024) ───────────────────────────────
+# ── Credentials ────────────────────────────────────────────────────────────────
 
 """
-    set_synapse_token!(token::AbstractString)
+    MRITestData.set_synapse_token!(token::AbstractString)
 
-Persistently store a Synapse Personal Access Token used to download the Synapse-hosted
-sources, `:cmrxrecon2024` and `:cmrxrecon300`. The token is saved in
-`LocalPreferences.toml` and survives across sessions. It is read by
-[`download_original`](@ref) for both CMRxRecon sources (the `SYNAPSE_AUTH_TOKEN`
-environment variable takes precedence if set).
+Store the Synapse Personal Access Token for downloads of `:cmrxrecon2024` and `:cmrxrecon300`. The
+environment variable `SYNAPSE_AUTH_TOKEN` takes precedence.
 
-CMRxRecon-300 is CC-BY and only needs a free Synapse account. CMRxRecon2024
-additionally requires that the account has completed the CMRxRecon2024 challenge
-registration; otherwise the token lacks permission to download its data fragments. See
-the package README for registration instructions.
+CMRxRecon-300 needs a free Synapse account. CMRxRecon2024 also needs a completed registration for
+the CMRxRecon2024 challenge, without which the token has no permission to download the data.
 """
-function set_synapse_token!(token::AbstractString)
-    set_preferences!(MRITestData, "synapse_token" => String(token); export_prefs = false, force = true)
-    return nothing
+set_synapse_token!(token::AbstractString) = _store_setting("synapse_token", String(token))
+
+# The Synapse token, or "" if there is none.
+function _synapse_token()::String
+    token = get(ENV, "SYNAPSE_AUTH_TOKEN", "")
+    return isempty(token) ? get(_read_settings(), "synapse_token", "") : token
 end
 
-"""
-    get_synapse_token() -> String
-
-Return the Synapse Personal Access Token used for `:cmrxrecon2024` and
-`:cmrxrecon300` downloads. The `SYNAPSE_AUTH_TOKEN` environment variable takes
-precedence; otherwise the value persisted by [`set_synapse_token!`](@ref) is returned,
-or `""` if none is set.
-"""
-function get_synapse_token()::String
-    env = get(ENV, "SYNAPSE_AUTH_TOKEN", "")
-    isempty(env) || return env
-    return load_preference(MRITestData, "synapse_token", "")
-end
-
-# ── fastMRI signed-URL credentials ────────────────────────────────────────────────
-
-# Extract `filename => url` pairs and the shared `Expires` Unix timestamp (0 when no URL
-# carries one) from a fastMRI access email. Split out of `set_fastmri_urls!` so the parser
-# can be tested without touching Preferences. Throws if the text holds no curl commands.
-function _parse_fastmri_email(text::AbstractString)::Tuple{Dict{String, String}, Int}
-    urls = Dict{String, String}()
-    expires = 0
-    for m in eachmatch(r"""curl\s+-C\s+-\s+"([^"]+)"\s+--output\s+(\S+)""", text)
-        url = string(m.captures[1])
-        urls[string(m.captures[2])] = url
-        em = match(r"[?&]Expires=(\d+)", url)
-        if em !== nothing && expires == 0
-            ec = em.captures[1]
-            ec === nothing || (expires = parse(Int, ec))
-        end
-    end
+# The `file name => signed URL` pairs in the access email of fastMRI.
+function _parse_fastmri_email(text::AbstractString)
+    commands = eachmatch(r"""curl\s+-C\s+-\s+"([^"]+)"\s+--output\s+(\S+)""", text)
+    urls = Dict{String, String}(String(something(m[2])) => String(something(m[1])) for m in commands)
     isempty(urls) &&
         throw(ArgumentError("no `curl -C - \"<url>\" --output <file>` commands found in the provided text"))
-    return urls, expires
+    return urls
 end
 
 """
-    set_fastmri_urls!(text::AbstractString)
+    MRITestData.set_fastmri_urls!(email::AbstractString)
 
-Parse the confirmation email from fastmri.med.nyu.edu (or the curl-command block within
-it) and persistently store all signed download URLs in `LocalPreferences.toml`.
+Store the signed download URLs in `email`, the text of the email that
+[fastmri.med.nyu.edu](https://fastmri.med.nyu.edu) sends after you request access. Only its lines of
+this form are used:
 
-`text` must contain one or more lines of the form:
 ```
 curl -C - "https://fastmri-dataset.s3.amazonaws.com/..." --output filename.tar.xz
 ```
-All matching URLs and their output filenames are extracted and stored as a
-`filename => url` mapping. The `Expires` Unix timestamp (the same across all URLs in one
-email) is extracted from any URL and stored separately; [`fastmri_url_expires`](@ref)
-converts it to a `DateTime`.
 
-Call this once after receiving the access email — credentials last 90 days. Re-run after
-requesting a new set of links at [https://fastmri.med.nyu.edu](https://fastmri.med.nyu.edu).
+The URLs are valid for 90 days, see [`fastmri_url_expires`](@ref). The environment variable
+`MRITESTDATA_FASTMRI_EMAIL`, the path of a text file with the email, takes precedence.
 """
-function set_fastmri_urls!(text::AbstractString)
-    urls, expires = _parse_fastmri_email(text)
-    set_preferences!(MRITestData, "fastmri_urls" => urls; export_prefs = false, force = true)
-    set_preferences!(MRITestData, "fastmri_expires" => expires; export_prefs = false, force = true)
-    exp_str = expires > 0 ? string(Dates.unix2datetime(expires), " UTC") : "unknown"
-    @info "Stored $(length(urls)) fastMRI signed URLs; credentials expire $exp_str."
-    return nothing
+set_fastmri_urls!(email::AbstractString) = _store_setting("fastmri_urls", _parse_fastmri_email(email))
+
+function _fastmri_urls()::Dict{String, String}
+    path = get(ENV, "MRITESTDATA_FASTMRI_EMAIL", "")
+    return isempty(path) ? get(_read_settings(), "fastmri_urls", Dict{String, String}()) :
+        _parse_fastmri_email(read(path, String))
+end
+
+# When a signed URL expires (UTC), or `nothing` if it does not say.
+function _url_expires(url::AbstractString)
+    m = match(r"[?&]Expires=(\d+)", url)
+    return m === nothing ? nothing : Dates.unix2datetime(parse(Int, something(m[1])))
+end
+
+# The signed URL of a fastMRI archive, e.g. "knee_singlecoil_train.tar.xz".
+function _fastmri_url(archive::AbstractString)::String
+    url = get(_fastmri_urls(), archive, nothing)
+    url === nothing && error(
+        "No fastMRI signed URL stored for $(repr(archive)). " *
+            "Call `MRITestData.set_fastmri_urls!(email)` with the text of your " *
+            "fastmri.med.nyu.edu confirmation email to register the download links.",
+    )
+    expires = _url_expires(url)
+    expires !== nothing && Dates.now(Dates.UTC) > expires && error(
+        "fastMRI signed URLs expired on $(expires) UTC. Request new links at " *
+            "https://fastmri.med.nyu.edu and call `MRITestData.set_fastmri_urls!(email)` again.",
+    )
+    return url
 end
 
 """
-    get_fastmri_url(filename) -> String
+    MRITestData.fastmri_url_expires() -> Union{DateTime, Nothing}
 
-Return the stored signed URL for the fastMRI archive `filename`
-(e.g. `"knee_singlecoil_train.tar.xz"`). Errors with instructions if the URL is missing
-or the credentials have expired. Use [`set_fastmri_urls!`](@ref) to store new URLs.
-"""
-function get_fastmri_url(filename::AbstractString)::String
-    urls = load_preference(MRITestData, "fastmri_urls", Dict{String, Any}())
-    if !haskey(urls, filename)
-        error(
-            "No fastMRI signed URL stored for $(repr(filename)). " *
-                "Call `MRITestData.set_fastmri_urls!(email_text)` with the text of your " *
-                "fastmri.med.nyu.edu confirmation email to register the download links.",
-        )
-    end
-    exp = load_preference(MRITestData, "fastmri_expires", 0)
-    if exp > 0 && time() > exp
-        error(
-            "fastMRI signed URLs expired on $(Dates.unix2datetime(exp)) UTC. " *
-                "Request new links at https://fastmri.med.nyu.edu and call " *
-                "`MRITestData.set_fastmri_urls!(email_text)` again.",
-        )
-    end
-    return String(urls[filename])
-end
-
-"""
-    fastmri_url_expires() -> Union{DateTime, Nothing}
-
-Return the expiry `DateTime` (UTC) of the stored fastMRI signed URLs, or `nothing` if no
-URLs have been stored yet. Use [`set_fastmri_urls!`](@ref) to register new URLs.
+When the first of the stored fastMRI URLs expires (UTC), or `nothing` if none are stored.
 """
 function fastmri_url_expires()::Union{Dates.DateTime, Nothing}
-    exp = load_preference(MRITestData, "fastmri_expires", 0)
-    exp == 0 && return nothing
-    return Dates.unix2datetime(exp)
+    dates = Dates.DateTime[d for d in map(_url_expires, collect(values(_fastmri_urls()))) if d !== nothing]
+    return isempty(dates) ? nothing : minimum(dates)
 end

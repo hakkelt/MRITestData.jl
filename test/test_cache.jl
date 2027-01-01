@@ -197,17 +197,48 @@ end
     end
 end
 
-@testitem "settings: set_refresh_period! round-trip" begin
+@testitem "settings: stored for the user, environment variables first" begin
     using MRITestData
+    using MRITestData: CACHE_DIR, set_download_path!, set_synapse_token!, _init_download_path, _settings_path, _synapse_token
 
-    orig_period = get_refresh_period()
-    try
-        set_refresh_period!(14)
-        @test get_refresh_period() == 14
-        @test MRITestData.INDEX_TTL_DAYS[] == 14
-        @test_throws ArgumentError set_refresh_period!(-1)
-    finally
-        set_refresh_period!(orig_period)
+    old = CACHE_DIR[]
+    mktempdir() do dir
+        no_variables = ("SYNAPSE_AUTH_TOKEN" => nothing, "MRITESTDATA_DOWNLOAD_PATH" => nothing)
+        try
+            withenv("XDG_CONFIG_HOME" => dir, no_variables...) do
+                @test _synapse_token() == ""
+                set_synapse_token!("stored")
+                @test _synapse_token() == "stored"
+                @test startswith(_settings_path(), dir)
+                Sys.iswindows() || @test filemode(_settings_path()) & 0o077 == 0
+                @test withenv(_synapse_token, "SYNAPSE_AUTH_TOKEN" => "variable") == "variable"
+
+                downloads = joinpath(dir, "downloads")
+                set_download_path!(downloads)
+                @test isdir(downloads)
+                @test _synapse_token() == "stored"
+                CACHE_DIR[] = ""
+                _init_download_path()
+                @test CACHE_DIR[] == downloads
+                withenv(_init_download_path, "MRITESTDATA_DOWNLOAD_PATH" => "cache")
+                @test CACHE_DIR[] == MRITestData._SCRATCH_DIR[]
+
+                set_download_path!(nothing)
+                _init_download_path()
+                @test CACHE_DIR[] == ""
+                e = first(query(source = :ocmr, offline = true))
+                @test_throws "No download path" download_original(e)
+                @test_throws ArgumentError set_download_path!(:elsewhere)
+                @test_throws ArgumentError set_download_path!("")
+
+                MRITestData.dismiss_terms_notice!()
+                @test MRITestData._read_settings()["terms_notice_dismissed"]
+                MRITestData.enable_terms_notice!()
+                @test !haskey(MRITestData._read_settings(), "terms_notice_dismissed")
+            end
+        finally
+            CACHE_DIR[] = old
+        end
     end
 end
 

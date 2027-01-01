@@ -16,24 +16,23 @@
 4. Register it with the package:
 
    ```julia
-   MRITestData.set_synapse_token!("eyJ0…")   # persisted in LocalPreferences.toml
+   MRITestData.set_synapse_token!("eyJ0…")
    ```
 
    or export `SYNAPSE_AUTH_TOKEN` (takes precedence over the stored value).
 
-`LocalPreferences.toml` is gitignored by the package template — keep it that way; never
-commit a token.
+The token is stored in a file that only you can read (see [Settings](@ref)). Never commit a token.
 
 ### fastMRI: I filled the form but the download fails
 
-Register the signed URLs of the confirmation email with [`set_fastmri_urls!`](@ref): paste the whole
-email or only the `curl` block. They are valid for 90 days, until `fastmri_url_expires()`; then
+Register the signed URLs of the confirmation email with [`set_fastmri_urls!`](@ref MRITestData.set_fastmri_urls!): paste the whole
+email or only the `curl` block. They are valid for 90 days, until `MRITestData.fastmri_url_expires()`; then
 request new ones. See [fastMRI: form-gated credentials](@ref).
 
 ### "403 Forbidden" partway through a download
 
 figshare (USC Speech) and AWS pre-signed URLs (fastMRI) expire. The package re-resolves
-figshare URLs once automatically on a 403; for fastMRI, call `set_fastmri_urls!` again
+figshare URLs once automatically on a 403; for fastMRI, call `MRITestData.set_fastmri_urls!` again
 with fresh links. For Synapse, regenerate the PAT if it was revoked or scoped wrong.
 
 ## Storage & network
@@ -43,10 +42,10 @@ with fresh links. For Synapse, regenerate the PAT if it was revoked or scoped wr
 Wherever you point `MRITestData.set_download_path!` — a directory of your choice, or the
 per-package [Scratch.jl](https://github.com/JuliaPackaging/Scratch.jl) space
 (`set_download_path!(:cache)`, under `~/.julia/scratchspaces/<MRITestData-UUID>/`). The
-choice is persisted in `LocalPreferences.toml`. **Nothing downloads until it is set.**
+choice is kept for later sessions. **Nothing downloads until it is set.**
 The Scratch space persists across sessions and Julia versions but is garbage-collected
 by Pkg if the package is uninstalled. `cache_path(entry)` gives the exact path for one
-entry; `get_download_path()` the configured root.
+entry.
 
 ```julia
 clear_cache()                       # wipe everything

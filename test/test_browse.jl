@@ -171,7 +171,7 @@ end
         @test _needs_synapse_token(ocmr_e) === false
         cmr_e = first(query(; source = :cmrxrecon2024, offline = true))
         # Only CMRxRecon needs a token, and only when none is configured.
-        @test _needs_synapse_token(cmr_e) == isempty(get_synapse_token())
+        @test _needs_synapse_token(cmr_e) == isempty(MRITestData._synapse_token())
     end
 
     @testset ":token stage accepts input and Esc returns without saving" begin

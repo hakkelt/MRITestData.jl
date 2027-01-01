@@ -45,16 +45,6 @@ function parse_args(raw::Vector{String})
     return fresh, download_dir, output_path, sources
 end
 
-# ── Signed URL lookup from LocalPreferences.toml ─────────────────────────────
-
-function _read_stored_urls()::Dict{String, String}
-    prefs_path = joinpath(_PKG_DIR, "LocalPreferences.toml")
-    isfile(prefs_path) || return Dict{String, String}()
-    t = TOML.parsefile(prefs_path)
-    raw = get(get(t, "MRITestData", Dict{String, Any}()), "fastmri_urls", Dict{String, Any}())
-    return Dict{String, String}(string(k) => string(v) for (k, v) in raw)
-end
-
 # Given an argument (URL, local path, or archive key), return
 # (archive_key, url_or_nothing, local_dest_path).
 function _resolve(arg::AbstractString, download_dir::AbstractString)
@@ -65,7 +55,7 @@ function _resolve(arg::AbstractString, download_dir::AbstractString)
         return basename(arg), nothing, arg
     else
         key = basename(arg)
-        urls = _read_stored_urls()
+        urls = MRITestData._fastmri_urls()
         haskey(urls, key) ||
             error("No stored URL for $(repr(key)). Call MRITestData.set_fastmri_urls! first.")
         return key, urls[key], joinpath(download_dir, key)

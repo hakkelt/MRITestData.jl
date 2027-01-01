@@ -40,18 +40,11 @@ using MRIBase:
     AcquisitionHeader,
     EncodingCounters
 
-# Lazily-populated cache directory (set in __init__ to the package scratchspace).
+# The directory for downloads, or "" before one is chosen (see settings.jl).
 const CACHE_DIR = Ref{String}("")
 
-"""
-    MRITestData.INDEX_TTL_DAYS
-
-`Ref{Int}` holding how many days a fetched dataset index stays fresh before it is
-fetched again. Defaults to `30`. Set `MRITestData.INDEX_TTL_DAYS[] = n`
-to change the refresh period. Use [`MRITestData.set_refresh_period!`](@ref) to
-persist the value across sessions.
-"""
-const INDEX_TTL_DAYS = Ref(30)
+# How many days a fetched index is used before the package looks for a newer one.
+const INDEX_TTL_DAYS = 30
 
 include("util/zran.jl")
 using .Zran: Zran
@@ -62,7 +55,6 @@ using .XzIO: XzIO
 include("catalog/sources.jl")
 include("download/location.jl")
 include("catalog/taxonomy.jl")
-include("catalog/dicom_map.jl")
 include("catalog/catalog.jl")
 include("catalog/table.jl")
 include("download/cache.jl")
@@ -86,15 +78,13 @@ include("precompile.jl")
 
 function __init__()
     _SCRATCH_DIR[] = @get_scratch!("datasets")
-    # Apply persisted preferences to the runtime Refs.
-    _apply_download_path_preference()
-    INDEX_TTL_DAYS[] = get_refresh_period()
-    if !_terms_accepted()
+    _init_download_path()
+    if !get(_read_settings(), "terms_notice_dismissed", false)
         @warn """
         MRITestData downloads data from external sources that have their own terms of use.
         Please review the terms before using downloaded data:
         $(terms_notice())
-        To permanently suppress this notice, call:
+        To stop showing this notice, call:
           MRITestData.dismiss_terms_notice!()
         """
     end
@@ -104,17 +94,19 @@ end
 export Source
 export DatasetEntry
 export list_sources, dataset, query
-export dicom_tag, dicom_keyword, DICOM_ATTRIBUTES, TAXONOMY_EXTENSIONS
 export CONTRASTS, TRAJECTORIES, ANATOMIES, CARDIAC_SYNC, ECHO_TYPES,
     COIL_DATA, SPLITS, COHORTS, UNDERSAMPLING_PATTERNS, ORIENTATIONS
 export download_original, ismrmrd_file, cache_path, is_cached, clear_cache
-export refresh_index, index_path, index_age_days
+export refresh_index, index_age_days
 export load_ismrmrd
 export run_browser
-export dismiss_terms_notice!, enable_terms_notice!
-export set_refresh_period!, get_refresh_period
-export set_download_path!, get_download_path, unset_download_path!
-export set_synapse_token!, get_synapse_token
-export set_fastmri_urls!, get_fastmri_url, fastmri_url_expires
+@static if VERSION >= v"1.11"
+    eval(
+        Expr(
+            :public, :load_mat, :terms_notice, :dismiss_terms_notice!, :enable_terms_notice!,
+            :set_download_path!, :set_synapse_token!, :set_fastmri_urls!, :fastmri_url_expires,
+        )
+    )
+end
 
 end # module

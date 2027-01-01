@@ -38,12 +38,8 @@ fragment-name prefix, and the output path differ.
 ## Synapse token
 
 Every script that hits Synapse resolves a Personal Access Token (PAT) from, in order:
-a `--token <PAT>` flag, the `SYNAPSE_AUTH_TOKEN` environment variable, or the
-`synapse_token` preference in the project's gitignored `LocalPreferences.toml`
-(written by `MRITestData.set_synapse_token!(token)`). Storing it once with
-`set_synapse_token!` means you never pass the PAT on the command line.
-
-**Never commit a PAT.** `LocalPreferences.toml` is gitignored; keep it that way.
+a `--token <PAT>` flag, the `SYNAPSE_AUTH_TOKEN` environment variable, or the token stored
+with `MRITestData.set_synapse_token!(token)`.
 
 ---
 
@@ -238,7 +234,7 @@ Because checkpoints are placed per file (at the DEFLATE block boundary just befo
 `.mat`), a single-file fetch streams only that file plus a fraction of a block, and the
 index holds ~one 32 KiB window per file (≈ a few MB per set). The token is resolved exactly
 as for the CMRxRecon2024 scripts (`--token`, `$SYNAPSE_AUTH_TOKEN`, or the stored
-`synapse_token` preference); a free Synapse account suffices (no challenge registration).
+token); a free Synapse account suffices (no challenge registration).
 
 ## `repair_zran_index.jl` — check a checkpoint index
 
@@ -350,7 +346,7 @@ MRITestData.set_fastmri_urls!("<content of the email>")
 MRITestData.fastmri_url_expires()   # check expiry date
 ```
 
-This writes all signed URLs into the gitignored `LocalPreferences.toml`. The 114 URLs in
+The 114 URLs in
 the response email cover all four anatomies across all splits. Credentials expire after 90
 days; re-run `set_fastmri_urls!` with a fresh email to refresh them.
 
