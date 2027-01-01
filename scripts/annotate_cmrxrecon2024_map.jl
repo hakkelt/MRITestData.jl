@@ -10,7 +10,7 @@
 #   julia scripts/annotate_cmrxrecon2024_map.jl [input.csv] [output.csv] [--info-dir <dir>]
 #
 # If output is omitted, the input file is updated in place.
-# If input is omitted, defaults to data/cmrxrecon2024_map.csv.
+# If input is omitted, defaults to scripts/maps/cmrxrecon2024_map.csv.
 # --info-dir points to the directory that contains the extracted *_info.csv files
 #   (e.g. ~/c_mrrecon/CMRxRecon2024/home2).
 #
@@ -35,8 +35,6 @@
 #     tr_ms           TR in ms
 #     te_ms           TE in ms
 #     flip_angle      flip angle in degrees
-
-using DelimitedFiles
 
 const MODALITIES = ("Cine", "Aorta", "Mapping", "Tagging", "Flow2d", "BlackBlood")
 const SETS = ("TrainingSet", "ValidationSet", "TestSet")
@@ -155,12 +153,12 @@ const ANNOTATION_COLS = [
 # ── Core annotation ───────────────────────────────────────────────────────────
 
 function annotate(inpath, outpath; info_dir = nothing)
-    data, header = readdlm(inpath, ','; header = true)
-    col = Dict(strip(String(h)) => i for (i, h) in enumerate(vec(header)))
+    header, data... = [String.(strip.(split(line, ','))) for line in eachline(inpath) if !isempty(line)]
+    col = Dict(h => i for (i, h) in enumerate(header))
     haskey(col, "path") || error("input CSV has no 'path' column")
 
-    nrows = size(data, 1)
-    paths = [strip(String(data[r, col["path"]])) for r in 1:nrows]
+    nrows = length(data)
+    paths = [data[r][col["path"]] for r in 1:nrows]
 
     # Path-derived vectors (pre-compute shared fields once).
     modalities = [_cmr_modality(p) for p in paths]
@@ -210,8 +208,7 @@ function annotate(inpath, outpath; info_dir = nothing)
     end
 
     # Build output: original non-annotation columns first, then all annotation columns.
-    orig_cols = [strip(String(h)) for h in vec(header)]
-    base_cols = [c for c in orig_cols if c ∉ ANNOTATION_COLS]
+    base_cols = [c for c in header if c ∉ ANNOTATION_COLS]
     out_cols = vcat(base_cols, ANNOTATION_COLS)
 
     tmp = outpath * ".part"
@@ -220,12 +217,7 @@ function annotate(inpath, outpath; info_dir = nothing)
         for r in 1:nrows
             vals = String[]
             for c in out_cols
-                if haskey(annotations, c)
-                    push!(vals, annotations[c][r])
-                else
-                    v = data[r, col[c]]
-                    push!(vals, v isa AbstractString ? strip(String(v)) : string(v))
-                end
+                push!(vals, haskey(annotations, c) ? annotations[c][r] : data[r][col[c]])
             end
             println(io, join(vals, ","))
         end
@@ -254,7 +246,7 @@ function main(args)
         end
     end
 
-    default = normpath(joinpath(@__DIR__, "..", "data", "cmrxrecon2024_map.csv"))
+    default = normpath(joinpath(@__DIR__, "maps", "cmrxrecon2024_map.csv"))
     inpath = length(remaining) >= 1 ? remaining[1] : default
     outpath = length(remaining) >= 2 ? remaining[2] : inpath
     return annotate(inpath, outpath; info_dir = info_dir)

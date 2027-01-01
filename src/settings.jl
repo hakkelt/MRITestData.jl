@@ -12,9 +12,8 @@ end
     dismiss_terms_notice!()
 
 Permanently suppress the data-source terms-of-use warning that is printed when
-`using MRITestData` is called. Only call this after you have reviewed the terms — the
-notice itself lists them, and `MRITestData.terms_notice()` reprints it at any time
-(`terms_url(source)` gives a single source's URL).
+`using MRITestData` is called. Only call this after you have reviewed the terms. The
+notice lists them, and `MRITestData.terms_notice()` returns it at any time.
 
 The setting is stored in `LocalPreferences.toml` and persists across Julia sessions.
 Re-enable the notice with [`enable_terms_notice!`](@ref).
@@ -175,7 +174,7 @@ end
     set_synapse_token!(token::AbstractString)
 
 Persistently store a Synapse Personal Access Token used to download the Synapse-hosted
-sources, [`CMRXRECON2024`](@ref) and [`CMRXRECON300`](@ref). The token is saved in
+sources, `:cmrxrecon2024` and `:cmrxrecon300`. The token is saved in
 `LocalPreferences.toml` and survives across sessions. It is read by
 [`download_original`](@ref) for both CMRxRecon sources (the `SYNAPSE_AUTH_TOKEN`
 environment variable takes precedence if set).
@@ -193,8 +192,8 @@ end
 """
     get_synapse_token() -> String
 
-Return the Synapse Personal Access Token used for [`CMRXRECON2024`](@ref) and
-[`CMRXRECON300`](@ref) downloads. The `SYNAPSE_AUTH_TOKEN` environment variable takes
+Return the Synapse Personal Access Token used for `:cmrxrecon2024` and
+`:cmrxrecon300` downloads. The `SYNAPSE_AUTH_TOKEN` environment variable takes
 precedence; otherwise the value persisted by [`set_synapse_token!`](@ref) is returned,
 or `""` if none is set.
 """

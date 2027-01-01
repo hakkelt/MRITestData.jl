@@ -1,0 +1,149 @@
+# Catalog tables: one file `data/<source>.tsv` per source, all in the same format, written by
+# `scripts/build_catalogs.jl` and `scripts/update_catalogs.jl`.
+#
+# Cells are separated by tabs and never quoted. An empty cell is an unknown value. Lines that start
+# with `#` come first and hold a column name and the value that the column has in every row. Then
+# follow the names of the other columns, and one row per dataset. Columns are named after the
+# fields of `DatasetEntry`, with `location.` or `calibration.` before the fields of a
+# `FileLocation`, and `extra.` before the keys of `extra`. Unknown columns are ignored.
+
+struct CatalogTable
+    constants::Dict{String, String}
+    columns::Dict{String, Int}
+    rows::Vector{Vector{SubString{String}}}
+end
+
+function _read_table(path::AbstractString)
+    constants, columns = Dict{String, String}(), Dict{String, Int}()
+    rows = Vector{SubString{String}}[]
+    for line in eachline(path)
+        cells = split(line, '\t')
+        if isempty(columns) && startswith(line, '#')
+            length(cells) == 2 || error("$(path): cannot read the line $(repr(line))")
+            constants[chop(cells[1]; head = 1, tail = 0)] = cells[2]
+        elseif isempty(columns)
+            foreach(((i, name),) -> columns[name] = i, enumerate(cells))
+        else
+            length(cells) == length(columns) ||
+                error("$(path): a row has $(length(cells)) cells instead of $(length(columns)): $(first(cells))")
+            push!(rows, cells)
+        end
+    end
+    return CatalogTable(constants, columns, rows)
+end
+
+# Text of a cell, "" when the table has no such column.
+function _cell(table::CatalogTable, row, name::String)::SubString{String}
+    i = get(table.columns, name, 0)
+    return i == 0 ? SubString(get(table.constants, name, "")) : row[i]
+end
+
+_parse_cell(::Type{String}, text) = String(text)
+_parse_cell(::Type{Symbol}, text) = Symbol(text)
+_parse_cell(::Type{T}, text) where {T <: Union{Bool, Int, Float64}} = parse(T, text)
+function _parse_cell(::Type{NTuple{2, T}}, text) where {T}
+    first_number, second_number = split(text, 'x')
+    return (parse(T, first_number), parse(T, second_number))
+end
+
+function _table_location(table::CatalogTable, row, prefix::String, size::Union{Int, Nothing})
+    cell(name) = _cell(table, row, prefix * name)
+    address = cell("address")
+    isempty(address) && return nothing
+    int(name) = (text = cell(name); isempty(text) ? 0 : parse(Int, text))
+    packing = _parse_enum(Packing, cell("packing"))
+    return FileLocation(
+        address; access = _parse_enum(Access, cell("access")), packing, offset = int("offset"),
+        stored_bytes = int("stored_bytes"), deflated = !isempty(cell("deflated")) && parse(Bool, cell("deflated")), size,
+    )
+end
+
+function _parse_enum(::Type{T}, text) where {T}
+    for value in instances(T)
+        string(value) == text && return value
+    end
+    return error("unknown $(nameof(T)) $(repr(text))")
+end
+
+function _table_entry(table::CatalogTable, row, source::Symbol)
+    function cell(name, ::Type{T}) where {T}
+        text = _cell(table, row, name)
+        return isempty(text) ? nothing : _parse_cell(T, text)
+    end
+    id = String(_cell(table, row, "id"))
+    size_bytes = cell("size_bytes", Int)
+    # The size of a file on its own is what the provider stated when the table was made. That of an
+    # archive member is part of its coordinates.
+    whole_file = _cell(table, row, "location.packing") == string(WHOLE_FILE)
+    location = _table_location(table, row, "location.", whole_file ? nothing : size_bytes)
+    location === nothing && error("$(source): no address for the dataset $(id)")
+    return DatasetEntry(;
+        source, id, location,
+        calibration = _table_location(table, row, "calibration.", cell("calibration.size", Int)),
+        name = something(cell("name", String), id),
+        subject_id = cell("subject_id", String),
+        cohort = cell("cohort", Symbol),
+        split = cell("split", Symbol),
+        repetition = cell("repetition", Int),
+        vendor = cell("vendor", Symbol),
+        scanner_model = cell("scanner_model", String),
+        institution = cell("institution", String),
+        field_strength = cell("field_strength", Float64),
+        measured_field_strength = cell("measured_field_strength", Float64),
+        receiver_channels = cell("receiver_channels", Int),
+        coil_data = cell("coil_data", Symbol),
+        anatomy = cell("anatomy", Symbol),
+        contrast = cell("contrast", Symbol),
+        orientation = cell("orientation", Symbol),
+        protocol_name = cell("protocol_name", String),
+        sequence = cell("sequence", String),
+        echo_type = cell("echo_type", Symbol),
+        quantitative = cell("quantitative", Bool),
+        repetition_time_ms = cell("repetition_time_ms", Float64),
+        echo_time_ms = cell("echo_time_ms", Float64),
+        flip_angle_deg = cell("flip_angle_deg", Float64),
+        acquisition_dim = cell("acquisition_dim", Int),
+        num_slices = cell("num_slices", Int),
+        num_frames = cell("num_frames", Int),
+        matrix_size = cell("matrix_size", NTuple{2, Int}),
+        fov_mm = cell("fov_mm", NTuple{2, Float64}),
+        slice_thickness_mm = cell("slice_thickness_mm", Float64),
+        trajectory = cell("trajectory", Symbol),
+        fully_sampled = cell("fully_sampled", Bool),
+        acceleration = cell("acceleration", Float64),
+        undersampling_pattern = cell("undersampling_pattern", Symbol),
+        partial_fourier = cell("partial_fourier", Bool),
+        has_acs = cell("has_acs", Bool),
+        cardiac_sync = cell("cardiac_sync", Symbol),
+        phase_contrast = cell("phase_contrast", Bool),
+        blood_signal_nulling = cell("blood_signal_nulling", Bool),
+        contrast_agent = cell("contrast_agent", Bool),
+        file_format = something(cell("file_format", Symbol), :ismrmrd),
+        size_bytes,
+        extra = _table_extra(table, row),
+    )
+end
+
+function _table_extra(table::CatalogTable, row)
+    extra = Pair{String, String}[]
+    for name in Iterators.flatten((keys(table.constants), keys(table.columns)))
+        startswith(name, "extra.") || continue
+        text = _cell(table, row, name)
+        isempty(text) || push!(extra, chopprefix(name, "extra.") => text)
+    end
+    return extra
+end
+
+function _read_catalog(path::AbstractString, source::Symbol)
+    table = _read_table(path)
+    return DatasetEntry[_table_entry(table, row, source) for row in table.rows]
+end
+
+# Entries of the tables that were read before. The key has the time and the size of the file, so
+# that a new version is read again.
+const _CATALOG_CACHE = Dict{Tuple{String, Float64, Int}, Vector{DatasetEntry}}()
+
+function _catalog_entries(s::Source; offline::Bool = false)
+    path = ensure_index(s.name; offline)
+    return get!(() -> _read_catalog(path, s.name), _CATALOG_CACHE, (path, mtime(path), filesize(path)))
+end

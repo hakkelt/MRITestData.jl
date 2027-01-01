@@ -29,7 +29,7 @@ function recon_sense(acq)
 end
 
 smallest(es) = first(sort(es; by = e -> something(e.size_bytes, typemax(Int))))
-pick(src, pred) = smallest(filter(pred, list_datasets(src; offline = true)))
+pick(src, pred) = smallest(filter(pred, query(; source = src, offline = true)))
 
 using Statistics: quantile
 
@@ -57,26 +57,26 @@ end
 
 # CMRxRecon-300 Cine (short-axis): slice stack at one cardiac frame. The data is undersampled
 # (R≈3), so the direct reconstruction is aliased and CG-SENSE is not.
-sax = AcquisitionInfo(load_ismrmrd(pick(CMRXRECON300, e -> startswith(e.name, "CMRxRecon-300 Cine SAX "))))
+sax = AcquisitionInfo(load_ismrmrd(pick(:cmrxrecon300, e -> startswith(e.name, "CMRxRecon-300 Cine SAX "))))
 sax_direct, sax_sense = recon_rss(sax), recon_sense(sax)
 frame = cld(size(sax_sense, 4), 2)
 save_montage(sax_direct[:, :, :, frame], "cmrxrecon300_cine_sax.png", "Wrong method: direct reconstruction (aliased)")
 save_montage(sax_sense[:, :, :, frame], "cmrxrecon300_cine_sax_sense.png", "Right method: CG-SENSE")
 
 # CMRxRecon2024 BlackBlood: dark-blood anatomical slices (single contrast).
-bb = recon_rss(AcquisitionInfo(load_ismrmrd(pick(CMRXRECON2024, e -> startswith(e.name, "CMRxRecon2024 BlackBlood ")))))
+bb = recon_rss(AcquisitionInfo(load_ismrmrd(pick(:cmrxrecon2024, e -> startswith(e.name, "CMRxRecon2024 BlackBlood ")))))
 save_montage(bb, "cmrxrecon2024_blackblood.png", "CMRxRecon2024 BlackBlood (slices)")
 
 # mridata.org: slices through a 3-D Cartesian brain volume with every k-space line acquired
 # (396 MB), subsampled for display. The entry is pinned because the smallest ones in the index
 # are calibration and spectroscopy scans.
-mr = recon_rss(AcquisitionInfo(load_ismrmrd(dataset(MRIDATA, "25952770-5d0e-4cc1-917d-a77538f44a08"; offline = true))))
+mr = recon_rss(AcquisitionInfo(load_ismrmrd(dataset(:mridata, "25952770-5d0e-4cc1-917d-a77538f44a08"; offline = true))))
 zk = round.(Int, range(size(mr, 3) ÷ 4, 3 * size(mr, 3) ÷ 4; length = 6))
 # The sagittal slices are rotated so that the head is upright.
 save_montage(mr[:, :, zk], "mridata_3d.png", "mridata.org (3-D volume slices)"; rotate = true)
 
 # OCMR: one cardiac cine frame.
-oc = recon_rss(AcquisitionInfo(load_ismrmrd(first(filter(e -> e.fully_sampled === true, list_datasets(OCMR_SOURCE; offline = true))))))
+oc = recon_rss(AcquisitionInfo(load_ismrmrd(first(filter(e -> e.fully_sampled === true, query(; source = :ocmr, offline = true))))))
 save_montage(oc[:, :, 1:1], "ocmr_cine.png", "OCMR (cardiac cine frame)")
 
 println("done → ", outdir)

@@ -45,7 +45,7 @@ const FILTER = isempty(ARGS) ? nothing : _norm(ARGS[1])
 
 function selected(label, entry)
     FILTER === nothing && return true
-    hay = _norm(string(label, " ", MRITestData.source_name(entry.source), " ", entry.id))
+    hay = _norm(string(label, " ", entry.source, " ", entry.id))
     return occursin(FILTER, hay)
 end
 
@@ -160,7 +160,7 @@ add!(label, e) = (e === nothing || push!(candidates, label => e))
 
 # CMRxRecon-300 — Cine SAX/LAX + T1/T2 mapping. `load_ismrmrd` refuses the Cine LAX files that
 # split one k-space over their frame axis, which are exactly those under 150 MB.
-let d3 = list_datasets(CMRXRECON300; offline = true)
+let d3 = query(; source = :cmrxrecon300, offline = true)
     for (mod, lbl) in (
             ("Cine SAX", "CMRxRecon300 Cine SAX"), ("Cine LAX", "CMRxRecon300 Cine LAX"),
             ("T1map", "CMRxRecon300 T1 map"), ("T2map", "CMRxRecon300 T2 map"),
@@ -171,7 +171,7 @@ let d3 = list_datasets(CMRXRECON300; offline = true)
 end
 
 # CMRxRecon2024 — Cine, Mapping, Aorta, Tagging, Flow2d, BlackBlood.
-let d2 = list_datasets(CMRXRECON2024; offline = true)
+let d2 = query(; source = :cmrxrecon2024, offline = true)
     for mod in ("Cine", "Mapping", "Aorta", "Tagging", "Flow2d", "BlackBlood")
         add!("CMRxRecon2024 $mod", smallest(filter(x -> startswith(x.name, "CMRxRecon2024 $mod "), d2)))
     end
@@ -181,15 +181,15 @@ end
 # The mridata.org entry is pinned (Stanford 2D FSE, ankle, 114 MB): the smallest ones are
 # degenerate calibration/spectroscopy scans, and some files store k-space lines twice, which
 # `AcquisitionInfo` refuses.
-add!("mridata.org (2-D FSE ankle)", dataset(MRIDATA, "0e0b0437-866c-4f0c-ac52-1e7592c159c6"; offline = true))
-let ocs = filter(e -> e.fully_sampled === true, list_datasets(OCMR_SOURCE; offline = true))
+add!("mridata.org (2-D FSE ankle)", dataset(:mridata, "0e0b0437-866c-4f0c-ac52-1e7592c159c6"; offline = true))
+let ocs = filter(e -> e.fully_sampled === true, query(; source = :ocmr, offline = true))
     add!("OCMR (cardiac cine)", isempty(ocs) ? nothing : first(ocs))
 end
 
 # USC Speech — non-Cartesian (spiral) vocal-tract rtMRI. Reconstruct a couple of
 # representative sub001 utterances (smallest first to keep the range-extract cheap).
 let usc = sort(
-        filter(e -> e.subject_id == "sub001", list_datasets(USC_SPEECH; offline = true));
+        filter(e -> e.subject_id == "sub001", query(; source = :usc_speech, offline = true));
         by = e -> something(e.size_bytes, typemax(Int)),
     )
     for e in first(usc, min(2, length(usc)))
@@ -199,14 +199,14 @@ end
 
 # M4Raw — fully-sampled Cartesian low-field (0.3 T) brain. One representative validation
 # member per contrast (smallest first to keep the range-extract cheap); direct recon.
-let m4 = filter(e -> e.split === :val, list_datasets(M4RAW; offline = true))
+let m4 = filter(e -> e.split === :val, query(; source = :m4raw, offline = true))
     for (con, lbl) in ((:t1, "T1"), (:t2, "T2"), (:fluid_attenuated, "FLAIR"))
         add!("M4Raw $lbl", smallest(filter(e -> e.contrast === con, m4)))
     end
 end
 
 # fastMRI. Prefer fully sampled entries (the knee and brain `val` and `train` splits).
-let fm = list_datasets(FASTMRI; offline = true)
+let fm = query(; source = :fastmri, offline = true)
     for (lbl, pred) in (
             ("fastMRI Knee singlecoil", e -> e.anatomy === :knee && startswith(e.id, "singlecoil")),
             ("fastMRI Knee multicoil", e -> e.anatomy === :knee && startswith(e.id, "multicoil")),

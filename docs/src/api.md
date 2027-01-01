@@ -11,23 +11,8 @@ MRITestData
 ## Sources
 
 ```@docs
-AbstractSource
-MridataOrg
-OCMR
-CMRxRecon2024
-CMRxRecon300
-USCSpeech
-M4Raw
-FastMRI
-MRIDATA
-OCMR_SOURCE
-CMRXRECON2024
-CMRXRECON300
-USC_SPEECH
-M4RAW
-FASTMRI
+Source
 list_sources
-terms_url
 terms_notice
 ```
 
@@ -35,7 +20,6 @@ terms_notice
 
 ```@docs
 DatasetEntry
-list_datasets
 query
 dataset
 ```
@@ -51,7 +35,6 @@ dicom_tag
 dicom_keyword
 DICOM_ATTRIBUTES
 TAXONOMY_EXTENSIONS
-extra_schema
 CONTRASTS
 TRAJECTORIES
 ANATOMIES

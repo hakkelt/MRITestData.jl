@@ -31,11 +31,7 @@
         @test !any(contains("//mridata.org"), urls)
         return [occursin(ids[3], u) ? nothing : 1000 for u in urls]
     end
-    entries = mktemp() do path, io
-        write(io, mridata_table(datasets))
-        close(io)
-        MRITestData._mridata_entries(path)
-    end
+    entries = mridata_entries(datasets)
     @test [e.id for e in entries] == ids
     @test [e.anatomy for e in entries] == [:other, :knee, :knee]
     @test [e.size_bytes for e in entries] == [1000, 1000, nothing]
@@ -65,21 +61,16 @@ end
             "us_0014_3T.h5,30pris,pse,asy,lng,sax,mul,noa,vol,,8", ",,,,,,,,,,", "",
         ], "\r\n",
     )
-    table = ocmr_table(csv, urls -> [occursin("fs_", u) ? 42 : nothing for u in urls])
+    table = ocmr_csv(csv, urls -> [occursin("fs_", u) ? 42 : nothing for u in urls])
     @test count('\n', table) == 3
-    parse_entries = MRITestData._ocmr_entries
-    entries = mktemp() do path, io
-        write(io, table)
-        close(io)
-        parse_entries(path)
-    end
+    entries = ocmr_entries(table)
     @test [e.id for e in entries] == ["fs_0001_1_5T", "us_0014_3T"]
     @test [e.size_bytes for e in entries] == [42, nothing]
     @test [e.num_slices for e in entries] == [1, 8]
 
-    @test_throws "only 1 of 2 files have a size" check_table(parse_entries, table, 2)
-    @test_throws "reads 2 of 3 entries" check_table(parse_entries, table, 3)
-    @test_throws "unexpected OCMR header" ocmr_table("<html></html>")
+    @test_throws "only 1 of 2 files have a size" checked_table(entries, 2)
+    @test_throws "2 entries instead of 3" checked_table(entries, 3)
+    @test_throws "unexpected OCMR header" ocmr_csv("<html></html>")
 
     # One provider failing keeps its old table and does not stop the other.
     mktempdir() do dir

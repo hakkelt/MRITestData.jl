@@ -3,13 +3,12 @@
     using MRITestData: _cache_basename
 
     @testset "source registration" begin
-        @test CMRXRECON300 in list_sources()
-        @test MRITestData.source_name(CMRXRECON300) == "cmrxrecon300"
-        @test occursin("syn52965326", MRITestData.terms_url(CMRXRECON300))
+        @test :cmrxrecon300 in [s.name for s in list_sources()]
+        @test occursin("syn52965326", MRITestData._source(:cmrxrecon300).terms)
     end
 
     @testset "catalog loading + fields (committed DemoData map)" begin
-        es = list_datasets(CMRXRECON300; offline = true)
+        es = query(; source = :cmrxrecon300, offline = true)
         @test !isempty(es)
         @test es isa Vector{DatasetEntry}
         @test all(e -> e.anatomy === :heart, es)
@@ -31,7 +30,7 @@
     end
 
     @testset "DemoData members + metadata" begin
-        es = list_datasets(CMRXRECON300; offline = true)
+        es = query(; source = :cmrxrecon300, offline = true)
         ks = first(filter(e -> endswith(e.id, "t2map"), es))
         @test ks.location.address == "cmrxrecon300_demo"
         @test ks.subject_id == "P001"
@@ -41,14 +40,14 @@
     end
 
     @testset "filtering + query" begin
-        t2 = query(; sources = CMRXRECON300, contrast = :t2, offline = true)
+        t2 = query(; source = :cmrxrecon300, contrast = :t2, offline = true)
         @test !isempty(t2)
         @test all(e -> e.contrast === :t2, t2)
-        @test !isempty(query(; sources = CMRXRECON300, text = "cine", offline = true))
+        @test !isempty(query(; source = :cmrxrecon300, text = "cine", offline = true))
     end
 
     @testset "cache file restores the .mat extension on the id" begin
-        e = list_datasets(CMRXRECON300; offline = true)[1]
+        e = query(; source = :cmrxrecon300, offline = true)[1]
         @test !endswith(e.id, ".mat")
         @test _cache_basename(e) == string(e.id, ".mat")
         @test endswith(cache_path(e), string(e.id, ".mat"))
@@ -56,9 +55,9 @@
     end
 
     @testset "synthesis of unknown file errors" begin
-        @test_throws "has no dataset with the id" dataset(CMRXRECON300, "DemoData/Nope/x"; offline = true)
-        e = list_datasets(CMRXRECON300; offline = true)[1]
-        @test dataset(CMRXRECON300, e.id; offline = true) === e
+        @test_throws "has no dataset with the id" dataset(:cmrxrecon300, "DemoData/Nope/x"; offline = true)
+        e = query(; source = :cmrxrecon300, offline = true)[1]
+        @test dataset(:cmrxrecon300, e.id; offline = true) === e
     end
 end
 
@@ -238,7 +237,7 @@ end
         old = CACHE_DIR[]
         CACHE_DIR[] = tmp
         try
-            e = first(list_datasets(CMRXRECON300; offline = true))
+            e = first(query(; source = :cmrxrecon300, offline = true))
             nx, ny, nc, nz, nt, ncal = 6, 12, 2, 1, 2, 4
             full = randn(ComplexF64, nx, ny, nc, nz, nt)
             k = zeros(ComplexF64, nx, ny, nc, nz, nt)
@@ -278,7 +277,7 @@ end
             old = MRITestData.CACHE_DIR[]
             MRITestData.CACHE_DIR[] = tmp
             try
-                es = list_datasets(CMRXRECON300; offline = true)
+                es = query(; source = :cmrxrecon300, offline = true)
                 # the smallest Demo k-space member, fetched via the zran engine + HTTP range requests
                 ks = argmin(e -> e.size_bytes, filter(e -> startswith(e.id, "DemoData/"), es))
                 path = download_original(ks; progress = false)

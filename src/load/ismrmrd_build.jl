@@ -3,6 +3,10 @@
 # list — sampling patterns, phase-encode numbering and trajectories differ — but the
 # acquisition headers, the parameter dictionary and the atomic write are identical.
 
+# Store `value` under `key` unless it is unknown.
+_put_optional!(dict::AbstractDict, key::AbstractString, value) =
+    (value === nothing || value == "") ? dict : (dict[key] = value; dict)
+
 # One whole-readout acquisition header. `step` is the 0-based `kspace_encode_step_1`;
 # the other counters are 0-based too. `traj_dims` is 0 for Cartesian data (no per-profile
 # trajectory matrix).

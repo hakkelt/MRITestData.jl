@@ -30,16 +30,18 @@ the `[workspace] projects = ["test"]` layout, never editing `Manifest.toml`,
 
 ## Architecture (read this first)
 
-- **Catalog** (`src/catalog/`): `DatasetEntry`, `list_datasets`,
-  `dataset`. Entries come from an **index** (`index_cache.jl`): tables in `data/` that ship
-  with the package. Those of OCMR and mridata.org (`ocmr_attributes.csv`,
-  `mridata_index.toml`) are also published between releases on the `catalog` branch, by
-  `.github/workflows/catalog.yml`, which runs `scripts/update_catalogs.jl` (the mridata.org
-  scraper; no JSON API exists). The package fetches them into the Scratch space on first use,
-  after `INDEX_TTL_DAYS` (default 30), and on `refresh_index`. Any failure falls back to the
-  copy fetched before, then to `data/`. The package itself does not contact the providers for
-  metadata. Table format changes need a new `_INDEX_FORMAT`, because released versions keep
-  reading the old folder.
+- **Catalog** (`src/catalog/`): `DatasetEntry`, `query`, `dataset`. A source is a `Symbol`, with a
+  `Source` record in `sources.jl`. The package reads one table per source, `data/<source>.tsv`, all
+  in the format of `table.jl`. How the metadata of a provider becomes entries is in
+  `scripts/catalogs/<source>.jl`, outside of the package: after changing a rule or a map in
+  `scripts/maps/`, run `scripts/build_catalogs.jl` (a test compares its output with `data/`).
+- **Index** (`index_cache.jl`): the tables of sources with `updated = true` (OCMR, mridata.org) are
+  also published between releases on the `catalog` branch by `.github/workflows/catalog.yml`, which
+  runs `scripts/update_catalogs.jl` (the mridata.org scraper; no JSON API exists). The package
+  fetches them into the Scratch space on first use, after `INDEX_TTL_DAYS` (default 30), and on
+  `refresh_index`. Any failure falls back to the copy fetched before, then to `data/`. The package
+  itself does not contact the providers for metadata. Unknown columns of a table are ignored; other
+  format changes need a new `_INDEX_FORMAT`, because released versions keep reading the old folder.
 - **Download/cache** (`src/download/`): `download_original` stores the provider's
   file in `original/<source>/`, which nothing may modify, with `.part`→atomic-rename and a `ProgressMeter` bar (opt out with `progress=false`).
   `entry.location` (`FileLocation`) states how the address leads to a URL (`access`) and how the
@@ -48,18 +50,10 @@ the `[workspace] projects = ["test"]` layout, never editing `Manifest.toml`,
   `.tar.xz` members from a `read_range` function, without networking. `.tar.gz` members need a
   **zran** checkpoint index (`src/util/zran.jl`: libz `ccall` wrappers + 32 KiB dictionary +
   `inflatePrime` bit offset). Maps and indexes are built offline by maintainer scripts
-  (`scripts/`) and committed to `data/`. mridata.org counts every request to its download address,
+  (`scripts/`) and committed to `scripts/maps/` and `data/`. mridata.org counts every request to its download address,
   so nothing may request it more than once per download.
-- **Static vs live indexes** (`index_cache.jl`): `_is_static_index(source)` marks the
-  sources whose catalog ships with the package (CMRxRecon2024, CMRxRecon-300, USC Speech,
-  M4Raw, fastMRI). For those `ensure_index` returns `_bundled_index_path(source)` directly
-  — nothing is fetched, cached, or aged out, and `refresh_index` is a no-op that still
-  reports the path. Only OCMR and mridata.org define `_parse_index`, which checks a fetched table.
-  A new map-backed source therefore needs only `_bundled_index_path`, `_is_static_index`,
-  its row→entry parser, and a `_catalog_entries` that calls `_cached_index_entries` (which
-  memoises parsed entries per `(path, mtime, size)`).
 - **Load** (`src/load/`): `ismrmrd_file` returns the path of an ISMRMRD file for any entry:
-  the original if it is good, else one made by `_convert(source, …)` or `_repair` in
+  the original if it is good, else one made by `_convert(Val(source), …)` or `_repair` in
   `ismrmrd/v<_ISMRMRD_VERSION>/<source>/` (increase the version when their output changes).
   `load_ismrmrd` reads it, or any ISMRMRD path, into an `MRIBase.RawAcquisitionData`. `load_mat` exposes the raw CMRxRecon `.mat`
   arrays. Both CMRxRecon sources are converted to cached Cartesian ISMRMRD by

@@ -1,5 +1,4 @@
-# OCMR catalog. Entries come from OCMR's attributes CSV with a column for the file size
-# appended by `scripts/update_catalogs.jl`. See index_cache.jl for where the file comes from.
+# Entries of OCMR, from its table of attributes with a column for the file size appended.
 #
 # OCMR serves ISMRMRD .h5 cardiac data from an S3 bucket. The real CSV schema is
 #   file name,scn,smp,ech,dur,viw,sli,fov,sub,,slices,size_bytes
@@ -11,11 +10,7 @@
 # columns (smp/ech/dur/sli/fov/sub/viw) are decoded onto DICOM-anchored core fields
 # where one exists, and into `extra` (DICOM-keyword-named) otherwise.
 
-"""Base URL pattern for OCMR downloads (ISMRMRD `.h5` by file name)."""
 ocmr_url(name::AbstractString) = "https://ocmr.s3.amazonaws.com/data/$(name)"
-
-const _BUNDLED_OCMR_CSV = normpath(joinpath(@__DIR__, "..", "..", "data", "ocmr_attributes.csv"))
-_bundled_index_path(::OCMR) = _BUNDLED_OCMR_CSV
 
 # Field strength from the file name suffix: "1_5T" -> 1.5, "3T" -> 3.0, "0_55T" ->
 # 0.55. The integer part is a single digit (0-9 T scanners), so we anchor on a
@@ -41,11 +36,11 @@ end
 # scn (scanner) also encodes field strength + vendor; we derive both from it and
 # only fall back to the filename suffix when the column is missing.
 const _OCMR_SCANNER = Dict(
-    "0_55freemax" => (model="MAGNETOM Free.Max", vendor="siemens", field=0.55),
-    "15avan" => (model="MAGNETOM Avanto", vendor="siemens", field=1.5),
-    "15sola" => (model="MAGNETOM Sola", vendor="siemens", field=1.5),
-    "30pris" => (model="MAGNETOM Prisma", vendor="siemens", field=3.0),
-    "30vida" => (model="MAGNETOM Vida", vendor="siemens", field=3.0),
+    "0_55freemax" => (model = "MAGNETOM Free.Max", vendor = "siemens", field = 0.55),
+    "15avan" => (model = "MAGNETOM Avanto", vendor = "siemens", field = 1.5),
+    "15sola" => (model = "MAGNETOM Sola", vendor = "siemens", field = 1.5),
+    "30pris" => (model = "MAGNETOM Prisma", vendor = "siemens", field = 3.0),
+    "30vida" => (model = "MAGNETOM Vida", vendor = "siemens", field = 3.0),
 )
 const _OCMR_DURATION = Dict("lng" => "long", "shr" => "short")
 const _OCMR_SLICEMODE = Dict("ind" => "individual", "mul" => "multiple", "stk" => "stack")
@@ -91,49 +86,52 @@ function _ocmr_entry(row, col)
     sub = _ocmr_cell(row, col, "sub")
     cohort = sub === nothing ? nothing : get(_OCMR_SUBJECT, sub, nothing)
 
-    extra = Dict{String,String}()
+    extra = Dict{String, String}()
     for (key, column, table) in (
-        ("acquisition_duration_class", "dur", _OCMR_DURATION),
-        ("slice_mode", "sli", _OCMR_SLICEMODE),
-        ("phase_wrap", "fov", _OCMR_FOV),
-    )
-        _put_optional!(extra, key, _ocmr_decode(table, _ocmr_cell(row, col, column)))
+            ("acquisition_duration_class", "dur", _OCMR_DURATION),
+            ("slice_mode", "sli", _OCMR_SLICEMODE),
+            ("phase_wrap", "fov", _OCMR_FOV),
+        )
+        value = _ocmr_decode(table, _ocmr_cell(row, col, column))
+        value === nothing || (extra[key] = value)
     end
 
     return DatasetEntry(;
-        source=OCMR_SOURCE,
-        id=stem,
-        name="OCMR $(stem)",
-        cohort=cohort,
-        vendor=vendor,
-        scanner_model=scanner === nothing ? nothing : scanner.model,
-        field_strength=field,
-        anatomy=:heart,
-        orientation=orientation,
-        partial_fourier=partial_fourier,
-        undersampling_pattern=smp == "pse" ? :pseudo_random : nothing,
-        coil_data=:original,
-        quantitative=false,
-        acquisition_dim=2,
-        num_slices=slices,
-        trajectory=:cartesian,
-        fully_sampled=fully,
-        size_bytes=_csv_cell_int(row, col, "size_bytes"),
-        location=FileLocation(ocmr_url(fname)),
-        extra=extra,
+        source = :ocmr,
+        id = stem,
+        name = "OCMR $(stem)",
+        cohort = cohort,
+        vendor = vendor,
+        scanner_model = scanner === nothing ? nothing : scanner.model,
+        field_strength = field,
+        anatomy = :heart,
+        orientation = orientation,
+        partial_fourier = partial_fourier,
+        undersampling_pattern = smp == "pse" ? :pseudo_random : nothing,
+        coil_data = :original,
+        quantitative = false,
+        acquisition_dim = 2,
+        num_slices = slices,
+        trajectory = :cartesian,
+        fully_sampled = fully,
+        size_bytes = _csv_cell_int(row, col, "size_bytes"),
+        location = FileLocation(ocmr_url(fname)),
+        extra = extra,
     )
 end
 
-_ocmr_entries(path::AbstractString) =
-    _parse_offset_map(path, _ocmr_entry; key_column="file name")
+# The provider's table with a `size_bytes` column appended; rows without a file name are dropped.
+function ocmr_csv(csv::AbstractString, sizes_of = remote_sizes)
+    header, rows... = filter(!isempty, strip.(split(csv, '\n')))
+    startswith(header, "file name,") || error("unexpected OCMR header: $(header)")
+    filter!(row -> !startswith(row, ','), rows)
+    sizes = sizes_of([ocmr_url(first(split(row, ','))) for row in rows])
+    lines = [string(row, ',', something(size, "")) for (row, size) in zip(rows, sizes)]
+    return join([string(header, ",size_bytes"); lines], '\n') * '\n'
+end
 
-_parse_index(::OCMR, path) = _ocmr_entries(path)
-
-_catalog_entries(s::OCMR; offline::Bool=false) =
-    _cached_index_entries(ensure_index(s; offline=offline), _ocmr_entries)
-
-extra_schema(::OCMR) = Dict(
-    "acquisition_duration_class" => "long/short, decoded from the `dur` column",
-    "slice_mode" => "individual/multiple/stack, decoded from the `sli` column",
-    "phase_wrap" => "with/no aliasing, decoded from the `fov` column",
-)
+ocmr_entries(csv::AbstractString) = mktemp() do path, io
+    write(io, csv)
+    close(io)
+    _parse_offset_map(path, _ocmr_entry; key_column = "file name")
+end

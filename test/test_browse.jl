@@ -22,7 +22,7 @@
     @testset "row carries source index in column 1" begin
         row = _entry_row(7, entries[7])
         @test row[1] == 7
-        @test row[2] == MRITestData.source_name(entries[7].source)
+        @test row[2] == String(entries[7].source)
         @test row[3] == entries[7].id
     end
 
@@ -43,7 +43,7 @@
         filters = Dict(2 => ColumnFilter(filter_contains, "mridata"))
         req = PageRequest(1, 1000, 0, sort_none, filters, "")
         result = fetch_page(provider, req)
-        @test result.total_count == count(e -> e.source === MRIDATA, entries)
+        @test result.total_count == count(e -> e.source === :mridata, entries)
         for r in result.rows
             @test occursin("mridata", lowercase(r[2]))
         end
@@ -80,13 +80,13 @@ end
 
 @testitem "Browse: source-adaptive extra columns (offline)" begin
     using MRITestData
-    using MRITestData: _build_provider, _source_columns, _browse_highlights, BrowserModel
+    using MRITestData: _build_provider, _source_columns, _BROWSE_HIGHLIGHTS, BrowserModel
     using Tachikoma.Paged: column_defs
 
     # A single-source session gains that source's highlight columns.
-    ocmr_only = list_datasets(OCMR_SOURCE; offline = true)
+    ocmr_only = query(; source = :ocmr, offline = true)
     cols, keys = _source_columns(ocmr_only)
-    @test keys == _browse_highlights(OCMR_SOURCE)
+    @test keys == _BROWSE_HIGHLIGHTS[:ocmr]
     @test all(k -> any(c -> c.name == k, cols), keys)
     @test length(cols) == 14 + length(keys)
 
@@ -102,7 +102,7 @@ end
     base_cols, base_keys = _source_columns(query(; offline = true))
     @test isempty(base_keys)
     @test length(base_cols) == 14
-    cmrx300_cols, cmrx300_keys = _source_columns(list_datasets(CMRXRECON300; offline = true))
+    cmrx300_cols, cmrx300_keys = _source_columns(query(; source = :cmrxrecon300, offline = true))
     @test isempty(cmrx300_keys)
 end
 
@@ -111,7 +111,7 @@ end
     using MRITestData: BrowserModel, _update_browse!, _update_details!, DatasetEntry
     using Tachikoma: KeyEvent
 
-    ocmr_only = list_datasets(OCMR_SOURCE; offline = true)
+    ocmr_only = query(; source = :ocmr, offline = true)
     m = BrowserModel(ocmr_only)
     m.pdt.selected = 1   # a valid row so `d` finds an entry to show
 
@@ -147,13 +147,13 @@ end
     using Tachikoma: KeyEvent
 
     @testset "sampling column renders the same concept the same way" begin
-        fully = DatasetEntry(; source = OCMR_SOURCE, id = "x", name = "x", fully_sampled = true, location = MRITestData.FileLocation(""))
+        fully = DatasetEntry(; source = :ocmr, id = "x", name = "x", fully_sampled = true, location = MRITestData.FileLocation(""))
         under = DatasetEntry(;
-            source = OCMR_SOURCE, id = "y", name = "y", fully_sampled = false,
+            source = :ocmr, id = "y", name = "y", fully_sampled = false,
             undersampling_pattern = :pseudo_random, location = MRITestData.FileLocation(""),
         )
-        ubool = DatasetEntry(; source = MRIDATA, id = "z", name = "z", fully_sampled = false, location = MRITestData.FileLocation(""))
-        unkwn = DatasetEntry(; source = MRIDATA, id = "w", name = "w", location = MRITestData.FileLocation(""))
+        ubool = DatasetEntry(; source = :mridata, id = "z", name = "z", fully_sampled = false, location = MRITestData.FileLocation(""))
+        unkwn = DatasetEntry(; source = :mridata, id = "w", name = "w", location = MRITestData.FileLocation(""))
         @test _fmt_sampling(_sampling_value(fully)) == "fully sampled"   # explicit, no glyphs
         @test _fmt_sampling(_sampling_value(under)) == "pseudo_random"
         @test _fmt_sampling(_sampling_value(ubool)) == "undersampled"
@@ -167,15 +167,15 @@ end
 
     @testset "Synapse-token-needed predicate" begin
         @test _needs_synapse_token(nothing) === false
-        ocmr_e = DatasetEntry(; source = OCMR_SOURCE, id = "a", name = "a", location = MRITestData.FileLocation(""))
+        ocmr_e = DatasetEntry(; source = :ocmr, id = "a", name = "a", location = MRITestData.FileLocation(""))
         @test _needs_synapse_token(ocmr_e) === false
-        cmr_e = first(list_datasets(CMRXRECON2024; offline = true))
+        cmr_e = first(query(; source = :cmrxrecon2024, offline = true))
         # Only CMRxRecon needs a token, and only when none is configured.
         @test _needs_synapse_token(cmr_e) == isempty(get_synapse_token())
     end
 
     @testset ":token stage accepts input and Esc returns without saving" begin
-        m = BrowserModel(list_datasets(CMRXRECON2024; offline = true))
+        m = BrowserModel(query(; source = :cmrxrecon2024, offline = true))
         m.stage = :token
         _update_token!(m, KeyEvent('p'))
         _update_token!(m, KeyEvent('w'))
@@ -189,7 +189,7 @@ end
     using MRITestData
     using MRITestData: BrowserModel, DownloadRequest, _quit!, DatasetEntry
 
-    entries = [DatasetEntry(; source = OCMR_SOURCE, id = "x", name = "X", location = MRITestData.FileLocation(""))]
+    entries = [DatasetEntry(; source = :ocmr, id = "x", name = "X", location = MRITestData.FileLocation(""))]
 
     m = BrowserModel(entries)
     @test m.request === nothing
@@ -209,14 +209,13 @@ end
     using MRITestData
     using MRITestData: _browser_sources
 
-    @test _browser_sources(String[]) == list_sources()
-    @test _browser_sources(["--offline"]) == list_sources()
-    @test _browser_sources(["--source", "ocmr"]) == [OCMR_SOURCE]
+    @test _browser_sources(String[]) === missing
+    @test _browser_sources(["--offline"]) === missing
+    @test _browser_sources(["--source", "ocmr"]) == [:ocmr]
     @test Set(_browser_sources(["--source", "ocmr", "--source", "m4raw"])) ==
-        Set([OCMR_SOURCE, M4RAW])
-    @test_throws ErrorException _browser_sources(["--source", "nope"])
+        Set([:ocmr, :m4raw])
     # A trailing --source with no value names nothing, so every source is browsed.
-    @test _browser_sources(["--source"]) == list_sources()
+    @test _browser_sources(["--source"]) === missing
 end
 
 @testitem "browse: _build_provider row subset + column visibility" begin
@@ -225,7 +224,7 @@ end
     using Tachikoma.Paged: fetch_page, PageRequest, sort_none, ColumnFilter
 
     entries = [
-        DatasetEntry(; source = OCMR_SOURCE, id = "e$i", name = "Entry $i", anatomy = :heart, location = MRITestData.FileLocation(""))
+        DatasetEntry(; source = :ocmr, id = "e$i", name = "Entry $i", anatomy = :heart, location = MRITestData.FileLocation(""))
             for i in 1:10
     ]
 
@@ -261,7 +260,7 @@ end
     _update_query!(m, KeyEvent(:enter))
     @test m.stage === :browse
     @test m.active_query == "dataset=fastmri"
-    @test m.pdt.total_count == count(e -> MRITestData.source_name(e.source) == "fastmri", entries)
+    @test m.pdt.total_count == count(e -> e.source === :fastmri, entries)
     @test m.pdt.total_count < total
 
     # Enter on empty text clears the active query and restores the full row set.
@@ -291,7 +290,7 @@ end
     using MRITestData: BrowserModel, _update_columns!, _selected_entry, _source_columns
     using Tachikoma: KeyEvent
 
-    entries = list_datasets(OCMR_SOURCE; offline = true)
+    entries = query(; source = :ocmr, offline = true)
     m = BrowserModel(entries)
     m.pdt.selected = 1
     sel_before = _selected_entry(m)
@@ -321,13 +320,13 @@ end
     import Tachikoma: update!
 
     for key in ('s', '/')
-        m = BrowserModel(list_datasets(OCMR_SOURCE; offline = true))
+        m = BrowserModel(query(; source = :ocmr, offline = true))
         @test m.stage === :browse
         update!(m, KeyEvent(key))
         @test m.stage === :query
     end
 
-    m = BrowserModel(list_datasets(OCMR_SOURCE; offline = true))
+    m = BrowserModel(query(; source = :ocmr, offline = true))
     update!(m, KeyEvent('c'))
     @test m.stage === :columns
 end
@@ -345,7 +344,7 @@ end
     end
 
     # OCMR carries extra keys with descriptions, so the pane has a populated table.
-    ocmr = list_datasets(OCMR_SOURCE; offline = true)
+    ocmr = query(; source = :ocmr, offline = true)
     m = BrowserModel(ocmr)
     m.stage = :details
     m.selected = ocmr[1]
@@ -354,7 +353,7 @@ end
         f = Frame(buf, Rect(0, 0, width, 45), GraphicsRegion[], PixelSnapshot[])
         _render_details!(m, f.area, buf)   # must not throw
     end
-    @test !isempty(MRITestData.extra_schema(OCMR_SOURCE))
+    @test !isempty(MRITestData._source(:ocmr).extra)
 end
 
 @testitem "browse: filter modal present/missing cycle and 'clear all'" begin

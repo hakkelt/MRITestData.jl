@@ -1,6 +1,6 @@
 #!/usr/bin/env julia
 #
-# Phase 1 maintainer tool — generate data/cmrxrecon2024_map.csv.
+# Phase 1 maintainer tool — generate scripts/maps/cmrxrecon2024_map.csv.
 #
 # Parses the ZIP central directory of the CMRxRecon2024 ChallengeData archive and,
 # for every `.mat` file, records which 4 GB fragment(s) hold it and at what byte
@@ -164,7 +164,7 @@ function main(args; archive::String = "training", prefix::String = TRAINING_PREF
     length(args) >= 1 || error("usage: julia generate_cmrxrecon2024_map.jl <fragments_dir> [out.csv] [abnormal_list.txt]")
     src = args[1]
     out = length(args) >= 2 ? args[2] :
-        normpath(joinpath(@__DIR__, "..", "data", "cmrxrecon2024_map.csv"))
+        normpath(joinpath(@__DIR__, "maps", "cmrxrecon2024_map.csv"))
     external_abnormal = length(args) >= 3 ? args[3] : nothing
 
     archive_tag = archive
@@ -236,7 +236,7 @@ function main_with_annotation(args)
     length(args) >= 1 || error("usage: julia generate_cmrxrecon2024_map.jl <fragments_dir> [out.csv]")
     dir = String(args[1])
     out = length(args) >= 2 ? String(args[2]) :
-        normpath(joinpath(@__DIR__, "..", "data", "cmrxrecon2024_map.csv"))
+        normpath(joinpath(@__DIR__, "maps", "cmrxrecon2024_map.csv"))
 
     has_aftercomp = any(n -> startswith(n, AFTERCOMP_PREFIX), readdir(dir))
 

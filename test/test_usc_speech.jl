@@ -1,17 +1,16 @@
 @testitem "USC Speech catalog (offline)" begin
     using MRITestData
-    using MRITestData: _cache_basename, _usc_path_to_id
+    using MRITestData: _cache_basename
 
     all_of(f, xs) = all(f, xs)
 
     @testset "source registration" begin
-        @test USC_SPEECH in list_sources()
-        @test MRITestData.source_name(USC_SPEECH) == "usc_speech"
-        @test occursin("creativecommons.org", MRITestData.terms_url(USC_SPEECH))
+        @test :usc_speech in [s.name for s in list_sources()]
+        @test occursin("creativecommons.org", MRITestData._source(:usc_speech).terms)
     end
 
     @testset "catalog loading + fields" begin
-        es = list_datasets(USC_SPEECH; offline = true)
+        es = query(; source = :usc_speech, offline = true)
         @test !isempty(es)
         @test es isa Vector{DatasetEntry}
         # USC SPAN: GE 1.5 T 8-channel spiral pharynx/larynx (vocal tract) rtMRI.
@@ -31,15 +30,8 @@
         @test all_of(e -> e.location.size == e.size_bytes > 0, es)
     end
 
-    @testset "id derivation drops raw/ folder + filename prefix + suffix" begin
-        @test _usc_path_to_id("sub001/2drt/raw/sub001_2drt_01_vcv1_r1_raw.h5") ==
-            "sub001/2drt/01_vcv1_r1"
-        @test _usc_path_to_id("sub010/2drt/raw/sub010_2drt_12_picture1_raw.h5") ==
-            "sub010/2drt/12_picture1"
-    end
-
     @testset "metadata from CSV columns" begin
-        es = list_datasets(USC_SPEECH; offline = true)
+        es = query(; source = :usc_speech, offline = true)
         e = first(filter(e -> e.id == "sub001/2drt/01_vcv1_r1", es))
         @test e.subject_id == "sub001"
         @test e.protocol_name == "01_vcv1"
@@ -47,14 +39,14 @@
     end
 
     @testset "filtering + query" begin
-        sp = list_datasets(USC_SPEECH; offline = true, trajectory = :spiral)
+        sp = query(; source = :usc_speech, offline = true, trajectory = :spiral)
         @test !isempty(sp)
         @test all_of(e -> e.trajectory === :spiral, sp)
-        @test !isempty(query(; sources = USC_SPEECH, text = "vcv1", offline = true))
+        @test !isempty(query(; source = :usc_speech, text = "vcv1", offline = true))
     end
 
     @testset "cache file restores the .h5 extension on the id" begin
-        e = list_datasets(USC_SPEECH; offline = true)[1]
+        e = query(; source = :usc_speech, offline = true)[1]
         @test !endswith(e.id, ".h5")
         @test _cache_basename(e) == string(e.id, ".h5")
         @test endswith(cache_path(e), string(e.id, ".h5"))
@@ -67,7 +59,7 @@ end
     using MRITestData
     import MRIBase
 
-    es = list_datasets(USC_SPEECH; offline = true)
+    es = query(; source = :usc_speech, offline = true)
     @test !isempty(es)
     # Smallest member, pulled via figshare ZIP range-extraction + DEFLATE inflate.
     fs = first(sort(es; by = e -> e.location.stored_bytes))

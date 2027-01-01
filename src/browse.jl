@@ -52,18 +52,19 @@ _fmt_extra_value(v) = v === nothing ? "?" : string(v)
 #
 # When a browse session covers exactly one source, fields that are of interest for it are
 # appended as columns.
-_browse_highlights(::AbstractSource) = String[]
-_browse_highlights(::OCMR) = ["scanner_model"]
-_browse_highlights(::CMRxRecon2024) = ["repetition_time_ms", "echo_time_ms"]
-_browse_highlights(::USCSpeech) = ["protocol_name"]
-_browse_highlights(::MridataOrg) = ["protocol_name"]
+const _BROWSE_HIGHLIGHTS = Dict(
+    :ocmr => ["scanner_model"],
+    :cmrxrecon2024 => ["repetition_time_ms", "echo_time_ms"],
+    :usc_speech => ["protocol_name"],
+    :mridata => ["protocol_name"],
+)
 
 # The columns for a set of entries, and the names of the fields appended to the base set.
 function _source_columns(entries::Vector{DatasetEntry})
     isempty(entries) && return _COLUMNS, String[]
     src = entries[1].source
     all(e -> e.source === src, entries) || return _COLUMNS, String[]
-    keys = _browse_highlights(src)
+    keys = get(_BROWSE_HIGHLIGHTS, src, String[])
     isempty(keys) && return _COLUMNS, String[]
     extra_cols = [PagedColumn(k; col_type = :text) for k in keys]
     return vcat(_COLUMNS, extra_cols), keys
@@ -72,7 +73,7 @@ end
 function _entry_row(i::Int, e::DatasetEntry, highlight_keys::Vector{String} = String[])
     row = Any[
         i,
-        source_name(e.source),
+        String(e.source),
         e.id,
         e.anatomy,
         e.contrast,
@@ -133,7 +134,7 @@ end
 #   :confirm  — download confirmation overlay (y/n)
 #   :token    — Synapse PAT input overlay (shown for CMRxRecon2024 when no token is set)
 #   :path     — destination path input overlay
-#   :details  — every `extra` key of the selected entry, with its extra_schema
+#   :details  — every `extra` key of the selected entry, with its description
 #               description and query keyword
 """
     DownloadRequest(entry, dest)
@@ -302,7 +303,7 @@ end
 # CMRxRecon (2024 and -300) downloads require a Synapse Personal Access Token. An entry
 # needs the token-entry modal when it comes from a Synapse source and none is configured.
 _needs_synapse_token(e::DatasetEntry) =
-    (e.source isa CMRxRecon2024 || e.source isa CMRxRecon300) && isempty(get_synapse_token())
+    e.location.access === SYNAPSE_PARTS && isempty(get_synapse_token())
 _needs_synapse_token(::Nothing) = false
 
 Tachikoma.should_quit(m::BrowserModel) = m.quit
@@ -454,8 +455,8 @@ function _update_query!(m::BrowserModel, evt::KeyEvent)
 end
 
 # The sources actually present among `m.entries` — used to validate/resolve `extra` field
-# names in a query the same way `query(text; sources = ...)` would for this session.
-_query_sources(m::BrowserModel) = unique(e.source for e in m.entries)
+# names in a query.
+_query_sources(m::BrowserModel) = _source.(unique(e.source for e in m.entries))
 
 function _update_columns!(m::BrowserModel, evt::KeyEvent)
     n = length(m.column_toggle)
@@ -599,11 +600,11 @@ function _render_confirm!(m::BrowserModel, area::Rect, buf)
         "Download this dataset?",
         "",
         "Name:   $(e.name)",
-        "Source: $(source_name(e.source))",
+        "Source: $(e.source)",
         "Size:   $size_str",
         "",
         "! Review terms of use before downloading:",
-        "  $(terms_url(e.source))",
+        "  $(_source(e.source).terms)",
         "",
         "[y] yes   [n] no   [q] quit",
     ]
@@ -671,16 +672,16 @@ function _wrap_text(s::AbstractString, width::Int)
     return out
 end
 
-# Every `extra` key of the selected entry, with its `extra_schema` description and its
+# Every `extra` key of the selected entry, with its description and its
 # query keyword (`extra` keys and query keywords are the same string — see `query`) — the
 # details pane that makes `extra` filtering stop being guess-and-check.
 function _render_details!(m::BrowserModel, area::Rect, buf)
     e = m.selected
     e === nothing && return
-    schema = extra_schema(e.source)
+    schema = _source(e.source).extra
     lines = String[
         "Name:   $(e.name)",
-        "Source: $(source_name(e.source))",
+        "Source: $(e.source)",
         "ID:     $(e.id)",
         "",
     ]
@@ -776,7 +777,7 @@ end
 # ── Entry point ───────────────────────────────────────────────────────────────
 
 """
-    run_browser(; sources=list_sources(), offline=false)
+    run_browser(; source = missing, offline = false)
 
 Open a full-screen interactive browser for MRI datasets.
 
@@ -797,12 +798,11 @@ terminal, including from within the Julia REPL.
   selection is persisted in `LocalPreferences.toml` and restored on the next launch
 - `1`-`9` sort by that column (toggles ascending/descending)
 - `d` open the details pane for the highlighted dataset — a `keyword │ value │ description`
-  table of every `extra` key it carries (the keyword is also its `query`/`list_datasets`
-  filter name; the description column wraps). `Esc`/`d`/`q` closes it — no download quit
+  table of every `extra` key it carries (the keyword is also its `query` filter name; the description column wraps). `Esc`/`d`/`q` closes it — no download quit
 - `Enter` select the highlighted dataset and start the download flow
 - `q` / `Esc` quit without downloading
 
-When `sources` narrows the session to a single source, a couple of that source's most
+`source` selects sources as in [`query`](@ref). With a single source, a couple of that source's most
 useful fields (e.g. OCMR's `scanner_model`) are added as columns.
 
 **Search / expression queries (`s`)** use the same boolean language as the string form of
@@ -832,13 +832,13 @@ A failed download is reported and then rethrown, so the cause reaches the REPL.
 ```julia
 using MRITestData
 run_browser()                             # browse all sources
-run_browser(; sources = OCMR_SOURCE)     # one source only
-run_browser(; offline = true)            # skip the network
+run_browser(source = :ocmr)              # one source only
+run_browser(offline = true)              # skip the network
 ```
 """
-function run_browser(; sources = list_sources(), offline::Bool = false)
+function run_browser(; source = missing, offline::Bool = false)
     model = BrowserModel(
-        query(; sources = sources, offline = offline);
+        query(; source, offline);
         visible_columns = _load_persisted_columns(),
     )
     app(model; fps = 30)
@@ -874,22 +874,16 @@ function run_browser(; sources = list_sources(), offline::Bool = false)
     return request.dest
 end
 
-# Resolve `--source NAME` (repeatable) against `source_name`; no flag means every source.
+# The names after `--source`, which can be repeated; `missing` if there are none.
 function _browser_sources(args::AbstractVector{<:AbstractString})
-    wanted = [args[i + 1] for i in eachindex(args) if args[i] == "--source" && i < lastindex(args)]
-    isempty(wanted) && return list_sources()
-    selected = filter(s -> source_name(s) in wanted, list_sources())
-    isempty(selected) && error(
-        "unknown source(s) $(join(wanted, ", ")); available: " *
-            join(source_name.(list_sources()), ", "),
-    )
-    return selected
+    wanted = [Symbol(args[i + 1]) for i in eachindex(args) if args[i] == "--source" && i < lastindex(args)]
+    return isempty(wanted) ? missing : wanted
 end
 
 @static if VERSION >= v"1.11"
     function (@main)(ARGS)
         try
-            run_browser(; sources = _browser_sources(ARGS), offline = "--offline" in ARGS)
+            run_browser(; source = _browser_sources(ARGS), offline = "--offline" in ARGS)
         catch err
             println(stderr, sprint(showerror, err))
             return 1

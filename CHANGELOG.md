@@ -12,6 +12,16 @@ All notable changes to MRITestData.jl are documented here. The format follows
   with file sizes), so `offline = true` finds the same datasets as with a network. Newer tables
   are published weekly on the `catalog` branch of the repository, and the package fetches them
   from there. It no longer collects metadata from the two providers on the user's machine.
+- **Breaking:** sources are names: `query(source = :ocmr)`, `dataset(:ocmr, id)`. The types
+  (`OCMR`, …) and constants (`OCMR_SOURCE`, …) of sources are gone. `list_sources()` returns
+  `Source` records with the title, homepage, terms and `extra` keys, which replace `source_name`,
+  `terms_url` and `extra_schema`. mridata.org is `:mridata`.
+- **Breaking:** `query` is the only search function. `list_datasets(OCMR_SOURCE; …)` is
+  `query(source = :ocmr; …)`, and the keyword `sources` of `query` and `run_browser` is `source`.
+- **Breaking:** a filter that can never match is an error: an unknown name, a value that is not in the
+  vocabulary of the field, or one of a wrong type. The keyword `strict` is gone. A function is not
+  called for unknown values, so `receiver_channels = >=(8)` works.
+- All sources have a catalog table in the same format, `data/<source>.tsv`.
 - **Breaking:** where a file is downloaded from is in `entry.location`, and for CMRxRecon-300 also in
   `entry.calibration`. They replace `entry.url` and the dictionary `entry.locator`.
 - **Breaking:** `download_dataset` is `download_original`, and `load_raw` is `load_ismrmrd`. The
@@ -52,6 +62,7 @@ All notable changes to MRITestData.jl are documented here. The format follows
 
 ### Fixed
 
+- `subject_id` of fastMRI breast scans has its leading zeros, as in the file names.
 - Scan parameters of CMRxRecon2024 (TR, TE, flip angle, FOV, matrix size) were those of a different
   subject for some scans, because subjects are numbered from `P001` in each of the three sets.
   `num_slices` and `num_frames` are those of the file. ISMRMRD files converted by earlier versions

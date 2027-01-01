@@ -1,6 +1,6 @@
 #!/usr/bin/env julia
 #
-# Maintainer tool — generate data/m4raw_map.csv.
+# Maintainer tool — generate scripts/maps/m4raw_map.csv.
 #
 # Parses the ZIP central directory of each indexed M4Raw Zenodo archive over HTTP range
 # requests and, for every fastMRI-layout `.h5` member, records its byte span inside the
@@ -15,7 +15,7 @@
 # is metrics-only and skipped. Pass --archive NAME (repeatable) to index a subset.
 #
 # Usage:
-#   julia scripts/generate_m4raw_map.jl [--archive NAME]... [--out data/m4raw_map.csv]
+#   julia scripts/generate_m4raw_map.jl [--archive NAME]... [--out scripts/maps/m4raw_map.csv]
 #
 # Notes:
 #   * No authentication is needed (public CC-BY); Zenodo serves the file from /content and
@@ -130,7 +130,7 @@ function index_archive(io, archive::AbstractString, set::AbstractString)
 end
 
 function main(args)
-    out = normpath(joinpath(@__DIR__, "..", "data", "m4raw_map.csv"))
+    out = normpath(joinpath(@__DIR__, "maps", "m4raw_map.csv"))
     wanted = String[]
     i = 1
     while i <= length(args)

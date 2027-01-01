@@ -245,7 +245,7 @@ function open_archive(name::AbstractString)
     data = normpath(joinpath(@__DIR__, "..", "data"))
     cmrxrecon300 = name in ("demo", "training", "validation", "test")
     map, columns = cmrxrecon300 ? ("cmrxrecon300_$(name)_map.csv", (6, 7)) : ("fastmri_map.csv", (3, 4))
-    rows = split.(readlines(joinpath(data, map))[2:end], ',')
+    rows = split.(readlines(joinpath(@__DIR__, "maps", map))[2:end], ',')
     members = [Member(r[1], parse.(Int, r[[columns...]])...) for r in rows if cmrxrecon300 || r[2] == name]
     isempty(members) && error("unknown archive $(repr(name))")
     location = cmrxrecon300 ?

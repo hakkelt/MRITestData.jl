@@ -24,18 +24,11 @@
 `LocalPreferences.toml` is gitignored by the package template — keep it that way; never
 commit a token.
 
-### fastMRI: I filled the form but `list_datasets(FASTMRI)` is empty
+### fastMRI: I filled the form but the download fails
 
-Two independent things are needed:
-
-1. **Signed URLs** from the confirmation email, registered with
-   [`set_fastmri_urls!`](@ref) — paste the whole email body or just the `curl` block.
-   Check expiry with `fastmri_url_expires()`; re-request after 90 days.
-2. **A populated offset map** (`data/fastmri_map.csv`). This is a *maintainer* artifact
-   built once against the real archives (`scripts/index_fastmri.jl` /
-   `scripts/index_fastmri_gz.jl`). Until a populated map is committed to the package,
-   `list_datasets(FASTMRI)` returns an empty catalog even with valid URLs. See
-   [fastMRI: form-gated credentials](@ref).
+Register the signed URLs of the confirmation email with [`set_fastmri_urls!`](@ref): paste the whole
+email or only the `curl` block. They are valid for 90 days, until `fastmri_url_expires()`; then
+request new ones. See [fastMRI: form-gated credentials](@ref).
 
 ### "403 Forbidden" partway through a download
 
@@ -57,7 +50,7 @@ entry; `get_download_path()` the configured root.
 
 ```julia
 clear_cache()                       # wipe everything
-clear_cache(; source = OCMR_SOURCE) # one source
+clear_cache(; source = :ocmr) # one source
 ```
 
 ### Do I have to download the whole archive?
@@ -72,13 +65,13 @@ huge archive sizes below are the *upstream* totals, not what lands on your disk.
 
 | Source | Upstream archive(s) | Typical **per-file** download | Access |
 |---|--:|--:|---|
-| `MRIDATA` | — (per-file) | 0.1–2 GB (3-D knee volumes) | direct HTTP |
-| `OCMR_SOURCE` | — (per-file) | 10–150 MB | direct HTTP |
-| `CMRXRECON2024` | ~1.2 TB split ZIP | 5–300 MB per `.mat` | Synapse token + challenge reg. |
-| `CMRXRECON300` | ~580 GB split `.tar.gz` | 50–800 MB per `.mat` (+ paired `_calib`) | free Synapse account |
-| `USC_SPEECH` | ~570 GB `dataset.zip` | 20–200 MB per `.h5` | figshare, no account |
-| `M4RAW` | several multi-GB ZIPs | 5–40 MB per `.h5` | Zenodo, no account |
-| `FASTMRI` | ~60–250 GB per anatomy archive | 0.05–4.5 GB per `.h5` (breast largest) | form-gated signed URLs |
+| `:mridata` | — (per-file) | 0.1–2 GB (3-D knee volumes) | direct HTTP |
+| `:ocmr` | — (per-file) | 10–150 MB | direct HTTP |
+| `:cmrxrecon2024` | ~1.2 TB split ZIP | 5–300 MB per `.mat` | Synapse token + challenge reg. |
+| `:cmrxrecon300` | ~580 GB split `.tar.gz` | 50–800 MB per `.mat` (+ paired `_calib`) | free Synapse account |
+| `:usc_speech` | ~570 GB `dataset.zip` | 20–200 MB per `.h5` | figshare, no account |
+| `:m4raw` | several multi-GB ZIPs | 5–40 MB per `.h5` | Zenodo, no account |
+| `:fastmri` | ~60–250 GB per anatomy archive | 0.05–4.5 GB per `.h5` (breast largest) | form-gated signed URLs |
 
 `download_original(entry; max_bytes = 2_000_000_000)` aborts before pulling a file
 larger than the guard.
@@ -90,8 +83,8 @@ and uses the copy fetched earlier or the one that it ships with. `offline = true
 attempt:
 
 ```julia
-list_datasets(OCMR_SOURCE; offline = true)
-run_browser(; offline = true)
+query(source = :ocmr, offline = true)
+run_browser(offline = true)
 ```
 
 Actual file downloads do need the network and will throw if it is unavailable.
@@ -137,14 +130,13 @@ over 630 samples. If you read such a file with `MRIFiles` directly instead, set
 ### Why is `entry.receiver_channels` (or TE, TR, FOV…) `nothing`?
 
 The source does not publish it. `nothing` is the honest value, and it is treated as a
-*value to match* in filters, not a wildcard — `list_datasets(src; receiver_channels =
-nothing)` returns exactly the entries where it is unknown. Pass `missing` (or omit the
+*value to match* in filters, not a wildcard — `query(receiver_channels = nothing)` returns exactly the entries where it is unknown. Pass `missing` (or omit the
 keyword) to not filter on it. Some fields (coil counts for OCMR) become known only after
 `load_ismrmrd` reads the file.
 
 ### A new dataset of mridata.org or OCMR is missing
 
-The tables of `MRIDATA` and `OCMR_SOURCE` are collected once a week, and the package fetches
+The tables of `:mridata` and `:ocmr` are collected once a week, and the package fetches
 them again after 30 days. `refresh_index()` fetches the latest ones now, and
 `index_age_days(src)` tells how old yours are. The other five sources change only with a
 package release.

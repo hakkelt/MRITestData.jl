@@ -32,7 +32,7 @@ jobs:
           else
             git worktree add --orphan -b catalog ../catalog
             mkdir -p ../catalog/v1
-            cp data/ocmr_attributes.csv data/mridata_index.toml ../catalog/v1/
+            cp data/ocmr.tsv data/mridata.tsv ../catalog/v1/
           fi
           cp data/README.md ../catalog/README.md
       - name: Update the tables

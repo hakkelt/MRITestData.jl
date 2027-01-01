@@ -1,18 +1,13 @@
-# CMRxRecon2024 catalog. Unlike OCMR/mridata, there is no remote index to scrape:
-# the catalog is a *static* offset map, generated once from the local archives
-# (see scripts/generate_cmrxrecon2024_map.jl) and committed to the package as
-# `data/cmrxrecon2024_map.csv`. Each row records where one fully-sampled `.mat` file
-# lives inside one of the two split archives — `archive` tags it "training" or
-# "aftercompetition" — as which fragment(s) + byte offsets + ZIP local-header length +
-# compressed size, plus pre-computed metadata (modality, subject, acquisition
-# parameters). The runtime uses this to pull and inflate individual files with HTTP
-# range requests instead of downloading the multi-hundred-GB archives.
+# Entries of CMRxRecon2024, from `scripts/maps/cmrxrecon2024_map.csv`. A row has the position of a
+# fully sampled `.mat` file in one of the two archives, which are stored in parts, and the
+# parameters of the scan. `generate_cmrxrecon2024_map.jl` writes the map.
 #
 # Map CSV schema (see scripts/annotate_cmrxrecon2024_map.jl for column definitions):
 #   path, start_frag, start_off, end_frag, end_off, lfh_size, compressed_size,
 #   uncompressed_size, compression, archive,
 #   sampling, coil_type, modality, dataset_set, subject, matfile,
-#   hardware_coils, field_strength, fov_x, fov_y, nx, ny, nz, nt, tr_ms, te_ms, flip_angle
+#   hardware_coils, field_strength, fov_x, fov_y, nx, ny, nz, nt, slice_thickness,
+#   tr_ms, te_ms, flip_angle
 #
 # Note: hardware_coils is the physical receiver element count (30-38 in this dataset).
 # The stored k-space arrays always have 10 virtual (SVD-compressed) coil channels for
@@ -21,9 +16,6 @@
 # (`hardware_coils`, kept in `extra["multi_coil_elements"]`).
 
 # Committed offset map shipped with the package.
-const _CMRXRECON_MAP_PATH = normpath(joinpath(@__DIR__, "..", "..", "data", "cmrxrecon2024_map.csv"))
-_bundled_index_path(::CMRxRecon2024) = _CMRXRECON_MAP_PATH
-_is_static_index(::CMRxRecon2024) = true
 
 # Convert an archive-canonical path to a user-facing entry id. Strips the redundant
 # "MultiCoil/" prefix (all distributed data is MultiCoil), the "FullSample/" folder
@@ -71,7 +63,7 @@ function _cmrxrecon_entry(row, col)
     receiver_channels = coil_type == "multi" ? 10 : (coil_type == "single" ? 1 : nothing)
 
     return DatasetEntry(;
-        source = CMRXRECON2024,
+        source = :cmrxrecon2024,
         id = _cmrxrecon_path_to_id(path),
         name = label,
         subject_id = isempty(subject) ? nothing : subject,
@@ -105,15 +97,4 @@ function _cmrxrecon_entry(row, col)
     )
 end
 
-# Parse the offset-map CSV at `path` into entries. Separated from _catalog_entries
-# so the precompile workload can call it directly on the bundled map without an
-# initialised cache directory.
 _cmrxrecon_entries(path::AbstractString) = _parse_offset_map(path, _cmrxrecon_entry)
-
-function _catalog_entries(s::CMRxRecon2024; offline::Bool = false)
-    return _cached_index_entries(ensure_index(s; offline = offline), _cmrxrecon_entries)
-end
-
-extra_schema(::CMRxRecon2024) = Dict(
-    "multi_coil_elements" => "physical receiver element count (30–38); the stored k-space is SVD-compressed to `receiver_channels`",
-)

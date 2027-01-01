@@ -14,12 +14,12 @@
             # candidate: a fully-sampled, single-slice file. Try candidates in order
             # until one loads without error (some files have non-standard XML headers
             # that MRIFiles cannot parse).
-            refresh_index(OCMR_SOURCE)
-            @test index_age_days(OCMR_SOURCE) !== nothing
+            refresh_index(:ocmr)
+            @test index_age_days(:ocmr) !== nothing
 
             candidates = filter(
                 e -> e.fully_sampled === true && e.num_slices == 1,
-                list_datasets(OCMR_SOURCE),
+                query(source = :ocmr),
             )
             @test !isempty(candidates)
 
@@ -57,7 +57,7 @@ end
         try
             # Smallest files first, 2D before 3D. Retry downloads on timeout (mridata.org is
             # sometimes unstable) and skip on any recon failure.
-            entries = list_datasets(MRIDATA)
+            entries = query(source = :mridata)
             @test !isempty(entries)
 
             entries_2d = filter(

@@ -1,0 +1,387 @@
+#vendor	siemens
+#coil_data	original
+#anatomy	heart
+#quantitative	false
+#acquisition_dim	2
+#trajectory	cartesian
+#file_format	ismrmrd
+#location.access	PUBLIC_URL
+#location.packing	WHOLE_FILE
+id	name	cohort	scanner_model	field_strength	orientation	num_slices	fully_sampled	undersampling_pattern	partial_fourier	size_bytes	location.address	extra.acquisition_duration_class	extra.phase_wrap	extra.slice_mode
+fs_0001_1_5T	OCMR fs_0001_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	true		true	194153168	https://ocmr.s3.amazonaws.com/data/fs_0001_1_5T.h5	short	no aliasing	individual
+fs_0002_1_5T	OCMR fs_0002_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	true		true	232447008	https://ocmr.s3.amazonaws.com/data/fs_0002_1_5T.h5	short	no aliasing	individual
+fs_0003_1_5T	OCMR fs_0003_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	true		true	208039840	https://ocmr.s3.amazonaws.com/data/fs_0003_1_5T.h5	short	no aliasing	individual
+fs_0004_1_5T	OCMR fs_0004_1_5T	volunteer	MAGNETOM Avanto	1.5	short_axis	1	true		true	220256936	https://ocmr.s3.amazonaws.com/data/fs_0004_1_5T.h5	short	no aliasing	individual
+fs_0005_1_5T	OCMR fs_0005_1_5T	volunteer	MAGNETOM Avanto	1.5	short_axis	1	true		true	220258096	https://ocmr.s3.amazonaws.com/data/fs_0005_1_5T.h5	short	no aliasing	individual
+fs_0006_1_5T	OCMR fs_0006_1_5T	volunteer	MAGNETOM Avanto	1.5	short_axis	1	true		true	220256528	https://ocmr.s3.amazonaws.com/data/fs_0006_1_5T.h5	short	no aliasing	individual
+fs_0007_1_5T	OCMR fs_0007_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	true		false	185280328	https://ocmr.s3.amazonaws.com/data/fs_0007_1_5T.h5	short	no aliasing	individual
+fs_0008_1_5T	OCMR fs_0008_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	true		false	191111784	https://ocmr.s3.amazonaws.com/data/fs_0008_1_5T.h5	short	no aliasing	individual
+fs_0009_1_5T	OCMR fs_0009_1_5T	volunteer	MAGNETOM Avanto	1.5	short_axis	1	true		false	177234968	https://ocmr.s3.amazonaws.com/data/fs_0009_1_5T.h5	short	no aliasing	individual
+fs_0010_1_5T	OCMR fs_0010_1_5T	volunteer	MAGNETOM Avanto	1.5	short_axis	1	true		false	177238616	https://ocmr.s3.amazonaws.com/data/fs_0010_1_5T.h5	short	no aliasing	individual
+fs_0011_1_5T	OCMR fs_0011_1_5T	volunteer	MAGNETOM Avanto	1.5	short_axis	1	true		false	177250568	https://ocmr.s3.amazonaws.com/data/fs_0011_1_5T.h5	short	no aliasing	individual
+fs_0012_3T	OCMR fs_0012_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	11	true		false	1552869664	https://ocmr.s3.amazonaws.com/data/fs_0012_3T.h5	short	no aliasing	stack
+fs_0013_3T	OCMR fs_0013_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	true		false	178181312	https://ocmr.s3.amazonaws.com/data/fs_0013_3T.h5	short	no aliasing	individual
+fs_0014_3T	OCMR fs_0014_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	true		false	178189336	https://ocmr.s3.amazonaws.com/data/fs_0014_3T.h5	short	no aliasing	individual
+fs_0015_3T	OCMR fs_0015_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	true		false	95768808	https://ocmr.s3.amazonaws.com/data/fs_0015_3T.h5	short	no aliasing	individual
+fs_0016_3T	OCMR fs_0016_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	true		false	417590520	https://ocmr.s3.amazonaws.com/data/fs_0016_3T.h5	short	no aliasing	individual
+fs_0017_3T	OCMR fs_0017_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	true		false	489935960	https://ocmr.s3.amazonaws.com/data/fs_0017_3T.h5	short	no aliasing	individual
+fs_0018_3T	OCMR fs_0018_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	true		false	489924144	https://ocmr.s3.amazonaws.com/data/fs_0018_3T.h5	short	no aliasing	individual
+fs_0019_3T	OCMR fs_0019_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	true		false	422584832	https://ocmr.s3.amazonaws.com/data/fs_0019_3T.h5	short	no aliasing	individual
+fs_0020_3T	OCMR fs_0020_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	true		false	371743240	https://ocmr.s3.amazonaws.com/data/fs_0020_3T.h5	short	no aliasing	individual
+fs_0021_3T	OCMR fs_0021_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	true		false	371754648	https://ocmr.s3.amazonaws.com/data/fs_0021_3T.h5	short	no aliasing	individual
+fs_0022_3T	OCMR fs_0022_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	true		false	371754920	https://ocmr.s3.amazonaws.com/data/fs_0022_3T.h5	short	no aliasing	individual
+fs_0023_3T	OCMR fs_0023_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	true		false	371747928	https://ocmr.s3.amazonaws.com/data/fs_0023_3T.h5	short	no aliasing	individual
+fs_0024_3T	OCMR fs_0024_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	true		false	371767880	https://ocmr.s3.amazonaws.com/data/fs_0024_3T.h5	short	no aliasing	individual
+fs_0025_3T	OCMR fs_0025_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	true		false	721435224	https://ocmr.s3.amazonaws.com/data/fs_0025_3T.h5	short	no aliasing	individual
+fs_0026_3T	OCMR fs_0026_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	true		false	721422456	https://ocmr.s3.amazonaws.com/data/fs_0026_3T.h5	short	no aliasing	individual
+fs_0027_3T	OCMR fs_0027_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	true		false	748138656	https://ocmr.s3.amazonaws.com/data/fs_0027_3T.h5	short	no aliasing	individual
+fs_0028_3T	OCMR fs_0028_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	true		false	748134280	https://ocmr.s3.amazonaws.com/data/fs_0028_3T.h5	short	no aliasing	individual
+fs_0029_3T	OCMR fs_0029_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	true		false	748109496	https://ocmr.s3.amazonaws.com/data/fs_0029_3T.h5	short	no aliasing	individual
+fs_0030_3T	OCMR fs_0030_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	true		false	694754064	https://ocmr.s3.amazonaws.com/data/fs_0030_3T.h5	short	no aliasing	individual
+fs_0031_3T	OCMR fs_0031_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	true		false	721442928	https://ocmr.s3.amazonaws.com/data/fs_0031_3T.h5	short	no aliasing	individual
+fs_0032_3T	OCMR fs_0032_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	true		false	544777776	https://ocmr.s3.amazonaws.com/data/fs_0032_3T.h5	short	no aliasing	individual
+fs_0033_3T	OCMR fs_0033_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	true		false	544778296	https://ocmr.s3.amazonaws.com/data/fs_0033_3T.h5	short	no aliasing	individual
+fs_0034_3T	OCMR fs_0034_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	true		false	544769512	https://ocmr.s3.amazonaws.com/data/fs_0034_3T.h5	short	no aliasing	individual
+fs_0035_3T	OCMR fs_0035_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	true		false	544750384	https://ocmr.s3.amazonaws.com/data/fs_0035_3T.h5	short	no aliasing	individual
+fs_0036_3T	OCMR fs_0036_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	true		false	257381488	https://ocmr.s3.amazonaws.com/data/fs_0036_3T.h5	short	no aliasing	individual
+fs_0037_3T	OCMR fs_0037_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	true		false	665766304	https://ocmr.s3.amazonaws.com/data/fs_0037_3T.h5	short	no aliasing	individual
+fs_0038_3T	OCMR fs_0038_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	true		false	286082200	https://ocmr.s3.amazonaws.com/data/fs_0038_3T.h5	short	no aliasing	individual
+fs_0039_3T	OCMR fs_0039_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	true		false	286085696	https://ocmr.s3.amazonaws.com/data/fs_0039_3T.h5	short	no aliasing	individual
+fs_0040_3T	OCMR fs_0040_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	true		false	286097704	https://ocmr.s3.amazonaws.com/data/fs_0040_3T.h5	short	no aliasing	individual
+fs_0041_3T	OCMR fs_0041_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	true		false	321789608	https://ocmr.s3.amazonaws.com/data/fs_0041_3T.h5	short	no aliasing	individual
+fs_0042_3T	OCMR fs_0042_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	true		false	303975056	https://ocmr.s3.amazonaws.com/data/fs_0042_3T.h5	short	no aliasing	individual
+fs_0043_3T	OCMR fs_0043_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	true		false	321781976	https://ocmr.s3.amazonaws.com/data/fs_0043_3T.h5	short	no aliasing	individual
+fs_0044_3T	OCMR fs_0044_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	true		false	347495544	https://ocmr.s3.amazonaws.com/data/fs_0044_3T.h5	short	no aliasing	individual
+fs_0045_3T	OCMR fs_0045_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	10	true		false	3347007984	https://ocmr.s3.amazonaws.com/data/fs_0045_3T.h5	short	no aliasing	stack
+fs_0046_3T	OCMR fs_0046_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	true		false	334167792	https://ocmr.s3.amazonaws.com/data/fs_0046_3T.h5	short	no aliasing	individual
+fs_0047_3T	OCMR fs_0047_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	true		true	296799864	https://ocmr.s3.amazonaws.com/data/fs_0047_3T.h5	short	no aliasing	individual
+fs_0048_3T	OCMR fs_0048_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	true		true	210197616	https://ocmr.s3.amazonaws.com/data/fs_0048_3T.h5	short	no aliasing	individual
+fs_0049_3T	OCMR fs_0049_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	true		true	175592088	https://ocmr.s3.amazonaws.com/data/fs_0049_3T.h5	short	no aliasing	individual
+fs_0050_1_5T	OCMR fs_0050_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	262800832	https://ocmr.s3.amazonaws.com/data/fs_0050_1_5T.h5	short	no aliasing	individual
+fs_0051_1_5T	OCMR fs_0051_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	245474664	https://ocmr.s3.amazonaws.com/data/fs_0051_1_5T.h5	short	no aliasing	individual
+fs_0052_1_5T	OCMR fs_0052_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	271465032	https://ocmr.s3.amazonaws.com/data/fs_0052_1_5T.h5	short	no aliasing	individual
+fs_0053_1_5T	OCMR fs_0053_1_5T	volunteer	MAGNETOM Sola	1.5	short_axis	10	true		false	2605546992	https://ocmr.s3.amazonaws.com/data/fs_0053_1_5T.h5	short	no aliasing	stack
+fs_0054_1_5T	OCMR fs_0054_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	189821056	https://ocmr.s3.amazonaws.com/data/fs_0054_1_5T.h5	short	no aliasing	individual
+fs_0055_1_5T	OCMR fs_0055_1_5T	volunteer	MAGNETOM Sola	1.5	short_axis	1	true		false	189832184	https://ocmr.s3.amazonaws.com/data/fs_0055_1_5T.h5	short	no aliasing	individual
+fs_0056_1_5T	OCMR fs_0056_1_5T	volunteer	MAGNETOM Sola	1.5	short_axis	12	true		false	2063141600	https://ocmr.s3.amazonaws.com/data/fs_0056_1_5T.h5	short	with aliasing	stack
+fs_0057_1_5T	OCMR fs_0057_1_5T	volunteer	MAGNETOM Sola	1.5	short_axis	12	true		false	3749740072	https://ocmr.s3.amazonaws.com/data/fs_0057_1_5T.h5	short	no aliasing	stack
+fs_0058_1_5T	OCMR fs_0058_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	238015376	https://ocmr.s3.amazonaws.com/data/fs_0058_1_5T.h5	short	no aliasing	individual
+fs_0059_1_5T	OCMR fs_0059_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	238016496	https://ocmr.s3.amazonaws.com/data/fs_0059_1_5T.h5	short	no aliasing	individual
+fs_0060_1_5T	OCMR fs_0060_1_5T	volunteer	MAGNETOM Sola	1.5	short_axis	12	true		false	3151406288	https://ocmr.s3.amazonaws.com/data/fs_0060_1_5T.h5	short	no aliasing	stack
+fs_0061_1_5T	OCMR fs_0061_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	159373728	https://ocmr.s3.amazonaws.com/data/fs_0061_1_5T.h5	short	no aliasing	individual
+fs_0062_1_5T	OCMR fs_0062_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	257643688	https://ocmr.s3.amazonaws.com/data/fs_0062_1_5T.h5	short	no aliasing	individual
+fs_0063_1_5T	OCMR fs_0063_1_5T	volunteer	MAGNETOM Sola	1.5	short_axis	14	true		false	3580553928	https://ocmr.s3.amazonaws.com/data/fs_0063_1_5T.h5	short	with aliasing	stack
+fs_0064_1_5T	OCMR fs_0064_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	195868088	https://ocmr.s3.amazonaws.com/data/fs_0064_1_5T.h5	short	no aliasing	individual
+fs_0065_1_5T	OCMR fs_0065_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	366800344	https://ocmr.s3.amazonaws.com/data/fs_0065_1_5T.h5	short	no aliasing	individual
+fs_0066_1_5T	OCMR fs_0066_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	182336384	https://ocmr.s3.amazonaws.com/data/fs_0066_1_5T.h5	short	no aliasing	individual
+fs_0067_1_5T	OCMR fs_0067_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	238033608	https://ocmr.s3.amazonaws.com/data/fs_0067_1_5T.h5	short	no aliasing	individual
+fs_0068_1_5T	OCMR fs_0068_1_5T	volunteer	MAGNETOM Sola	1.5	short_axis	14	true		false	4169060528	https://ocmr.s3.amazonaws.com/data/fs_0068_1_5T.h5	short	no aliasing	stack
+fs_0069_1_5T	OCMR fs_0069_1_5T	volunteer	MAGNETOM Sola	1.5	short_axis	12	true		false	3217271744	https://ocmr.s3.amazonaws.com/data/fs_0069_1_5T.h5	short	no aliasing	stack
+fs_0070_1_5T	OCMR fs_0070_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	225504392	https://ocmr.s3.amazonaws.com/data/fs_0070_1_5T.h5	short	no aliasing	individual
+fs_0071_1_5T	OCMR fs_0071_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	292438280	https://ocmr.s3.amazonaws.com/data/fs_0071_1_5T.h5	short	no aliasing	individual
+fs_0072_1_5T	OCMR fs_0072_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	145068448	https://ocmr.s3.amazonaws.com/data/fs_0072_1_5T.h5	short	no aliasing	individual
+fs_0073_1_5T	OCMR fs_0073_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	180847416	https://ocmr.s3.amazonaws.com/data/fs_0073_1_5T.h5	short	no aliasing	individual
+fs_0074_1_5T	OCMR fs_0074_1_5T	volunteer	MAGNETOM Sola	1.5	short_axis	12	true		false	2446472080	https://ocmr.s3.amazonaws.com/data/fs_0074_1_5T.h5	short	no aliasing	stack
+fs_0075_1_5T	OCMR fs_0075_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	698829584	https://ocmr.s3.amazonaws.com/data/fs_0075_1_5T.h5	short	no aliasing	individual
+fs_0076_1_5T	OCMR fs_0076_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	625561992	https://ocmr.s3.amazonaws.com/data/fs_0076_1_5T.h5	short	no aliasing	individual
+fs_0077_1_5T	OCMR fs_0077_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	533405648	https://ocmr.s3.amazonaws.com/data/fs_0077_1_5T.h5	short	no aliasing	individual
+fs_0078_1_5T	OCMR fs_0078_1_5T	volunteer	MAGNETOM Sola	1.5	short_axis	1	true		false	604315576	https://ocmr.s3.amazonaws.com/data/fs_0078_1_5T.h5	short	no aliasing	individual
+fs_0079_1_5T	OCMR fs_0079_1_5T	volunteer	MAGNETOM Sola	1.5	short_axis	1	true		false	604084200	https://ocmr.s3.amazonaws.com/data/fs_0079_1_5T.h5	short	no aliasing	individual
+fs_0080_1_5T	OCMR fs_0080_1_5T	volunteer	MAGNETOM Sola	1.5	short_axis	1	true		false	604349624	https://ocmr.s3.amazonaws.com/data/fs_0080_1_5T.h5	short	no aliasing	individual
+fs_0081_1_5T	OCMR fs_0081_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	463472000	https://ocmr.s3.amazonaws.com/data/fs_0081_1_5T.h5	short	no aliasing	individual
+fs_0082_1_5T	OCMR fs_0082_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	338215976	https://ocmr.s3.amazonaws.com/data/fs_0082_1_5T.h5	short	no aliasing	individual
+fs_0083_1_5T	OCMR fs_0083_1_5T	volunteer	MAGNETOM Sola	1.5	short_axis	1	true		false	463471072	https://ocmr.s3.amazonaws.com/data/fs_0083_1_5T.h5	short	no aliasing	individual
+fs_0084_1_5T	OCMR fs_0084_1_5T	volunteer	MAGNETOM Sola	1.5	short_axis	1	true		false	441491224	https://ocmr.s3.amazonaws.com/data/fs_0084_1_5T.h5	short	no aliasing	individual
+fs_0085_1_5T	OCMR fs_0085_1_5T	volunteer	MAGNETOM Sola	1.5	short_axis	1	true		false	441495856	https://ocmr.s3.amazonaws.com/data/fs_0085_1_5T.h5	short	no aliasing	individual
+fs_0086_1_5T	OCMR fs_0086_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	243039496	https://ocmr.s3.amazonaws.com/data/fs_0086_1_5T.h5	short	no aliasing	individual
+fs_0087_1_5T	OCMR fs_0087_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	214683656	https://ocmr.s3.amazonaws.com/data/fs_0087_1_5T.h5	short	no aliasing	individual
+fs_0088_1_5T	OCMR fs_0088_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	156526104	https://ocmr.s3.amazonaws.com/data/fs_0088_1_5T.h5	short	no aliasing	individual
+fs_0089_1_5T	OCMR fs_0089_1_5T	volunteer	MAGNETOM Sola	1.5	short_axis	1	true		false	195237552	https://ocmr.s3.amazonaws.com/data/fs_0089_1_5T.h5	short	no aliasing	individual
+fs_0090_1_5T	OCMR fs_0090_1_5T	volunteer	MAGNETOM Sola	1.5	short_axis	1	true		false	195236488	https://ocmr.s3.amazonaws.com/data/fs_0090_1_5T.h5	short	no aliasing	individual
+fs_0091_1_5T	OCMR fs_0091_1_5T	volunteer	MAGNETOM Sola	1.5	short_axis	1	true		false	195215488	https://ocmr.s3.amazonaws.com/data/fs_0091_1_5T.h5	short	no aliasing	individual
+fs_0092_1_5T	OCMR fs_0092_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	604033592	https://ocmr.s3.amazonaws.com/data/fs_0092_1_5T.h5	short	no aliasing	individual
+fs_0093_1_5T	OCMR fs_0093_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	560988464	https://ocmr.s3.amazonaws.com/data/fs_0093_1_5T.h5	short	no aliasing	individual
+fs_0094_1_5T	OCMR fs_0094_1_5T	volunteer	MAGNETOM Sola	1.5	long_axis	1	true		false	356771784	https://ocmr.s3.amazonaws.com/data/fs_0094_1_5T.h5	short	no aliasing	individual
+fs_0095_1_5T	OCMR fs_0095_1_5T	volunteer	MAGNETOM Sola	1.5	short_axis	6	true		false	3625175648	https://ocmr.s3.amazonaws.com/data/fs_0095_1_5T.h5	short	no aliasing	stack
+fs_0096_3T	OCMR fs_0096_3T	volunteer	MAGNETOM Vida	3.0	short_axis	1	true		false	331173768	https://ocmr.s3.amazonaws.com/data/fs_0096_3T.h5	short	with aliasing	individual
+fs_0097_3T	OCMR fs_0097_3T	volunteer	MAGNETOM Vida	3.0	short_axis	1	true		false	331140200	https://ocmr.s3.amazonaws.com/data/fs_0097_3T.h5	short	with aliasing	individual
+fs_0098_3T	OCMR fs_0098_3T	volunteer	MAGNETOM Vida	3.0	long_axis	1	true		false	287349736	https://ocmr.s3.amazonaws.com/data/fs_0098_3T.h5	short	no aliasing	individual
+fs_0099_3T	OCMR fs_0099_3T	volunteer	MAGNETOM Vida	3.0	long_axis	1	true		false	221440168	https://ocmr.s3.amazonaws.com/data/fs_0099_3T.h5	short	no aliasing	individual
+fs_0100_3T	OCMR fs_0100_3T	volunteer	MAGNETOM Vida	3.0	long_axis	1	true		false	221664312	https://ocmr.s3.amazonaws.com/data/fs_0100_3T.h5	short	no aliasing	individual
+fs_0101_3T	OCMR fs_0101_3T	volunteer	MAGNETOM Vida	3.0	long_axis	1	true		false	331165016	https://ocmr.s3.amazonaws.com/data/fs_0101_3T.h5	short	with aliasing	individual
+fs_0102_3T	OCMR fs_0102_3T	volunteer	MAGNETOM Vida	3.0	long_axis	1	true		false	233199000	https://ocmr.s3.amazonaws.com/data/fs_0102_3T.h5	short	no aliasing	individual
+fs_0103_3T	OCMR fs_0103_3T	volunteer	MAGNETOM Vida	3.0	long_axis	1	true		false	213010272	https://ocmr.s3.amazonaws.com/data/fs_0103_3T.h5	short	with aliasing	individual
+fs_0104_3T	OCMR fs_0104_3T	volunteer	MAGNETOM Vida	3.0	long_axis	1	true		false	245441464	https://ocmr.s3.amazonaws.com/data/fs_0104_3T.h5	short	no aliasing	individual
+fs_0105_0_55T	OCMR fs_0105_0_55T	volunteer	MAGNETOM Free.Max	0.55	long_axis	1	true		false	152525696	https://ocmr.s3.amazonaws.com/data/fs_0105_0_55T.h5	short	no aliasing	individual
+fs_0106_0_55T	OCMR fs_0106_0_55T	volunteer	MAGNETOM Free.Max	0.55	long_axis	1	true		false	152517736	https://ocmr.s3.amazonaws.com/data/fs_0106_0_55T.h5	short	no aliasing	individual
+fs_0107_0_55T	OCMR fs_0107_0_55T	volunteer	MAGNETOM Free.Max	0.55	short_axis	1	true		false	139803416	https://ocmr.s3.amazonaws.com/data/fs_0107_0_55T.h5	short	no aliasing	individual
+fs_0108_0_55T	OCMR fs_0108_0_55T	volunteer	MAGNETOM Free.Max	0.55	short_axis	1	true		false	139804104	https://ocmr.s3.amazonaws.com/data/fs_0108_0_55T.h5	short	no aliasing	individual
+fs_0109_0_55T	OCMR fs_0109_0_55T	volunteer	MAGNETOM Free.Max	0.55	short_axis	1	true		false	139828232	https://ocmr.s3.amazonaws.com/data/fs_0109_0_55T.h5	short	no aliasing	individual
+fs_0110_0_55T	OCMR fs_0110_0_55T	volunteer	MAGNETOM Free.Max	0.55	long_axis	1	true		false	127100072	https://ocmr.s3.amazonaws.com/data/fs_0110_0_55T.h5	short	no aliasing	individual
+fs_0111_0_55T	OCMR fs_0111_0_55T	volunteer	MAGNETOM Free.Max	0.55	short_axis	1	true		false	127108096	https://ocmr.s3.amazonaws.com/data/fs_0111_0_55T.h5	short	no aliasing	individual
+fs_0112_0_55T	OCMR fs_0112_0_55T	volunteer	MAGNETOM Free.Max	0.55	short_axis	1	true		false	127104336	https://ocmr.s3.amazonaws.com/data/fs_0112_0_55T.h5	short	no aliasing	individual
+fs_0113_0_55T	OCMR fs_0113_0_55T	volunteer	MAGNETOM Free.Max	0.55	short_axis	1	true		false	127094432	https://ocmr.s3.amazonaws.com/data/fs_0113_0_55T.h5	short	no aliasing	individual
+fs_0114_0_55T	OCMR fs_0114_0_55T	volunteer	MAGNETOM Free.Max	0.55	long_axis	1	true		false	127095136	https://ocmr.s3.amazonaws.com/data/fs_0114_0_55T.h5	short	no aliasing	individual
+fs_0115_0_55T	OCMR fs_0115_0_55T	volunteer	MAGNETOM Free.Max	0.55	long_axis	1	true		false	177222896	https://ocmr.s3.amazonaws.com/data/fs_0115_0_55T.h5	short	with aliasing	individual
+fs_0116_0_55T	OCMR fs_0116_0_55T	volunteer	MAGNETOM Free.Max	0.55	long_axis	1	true		false	153241984	https://ocmr.s3.amazonaws.com/data/fs_0116_0_55T.h5	short	no aliasing	individual
+fs_0117_0_55T	OCMR fs_0117_0_55T	volunteer	MAGNETOM Free.Max	0.55	long_axis	1	true		false	153252528	https://ocmr.s3.amazonaws.com/data/fs_0117_0_55T.h5	short	no aliasing	individual
+fs_0118_0_55T	OCMR fs_0118_0_55T	volunteer	MAGNETOM Free.Max	0.55		1	true		false	153252872	https://ocmr.s3.amazonaws.com/data/fs_0118_0_55T.h5	short	no aliasing	individual
+fs_0119_0_55T	OCMR fs_0119_0_55T	volunteer	MAGNETOM Free.Max	0.55		1	true		false	153238568	https://ocmr.s3.amazonaws.com/data/fs_0119_0_55T.h5	short	no aliasing	individual
+fs_0120_0_55T	OCMR fs_0120_0_55T	volunteer	MAGNETOM Free.Max	0.55	short_axis	1	true		false	153264824	https://ocmr.s3.amazonaws.com/data/fs_0120_0_55T.h5	short	no aliasing	individual
+fs_0121_0_55T	OCMR fs_0121_0_55T	volunteer	MAGNETOM Free.Max	0.55	short_axis	1	true		false	153256464	https://ocmr.s3.amazonaws.com/data/fs_0121_0_55T.h5	short	no aliasing	individual
+fs_0122_0_55T	OCMR fs_0122_0_55T	volunteer	MAGNETOM Free.Max	0.55	short_axis	1	true		false	153253208	https://ocmr.s3.amazonaws.com/data/fs_0122_0_55T.h5	short	no aliasing	individual
+fs_0123_0_55T	OCMR fs_0123_0_55T	volunteer	MAGNETOM Free.Max	0.55		1	true		false	131579312	https://ocmr.s3.amazonaws.com/data/fs_0123_0_55T.h5	short	no aliasing	individual
+fs_0124_0_55T	OCMR fs_0124_0_55T	volunteer	MAGNETOM Free.Max	0.55	long_axis	1	true		false	109898704	https://ocmr.s3.amazonaws.com/data/fs_0124_0_55T.h5	short	no aliasing	individual
+fs_0125_0_55T	OCMR fs_0125_0_55T	volunteer	MAGNETOM Free.Max	0.55		1	true		false	109902976	https://ocmr.s3.amazonaws.com/data/fs_0125_0_55T.h5	short	no aliasing	individual
+fs_0126_0_55T	OCMR fs_0126_0_55T	volunteer	MAGNETOM Free.Max	0.55		1	true		false	153248952	https://ocmr.s3.amazonaws.com/data/fs_0126_0_55T.h5	short	no aliasing	individual
+fs_0127_0_55T	OCMR fs_0127_0_55T	volunteer	MAGNETOM Free.Max	0.55		1	true		false	153264680	https://ocmr.s3.amazonaws.com/data/fs_0127_0_55T.h5	short	no aliasing	individual
+fs_0128_0_55T	OCMR fs_0128_0_55T	volunteer	MAGNETOM Free.Max	0.55		1	true		false	153256152	https://ocmr.s3.amazonaws.com/data/fs_0128_0_55T.h5	short	no aliasing	individual
+fs_0129_0_55T	OCMR fs_0129_0_55T	volunteer	MAGNETOM Free.Max	0.55		1	true		false	160531344	https://ocmr.s3.amazonaws.com/data/fs_0129_0_55T.h5	short	with aliasing	individual
+fs_0130_0_55T	OCMR fs_0130_0_55T	volunteer	MAGNETOM Free.Max	0.55	long_axis	1	true		false	138656864	https://ocmr.s3.amazonaws.com/data/fs_0130_0_55T.h5	short	no aliasing	individual
+fs_0131_0_55T	OCMR fs_0131_0_55T	volunteer	MAGNETOM Free.Max	0.55		1	true		false	138653104	https://ocmr.s3.amazonaws.com/data/fs_0131_0_55T.h5	short	with aliasing	individual
+fs_0132_0_55T	OCMR fs_0132_0_55T	volunteer	MAGNETOM Free.Max	0.55	long_axis	1	true		false	189742976	https://ocmr.s3.amazonaws.com/data/fs_0132_0_55T.h5	short	no aliasing	individual
+fs_0133_0_55T	OCMR fs_0133_0_55T	volunteer	MAGNETOM Free.Max	0.55	long_axis	1	true		false	136063496	https://ocmr.s3.amazonaws.com/data/fs_0133_0_55T.h5	short	no aliasing	individual
+fs_0134_0_55T	OCMR fs_0134_0_55T	volunteer	MAGNETOM Free.Max	0.55	long_axis	1	true		false	189750664	https://ocmr.s3.amazonaws.com/data/fs_0134_0_55T.h5	short	no aliasing	individual
+fs_0135_0_55T	OCMR fs_0135_0_55T	volunteer	MAGNETOM Free.Max	0.55		1	true		false	189747248	https://ocmr.s3.amazonaws.com/data/fs_0135_0_55T.h5	short	no aliasing	individual
+fs_0136_0_55T	OCMR fs_0136_0_55T	volunteer	MAGNETOM Free.Max	0.55		1	true		false	197009520	https://ocmr.s3.amazonaws.com/data/fs_0136_0_55T.h5	short	no aliasing	individual
+fs_0137_0_55T	OCMR fs_0137_0_55T	volunteer	MAGNETOM Free.Max	0.55	short_axis	1	true		false	197007992	https://ocmr.s3.amazonaws.com/data/fs_0137_0_55T.h5	short	with aliasing	individual
+fs_0138_0_55T	OCMR fs_0138_0_55T	volunteer	MAGNETOM Free.Max	0.55	short_axis	1	true		false	197021288	https://ocmr.s3.amazonaws.com/data/fs_0138_0_55T.h5	short	with aliasing	individual
+fs_0139_0_55T	OCMR fs_0139_0_55T	volunteer	MAGNETOM Free.Max	0.55	short_axis	1	true		false	197004752	https://ocmr.s3.amazonaws.com/data/fs_0139_0_55T.h5	short	with aliasing	individual
+fs_0140_0_55T	OCMR fs_0140_0_55T	volunteer	MAGNETOM Free.Max	0.55		1	true		false	197025416	https://ocmr.s3.amazonaws.com/data/fs_0140_0_55T.h5	short	with aliasing	individual
+fs_0141_0_55T	OCMR fs_0141_0_55T	volunteer	MAGNETOM Free.Max	0.55		1	true		false	189740800	https://ocmr.s3.amazonaws.com/data/fs_0141_0_55T.h5	short	no aliasing	individual
+fs_0142_0_55T	OCMR fs_0142_0_55T	volunteer	MAGNETOM Free.Max	0.55		1	true		false	160538896	https://ocmr.s3.amazonaws.com/data/fs_0142_0_55T.h5	short	no aliasing	individual
+fs_0143_0_55T	OCMR fs_0143_0_55T	volunteer	MAGNETOM Free.Max	0.55		1	true		false	160556960	https://ocmr.s3.amazonaws.com/data/fs_0143_0_55T.h5	short	no aliasing	individual
+fs_0144_0_55T	OCMR fs_0144_0_55T	volunteer	MAGNETOM Free.Max	0.55		1	true		false	160552680	https://ocmr.s3.amazonaws.com/data/fs_0144_0_55T.h5	short	with aliasing	individual
+fs_0145_0_55T	OCMR fs_0145_0_55T	volunteer	MAGNETOM Free.Max	0.55		1	true		false	137840720	https://ocmr.s3.amazonaws.com/data/fs_0145_0_55T.h5	short	no aliasing	individual
+fs_0146_0_55T	OCMR fs_0146_0_55T	volunteer	MAGNETOM Free.Max	0.55	short_axis	1	true		false	72968264	https://ocmr.s3.amazonaws.com/data/fs_0146_0_55T.h5	short	no aliasing	individual
+fs_0147_0_55T	OCMR fs_0147_0_55T	volunteer	MAGNETOM Free.Max	0.55	long_axis	1	true		false	72965008	https://ocmr.s3.amazonaws.com/data/fs_0147_0_55T.h5	short	with aliasing	individual
+fs_0148_0_55T	OCMR fs_0148_0_55T	volunteer	MAGNETOM Free.Max	0.55	long_axis	1	true		false	72960072	https://ocmr.s3.amazonaws.com/data/fs_0148_0_55T.h5	short	no aliasing	individual
+fs_0149_0_55T	OCMR fs_0149_0_55T	volunteer	MAGNETOM Free.Max	0.55	long_axis	1	true		false	72960744	https://ocmr.s3.amazonaws.com/data/fs_0149_0_55T.h5	short	no aliasing	individual
+fs_0150_0_55T	OCMR fs_0150_0_55T	volunteer	MAGNETOM Free.Max	0.55	short_axis	1	true		false	72965008	https://ocmr.s3.amazonaws.com/data/fs_0150_0_55T.h5	short	no aliasing	individual
+fs_0151_0_55T	OCMR fs_0151_0_55T	volunteer	MAGNETOM Free.Max	0.55	short_axis	1	true		false	72964504	https://ocmr.s3.amazonaws.com/data/fs_0151_0_55T.h5	short	no aliasing	individual
+fs_0152_0_55T	OCMR fs_0152_0_55T	volunteer	MAGNETOM Free.Max	0.55	long_axis	1	true		false	72027848	https://ocmr.s3.amazonaws.com/data/fs_0152_0_55T.h5	short	no aliasing	individual
+fs_0153_0_55T	OCMR fs_0153_0_55T	volunteer	MAGNETOM Free.Max	0.55	long_axis	1	true		false	77170800	https://ocmr.s3.amazonaws.com/data/fs_0153_0_55T.h5	short	no aliasing	individual
+fs_0154_0_55T	OCMR fs_0154_0_55T	volunteer	MAGNETOM Free.Max	0.55	long_axis	1	true		false	77173064	https://ocmr.s3.amazonaws.com/data/fs_0154_0_55T.h5	short	no aliasing	individual
+fs_0155_0_55T	OCMR fs_0155_0_55T	volunteer	MAGNETOM Free.Max	0.55	short_axis	1	true		false	77181408	https://ocmr.s3.amazonaws.com/data/fs_0155_0_55T.h5	short	no aliasing	individual
+fs_0156_0_55T	OCMR fs_0156_0_55T	volunteer	MAGNETOM Free.Max	0.55	short_axis	1	true		false	77169624	https://ocmr.s3.amazonaws.com/data/fs_0156_0_55T.h5	short	no aliasing	individual
+fs_0157_0_55T	OCMR fs_0157_0_55T	volunteer	MAGNETOM Free.Max	0.55	short_axis	1	true		false	146178296	https://ocmr.s3.amazonaws.com/data/fs_0157_0_55T.h5	short	no aliasing	individual
+fs_0158_0_55T	OCMR fs_0158_0_55T	volunteer	MAGNETOM Free.Max	0.55	long_axis	1	true		false	139807016	https://ocmr.s3.amazonaws.com/data/fs_0158_0_55T.h5	short	no aliasing	individual
+fs_0159_0_55T	OCMR fs_0159_0_55T	volunteer	MAGNETOM Free.Max	0.55	long_axis	1	true		false	139799648	https://ocmr.s3.amazonaws.com/data/fs_0159_0_55T.h5	short	no aliasing	individual
+fs_0160_0_55T	OCMR fs_0160_0_55T	volunteer	MAGNETOM Free.Max	0.55	short_axis	1	true		false	146163928	https://ocmr.s3.amazonaws.com/data/fs_0160_0_55T.h5	short	no aliasing	individual
+fs_0161_0_55T	OCMR fs_0161_0_55T	volunteer	MAGNETOM Free.Max	0.55	short_axis	1	true		false	146157480	https://ocmr.s3.amazonaws.com/data/fs_0161_0_55T.h5	short	no aliasing	individual
+fs_0162_0_55T	OCMR fs_0162_0_55T	volunteer	MAGNETOM Free.Max	0.55	long_axis	1	true		false	127103648	https://ocmr.s3.amazonaws.com/data/fs_0162_0_55T.h5	short	no aliasing	individual
+fs_0163_0_55T	OCMR fs_0163_0_55T	volunteer	MAGNETOM Free.Max	0.55	long_axis	1	true		false	127094968	https://ocmr.s3.amazonaws.com/data/fs_0163_0_55T.h5	short	with aliasing	individual
+fs_0164_0_55T	OCMR fs_0164_0_55T	volunteer	MAGNETOM Free.Max	0.55	short_axis	1	true		false	138652432	https://ocmr.s3.amazonaws.com/data/fs_0164_0_55T.h5	short	with aliasing	individual
+fs_0165_0_55T	OCMR fs_0165_0_55T	volunteer	MAGNETOM Free.Max	0.55	long_axis	1	true		false	146167336	https://ocmr.s3.amazonaws.com/data/fs_0165_0_55T.h5	short	no aliasing	individual
+us_0001_3T	OCMR us_0001_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90017048	https://ocmr.s3.amazonaws.com/data/us_0001_3T.h5	short	no aliasing	individual
+us_0002_3T	OCMR us_0002_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90021704	https://ocmr.s3.amazonaws.com/data/us_0002_3T.h5	short	no aliasing	individual
+us_0003_3T	OCMR us_0003_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90030848	https://ocmr.s3.amazonaws.com/data/us_0003_3T.h5	short	no aliasing	individual
+us_0004_3T	OCMR us_0004_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90021256	https://ocmr.s3.amazonaws.com/data/us_0004_3T.h5	short	no aliasing	individual
+us_0005_3T	OCMR us_0005_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90030736	https://ocmr.s3.amazonaws.com/data/us_0005_3T.h5	short	no aliasing	individual
+us_0006_3T	OCMR us_0006_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	79505752	https://ocmr.s3.amazonaws.com/data/us_0006_3T.h5	short	no aliasing	individual
+us_0007_3T	OCMR us_0007_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90033392	https://ocmr.s3.amazonaws.com/data/us_0007_3T.h5	short	no aliasing	individual
+us_0008_3T	OCMR us_0008_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90031016	https://ocmr.s3.amazonaws.com/data/us_0008_3T.h5	short	no aliasing	individual
+us_0009_3T	OCMR us_0009_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90017048	https://ocmr.s3.amazonaws.com/data/us_0009_3T.h5	short	no aliasing	individual
+us_0010_3T	OCMR us_0010_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90016768	https://ocmr.s3.amazonaws.com/data/us_0010_3T.h5	short	no aliasing	individual
+us_0011_3T	OCMR us_0011_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	false	pseudo_random	true	79515344	https://ocmr.s3.amazonaws.com/data/us_0011_3T.h5	short	no aliasing	individual
+us_0012_3T	OCMR us_0012_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	false	pseudo_random	true	90016768	https://ocmr.s3.amazonaws.com/data/us_0012_3T.h5	short	no aliasing	individual
+us_0013_3T	OCMR us_0013_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90169928	https://ocmr.s3.amazonaws.com/data/us_0013_3T.h5	short	no aliasing	individual
+us_0014_3T	OCMR us_0014_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90168920	https://ocmr.s3.amazonaws.com/data/us_0014_3T.h5	short	no aliasing	individual
+us_0015_3T	OCMR us_0015_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90164152	https://ocmr.s3.amazonaws.com/data/us_0015_3T.h5	short	no aliasing	individual
+us_0016_3T	OCMR us_0016_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90159776	https://ocmr.s3.amazonaws.com/data/us_0016_3T.h5	short	no aliasing	individual
+us_0017_3T	OCMR us_0017_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90164992	https://ocmr.s3.amazonaws.com/data/us_0017_3T.h5	short	no aliasing	individual
+us_0018_3T	OCMR us_0018_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90178792	https://ocmr.s3.amazonaws.com/data/us_0018_3T.h5	short	no aliasing	individual
+us_0019_3T	OCMR us_0019_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90174176	https://ocmr.s3.amazonaws.com/data/us_0019_3T.h5	short	no aliasing	individual
+us_0020_3T	OCMR us_0020_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90174304	https://ocmr.s3.amazonaws.com/data/us_0020_3T.h5	short	no aliasing	individual
+us_0021_3T	OCMR us_0021_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90163984	https://ocmr.s3.amazonaws.com/data/us_0021_3T.h5	short	no aliasing	individual
+us_0022_3T	OCMR us_0022_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90181056	https://ocmr.s3.amazonaws.com/data/us_0022_3T.h5	short	no aliasing	individual
+us_0023_3T	OCMR us_0023_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90169648	https://ocmr.s3.amazonaws.com/data/us_0023_3T.h5	short	no aliasing	individual
+us_0024_3T	OCMR us_0024_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90159776	https://ocmr.s3.amazonaws.com/data/us_0024_3T.h5	short	no aliasing	individual
+us_0025_3T	OCMR us_0025_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	false	pseudo_random	true	90164264	https://ocmr.s3.amazonaws.com/data/us_0025_3T.h5	short	no aliasing	individual
+us_0026_3T	OCMR us_0026_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	false	pseudo_random	true	90169480	https://ocmr.s3.amazonaws.com/data/us_0026_3T.h5	short	no aliasing	individual
+us_0027_3T	OCMR us_0027_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90157120	https://ocmr.s3.amazonaws.com/data/us_0027_3T.h5	short	no aliasing	individual
+us_0028_3T	OCMR us_0028_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90159496	https://ocmr.s3.amazonaws.com/data/us_0028_3T.h5	short	no aliasing	individual
+us_0029_3T	OCMR us_0029_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90152464	https://ocmr.s3.amazonaws.com/data/us_0029_3T.h5	short	no aliasing	individual
+us_0030_3T	OCMR us_0030_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90159328	https://ocmr.s3.amazonaws.com/data/us_0030_3T.h5	short	no aliasing	individual
+us_0031_3T	OCMR us_0031_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90169088	https://ocmr.s3.amazonaws.com/data/us_0031_3T.h5	short	no aliasing	individual
+us_0032_3T	OCMR us_0032_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90155400	https://ocmr.s3.amazonaws.com/data/us_0032_3T.h5	short	no aliasing	individual
+us_0033_3T	OCMR us_0033_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90159328	https://ocmr.s3.amazonaws.com/data/us_0033_3T.h5	short	no aliasing	individual
+us_0034_3T	OCMR us_0034_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90156952	https://ocmr.s3.amazonaws.com/data/us_0034_3T.h5	short	no aliasing	individual
+us_0035_3T	OCMR us_0035_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90169200	https://ocmr.s3.amazonaws.com/data/us_0035_3T.h5	short	no aliasing	individual
+us_0036_3T	OCMR us_0036_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90169368	https://ocmr.s3.amazonaws.com/data/us_0036_3T.h5	short	no aliasing	individual
+us_0037_3T	OCMR us_0037_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90157120	https://ocmr.s3.amazonaws.com/data/us_0037_3T.h5	short	no aliasing	individual
+us_0038_3T	OCMR us_0038_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	false	pseudo_random	true	63887336	https://ocmr.s3.amazonaws.com/data/us_0038_3T.h5	short	with aliasing	individual
+us_0039_3T	OCMR us_0039_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	false	pseudo_random	true	90164264	https://ocmr.s3.amazonaws.com/data/us_0039_3T.h5	short	with aliasing	individual
+us_0040_3T	OCMR us_0040_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	79648760	https://ocmr.s3.amazonaws.com/data/us_0040_3T.h5	short	no aliasing	individual
+us_0041_3T	OCMR us_0041_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90164432	https://ocmr.s3.amazonaws.com/data/us_0041_3T.h5	short	no aliasing	individual
+us_0042_3T	OCMR us_0042_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90169648	https://ocmr.s3.amazonaws.com/data/us_0042_3T.h5	short	no aliasing	individual
+us_0043_3T	OCMR us_0043_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90164712	https://ocmr.s3.amazonaws.com/data/us_0043_3T.h5	short	no aliasing	individual
+us_0044_3T	OCMR us_0044_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90159776	https://ocmr.s3.amazonaws.com/data/us_0044_3T.h5	short	no aliasing	individual
+us_0045_3T	OCMR us_0045_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90174136	https://ocmr.s3.amazonaws.com/data/us_0045_3T.h5	short	no aliasing	individual
+us_0046_3T	OCMR us_0046_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90174304	https://ocmr.s3.amazonaws.com/data/us_0046_3T.h5	short	no aliasing	individual
+us_0047_3T	OCMR us_0047_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90169200	https://ocmr.s3.amazonaws.com/data/us_0047_3T.h5	short	no aliasing	individual
+us_0048_3T	OCMR us_0048_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90159776	https://ocmr.s3.amazonaws.com/data/us_0048_3T.h5	short	no aliasing	individual
+us_0049_3T	OCMR us_0049_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90164432	https://ocmr.s3.amazonaws.com/data/us_0049_3T.h5	short	no aliasing	individual
+us_0050_3T	OCMR us_0050_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90174024	https://ocmr.s3.amazonaws.com/data/us_0050_3T.h5	short	no aliasing	individual
+us_0051_3T	OCMR us_0051_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	false	pseudo_random	true	79663848	https://ocmr.s3.amazonaws.com/data/us_0051_3T.h5	short	no aliasing	individual
+us_0052_3T	OCMR us_0052_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	false	pseudo_random	true	90174584	https://ocmr.s3.amazonaws.com/data/us_0052_3T.h5	short	no aliasing	individual
+us_0053_3T	OCMR us_0053_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90163984	https://ocmr.s3.amazonaws.com/data/us_0053_3T.h5	short	no aliasing	individual
+us_0054_3T	OCMR us_0054_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90174136	https://ocmr.s3.amazonaws.com/data/us_0054_3T.h5	short	no aliasing	individual
+us_0055_3T	OCMR us_0055_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90164376	https://ocmr.s3.amazonaws.com/data/us_0055_3T.h5	short	no aliasing	individual
+us_0056_3T	OCMR us_0056_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90159888	https://ocmr.s3.amazonaws.com/data/us_0056_3T.h5	short	no aliasing	individual
+us_0057_3T	OCMR us_0057_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90169312	https://ocmr.s3.amazonaws.com/data/us_0057_3T.h5	short	no aliasing	individual
+us_0058_3T	OCMR us_0058_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90169032	https://ocmr.s3.amazonaws.com/data/us_0058_3T.h5	short	no aliasing	individual
+us_0059_3T	OCMR us_0059_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90169200	https://ocmr.s3.amazonaws.com/data/us_0059_3T.h5	short	no aliasing	individual
+us_0060_3T	OCMR us_0060_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90163984	https://ocmr.s3.amazonaws.com/data/us_0060_3T.h5	short	no aliasing	individual
+us_0061_3T	OCMR us_0061_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90164376	https://ocmr.s3.amazonaws.com/data/us_0061_3T.h5	short	no aliasing	individual
+us_0062_3T	OCMR us_0062_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90174416	https://ocmr.s3.amazonaws.com/data/us_0062_3T.h5	short	no aliasing	individual
+us_0063_3T	OCMR us_0063_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	false	pseudo_random	true	63897600	https://ocmr.s3.amazonaws.com/data/us_0063_3T.h5	short	no aliasing	individual
+us_0064_3T	OCMR us_0064_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	false	pseudo_random	true	90173856	https://ocmr.s3.amazonaws.com/data/us_0064_3T.h5	short	no aliasing	individual
+us_0065_3T	OCMR us_0065_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90174024	https://ocmr.s3.amazonaws.com/data/us_0065_3T.h5	short	no aliasing	individual
+us_0066_3T	OCMR us_0066_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90169368	https://ocmr.s3.amazonaws.com/data/us_0066_3T.h5	short	no aliasing	individual
+us_0067_3T	OCMR us_0067_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90168808	https://ocmr.s3.amazonaws.com/data/us_0067_3T.h5	short	no aliasing	individual
+us_0068_3T	OCMR us_0068_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90164152	https://ocmr.s3.amazonaws.com/data/us_0068_3T.h5	short	no aliasing	individual
+us_0069_3T	OCMR us_0069_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90159496	https://ocmr.s3.amazonaws.com/data/us_0069_3T.h5	short	no aliasing	individual
+us_0070_3T	OCMR us_0070_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90157120	https://ocmr.s3.amazonaws.com/data/us_0070_3T.h5	short	no aliasing	individual
+us_0071_3T	OCMR us_0071_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90164152	https://ocmr.s3.amazonaws.com/data/us_0071_3T.h5	short	no aliasing	individual
+us_0072_3T	OCMR us_0072_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90164152	https://ocmr.s3.amazonaws.com/data/us_0072_3T.h5	short	no aliasing	individual
+us_0073_3T	OCMR us_0073_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90168808	https://ocmr.s3.amazonaws.com/data/us_0073_3T.h5	short	no aliasing	individual
+us_0074_3T	OCMR us_0074_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90174024	https://ocmr.s3.amazonaws.com/data/us_0074_3T.h5	short	no aliasing	individual
+us_0075_3T	OCMR us_0075_3T	volunteer	MAGNETOM Prisma	3.0	short_axis	1	false	pseudo_random	true	90169368	https://ocmr.s3.amazonaws.com/data/us_0075_3T.h5	short	no aliasing	individual
+us_0076_3T	OCMR us_0076_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	false	pseudo_random	true	69147624	https://ocmr.s3.amazonaws.com/data/us_0076_3T.h5	short	no aliasing	individual
+us_0077_3T	OCMR us_0077_3T	volunteer	MAGNETOM Prisma	3.0	long_axis	1	false	pseudo_random	true	90163872	https://ocmr.s3.amazonaws.com/data/us_0077_3T.h5	short	no aliasing	individual
+us_0078_1_5T	OCMR us_0078_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	95719264	https://ocmr.s3.amazonaws.com/data/us_0078_1_5T.h5	short	no aliasing	individual
+us_0079_1_5T	OCMR us_0079_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	80009904	https://ocmr.s3.amazonaws.com/data/us_0079_1_5T.h5	short	no aliasing	individual
+us_0080_1_5T	OCMR us_0080_1_5T	volunteer	MAGNETOM Avanto	1.5	short_axis	10	false	pseudo_random	true	852636784	https://ocmr.s3.amazonaws.com/data/us_0080_1_5T.h5	short	no aliasing	stack
+us_0081_1_5T	OCMR us_0081_1_5T	volunteer	MAGNETOM Avanto	1.5	short_axis	10	false	pseudo_random	true	673552064	https://ocmr.s3.amazonaws.com/data/us_0081_1_5T.h5	long	no aliasing	stack
+us_0082_1_5T	OCMR us_0082_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	88601600	https://ocmr.s3.amazonaws.com/data/us_0082_1_5T.h5	long	no aliasing	individual
+us_0083_1_5T	OCMR us_0083_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	87857736	https://ocmr.s3.amazonaws.com/data/us_0083_1_5T.h5	long	no aliasing	individual
+us_0084_1_5T	OCMR us_0084_1_5T	volunteer	MAGNETOM Avanto	1.5	short_axis	12	false	pseudo_random	true	807683248	https://ocmr.s3.amazonaws.com/data/us_0084_1_5T.h5	long	no aliasing	stack
+us_0085_1_5T	OCMR us_0085_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	88594288	https://ocmr.s3.amazonaws.com/data/us_0085_1_5T.h5	long	no aliasing	individual
+us_0086_1_5T	OCMR us_0086_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	87858296	https://ocmr.s3.amazonaws.com/data/us_0086_1_5T.h5	long	no aliasing	individual
+us_0087_1_5T	OCMR us_0087_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	false	69881976	https://ocmr.s3.amazonaws.com/data/us_0087_1_5T.h5	short	with aliasing	individual
+us_0088_1_5T	OCMR us_0088_1_5T	volunteer	MAGNETOM Avanto	1.5	short_axis	3	false	pseudo_random	false	136275264	https://ocmr.s3.amazonaws.com/data/us_0088_1_5T.h5	short	no aliasing	stack
+us_0089_1_5T	OCMR us_0089_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	false	46552192	https://ocmr.s3.amazonaws.com/data/us_0089_1_5T.h5	short	no aliasing	individual
+us_0090_1_5T	OCMR us_0090_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	false	46552472	https://ocmr.s3.amazonaws.com/data/us_0090_1_5T.h5	short	no aliasing	individual
+us_0091_1_5T	OCMR us_0091_1_5T	volunteer	MAGNETOM Avanto	1.5	short_axis	3	false	pseudo_random	false	231442912	https://ocmr.s3.amazonaws.com/data/us_0091_1_5T.h5	short	no aliasing	stack
+us_0092_1_5T	OCMR us_0092_1_5T	volunteer	MAGNETOM Avanto	1.5	short_axis	3	false	pseudo_random	true	214221288	https://ocmr.s3.amazonaws.com/data/us_0092_1_5T.h5	short	no aliasing	stack
+us_0093_1_5T	OCMR us_0093_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	73669168	https://ocmr.s3.amazonaws.com/data/us_0093_1_5T.h5	short	no aliasing	individual
+us_0094_1_5T	OCMR us_0094_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	78665304	https://ocmr.s3.amazonaws.com/data/us_0094_1_5T.h5	short	no aliasing	individual
+us_0095_1_5T	OCMR us_0095_1_5T	volunteer	MAGNETOM Avanto	1.5	short_axis	3	false	pseudo_random	true	121449792	https://ocmr.s3.amazonaws.com/data/us_0095_1_5T.h5	short	no aliasing	stack
+us_0096_1_5T	OCMR us_0096_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	38929656	https://ocmr.s3.amazonaws.com/data/us_0096_1_5T.h5	short	no aliasing	individual
+us_0097_1_5T	OCMR us_0097_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	51108424	https://ocmr.s3.amazonaws.com/data/us_0097_1_5T.h5	short	no aliasing	individual
+us_0098_1_5T	OCMR us_0098_1_5T	volunteer	MAGNETOM Avanto	1.5	short_axis	3	false	pseudo_random	true	100899912	https://ocmr.s3.amazonaws.com/data/us_0098_1_5T.h5	short	no aliasing	stack
+us_0099_1_5T	OCMR us_0099_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	40661304	https://ocmr.s3.amazonaws.com/data/us_0099_1_5T.h5	short	no aliasing	individual
+us_0100_1_5T	OCMR us_0100_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	51117960	https://ocmr.s3.amazonaws.com/data/us_0100_1_5T.h5	short	no aliasing	individual
+us_0101_1_5T	OCMR us_0101_1_5T	volunteer	MAGNETOM Avanto	1.5	short_axis	3	false	pseudo_random	true	112802912	https://ocmr.s3.amazonaws.com/data/us_0101_1_5T.h5	short	no aliasing	stack
+us_0102_1_5T	OCMR us_0102_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	40661136	https://ocmr.s3.amazonaws.com/data/us_0102_1_5T.h5	short	no aliasing	individual
+us_0103_1_5T	OCMR us_0103_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	44602080	https://ocmr.s3.amazonaws.com/data/us_0103_1_5T.h5	short	no aliasing	individual
+us_0104_1_5T	OCMR us_0104_1_5T	volunteer	MAGNETOM Avanto	1.5	short_axis	3	false	pseudo_random	true	130730320	https://ocmr.s3.amazonaws.com/data/us_0104_1_5T.h5	short	no aliasing	stack
+us_0105_1_5T	OCMR us_0105_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	45011480	https://ocmr.s3.amazonaws.com/data/us_0105_1_5T.h5	short	no aliasing	individual
+us_0106_1_5T	OCMR us_0106_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	57986696	https://ocmr.s3.amazonaws.com/data/us_0106_1_5T.h5	short	no aliasing	individual
+us_0107_1_5T	OCMR us_0107_1_5T	volunteer	MAGNETOM Avanto	1.5	short_axis	3	false	pseudo_random	true	86727600	https://ocmr.s3.amazonaws.com/data/us_0107_1_5T.h5	short	no aliasing	stack
+us_0108_1_5T	OCMR us_0108_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	40574760	https://ocmr.s3.amazonaws.com/data/us_0108_1_5T.h5	short	no aliasing	individual
+us_0109_1_5T	OCMR us_0109_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	38925280	https://ocmr.s3.amazonaws.com/data/us_0109_1_5T.h5	short	no aliasing	individual
+us_0110_1_5T	OCMR us_0110_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	49827952	https://ocmr.s3.amazonaws.com/data/us_0110_1_5T.h5	short	no aliasing	individual
+us_0111_1_5T	OCMR us_0111_1_5T	volunteer	MAGNETOM Avanto	1.5	short_axis	10	false	pseudo_random	true	365388024	https://ocmr.s3.amazonaws.com/data/us_0111_1_5T.h5	short	no aliasing	stack
+us_0112_1_5T	OCMR us_0112_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	35417760	https://ocmr.s3.amazonaws.com/data/us_0112_1_5T.h5	short	no aliasing	individual
+us_0113_1_5T	OCMR us_0113_1_5T	volunteer	MAGNETOM Avanto	1.5	short_axis	3	false	pseudo_random	true	102582872	https://ocmr.s3.amazonaws.com/data/us_0113_1_5T.h5	short	no aliasing	stack
+us_0114_1_5T	OCMR us_0114_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	41763624	https://ocmr.s3.amazonaws.com/data/us_0114_1_5T.h5	short	no aliasing	individual
+us_0115_1_5T	OCMR us_0115_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	38934312	https://ocmr.s3.amazonaws.com/data/us_0115_1_5T.h5	short	no aliasing	individual
+us_0116_1_5T	OCMR us_0116_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	41947680	https://ocmr.s3.amazonaws.com/data/us_0116_1_5T.h5	short	no aliasing	individual
+us_0117_1_5T	OCMR us_0117_1_5T	volunteer	MAGNETOM Avanto	1.5	short_axis	3	false	pseudo_random	true	102743904	https://ocmr.s3.amazonaws.com/data/us_0117_1_5T.h5	short	no aliasing	stack
+us_0118_1_5T	OCMR us_0118_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	41768392	https://ocmr.s3.amazonaws.com/data/us_0118_1_5T.h5	short	no aliasing	individual
+us_0119_1_5T	OCMR us_0119_1_5T	volunteer	MAGNETOM Avanto	1.5	short_axis	3	false	pseudo_random	true	95054584	https://ocmr.s3.amazonaws.com/data/us_0119_1_5T.h5	short	no aliasing	stack
+us_0120_1_5T	OCMR us_0120_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	49405312	https://ocmr.s3.amazonaws.com/data/us_0120_1_5T.h5	short	no aliasing	individual
+us_0121_1_5T	OCMR us_0121_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	41762896	https://ocmr.s3.amazonaws.com/data/us_0121_1_5T.h5	short	no aliasing	individual
+us_0122_1_5T	OCMR us_0122_1_5T	volunteer	MAGNETOM Avanto	1.5	short_axis	3	false	pseudo_random	true	110458432	https://ocmr.s3.amazonaws.com/data/us_0122_1_5T.h5	short	no aliasing	stack
+us_0123_1_5T	OCMR us_0123_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	47258648	https://ocmr.s3.amazonaws.com/data/us_0123_1_5T.h5	short	no aliasing	individual
+us_0124_1_5T	OCMR us_0124_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	41772384	https://ocmr.s3.amazonaws.com/data/us_0124_1_5T.h5	short	no aliasing	individual
+us_0125_1_5T	OCMR us_0125_1_5T	volunteer	MAGNETOM Avanto	1.5	short_axis	3	false	pseudo_random	true	102752792	https://ocmr.s3.amazonaws.com/data/us_0125_1_5T.h5	short	no aliasing	stack
+us_0126_1_5T	OCMR us_0126_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	45015968	https://ocmr.s3.amazonaws.com/data/us_0126_1_5T.h5	short	no aliasing	individual
+us_0127_1_5T	OCMR us_0127_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	41763072	https://ocmr.s3.amazonaws.com/data/us_0127_1_5T.h5	short	no aliasing	individual
+us_0128_1_5T	OCMR us_0128_1_5T	volunteer	MAGNETOM Avanto	1.5	short_axis	10	false	pseudo_random	true	662573392	https://ocmr.s3.amazonaws.com/data/us_0128_1_5T.h5	long	no aliasing	stack
+us_0129_1_5T	OCMR us_0129_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	45002448	https://ocmr.s3.amazonaws.com/data/us_0129_1_5T.h5	short	no aliasing	individual
+us_0130_1_5T	OCMR us_0130_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	56447912	https://ocmr.s3.amazonaws.com/data/us_0130_1_5T.h5	short	with aliasing	individual
+us_0131_1_5T	OCMR us_0131_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	41607816	https://ocmr.s3.amazonaws.com/data/us_0131_1_5T.h5	short	no aliasing	individual
+us_0132_1_5T	OCMR us_0132_1_5T	volunteer	MAGNETOM Avanto	1.5	long_axis	1	false	pseudo_random	true	44858320	https://ocmr.s3.amazonaws.com/data/us_0132_1_5T.h5	short	with aliasing	individual
+us_0133_pt_1_5T	OCMR us_0133_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	1	false	pseudo_random	true	35339240	https://ocmr.s3.amazonaws.com/data/us_0133_pt_1_5T.h5	short	no aliasing	individual
+us_0134_pt_1_5T	OCMR us_0134_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	1	false	pseudo_random	true	31290256	https://ocmr.s3.amazonaws.com/data/us_0134_pt_1_5T.h5	short	no aliasing	individual
+us_0135_pt_1_5T	OCMR us_0135_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	1	false	pseudo_random	true	71268640	https://ocmr.s3.amazonaws.com/data/us_0135_pt_1_5T.h5	short	no aliasing	individual
+us_0136_pt_1_5T	OCMR us_0136_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	1	false	pseudo_random	true	41581520	https://ocmr.s3.amazonaws.com/data/us_0136_pt_1_5T.h5	short	no aliasing	individual
+us_0137_pt_1_5T	OCMR us_0137_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	1	false	pseudo_random	true	61204584	https://ocmr.s3.amazonaws.com/data/us_0137_pt_1_5T.h5	short	no aliasing	individual
+us_0138_pt_1_5T	OCMR us_0138_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	1	false	pseudo_random	true	35464792	https://ocmr.s3.amazonaws.com/data/us_0138_pt_1_5T.h5	short	no aliasing	individual
+us_0139_pt_1_5T	OCMR us_0139_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	1	false	pseudo_random	true	35387864	https://ocmr.s3.amazonaws.com/data/us_0139_pt_1_5T.h5	short	no aliasing	individual
+us_0140_pt_1_5T	OCMR us_0140_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	16	false	pseudo_random	true	388837648	https://ocmr.s3.amazonaws.com/data/us_0140_pt_1_5T.h5	short	no aliasing	stack
+us_0141_pt_1_5T	OCMR us_0141_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	11	false	pseudo_random	true	373668256	https://ocmr.s3.amazonaws.com/data/us_0141_pt_1_5T.h5	short	no aliasing	stack
+us_0142_pt_1_5T	OCMR us_0142_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	1	false	pseudo_random	true	31302224	https://ocmr.s3.amazonaws.com/data/us_0142_pt_1_5T.h5	short	no aliasing	individual
+us_0143_pt_1_5T	OCMR us_0143_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	1	false	pseudo_random	true	41588832	https://ocmr.s3.amazonaws.com/data/us_0143_pt_1_5T.h5	short	no aliasing	individual
+us_0144_pt_1_5T	OCMR us_0144_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	3	false	pseudo_random	true	92096088	https://ocmr.s3.amazonaws.com/data/us_0144_pt_1_5T.h5	short	no aliasing	stack
+us_0145_pt_1_5T	OCMR us_0145_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	3	false	pseudo_random	true	92083672	https://ocmr.s3.amazonaws.com/data/us_0145_pt_1_5T.h5	short	no aliasing	stack
+us_0146_pt_1_5T	OCMR us_0146_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	1	false	pseudo_random	true	61204624	https://ocmr.s3.amazonaws.com/data/us_0146_pt_1_5T.h5	short	no aliasing	individual
+us_0147_pt_1_5T	OCMR us_0147_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	9	false	pseudo_random	true	262930408	https://ocmr.s3.amazonaws.com/data/us_0147_pt_1_5T.h5	short	no aliasing	stack
+us_0148_pt_1_5T	OCMR us_0148_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	11	false	pseudo_random	true	373633608	https://ocmr.s3.amazonaws.com/data/us_0148_pt_1_5T.h5	short	no aliasing	stack
+us_0149_pt_1_5T	OCMR us_0149_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	1	false	pseudo_random	true	35392520	https://ocmr.s3.amazonaws.com/data/us_0149_pt_1_5T.h5	short	no aliasing	individual
+us_0150_pt_1_5T	OCMR us_0150_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	11	false	pseudo_random	true	373819744	https://ocmr.s3.amazonaws.com/data/us_0150_pt_1_5T.h5	short	no aliasing	stack
+us_0151_pt_1_5T	OCMR us_0151_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	9	false	pseudo_random	true	262696264	https://ocmr.s3.amazonaws.com/data/us_0151_pt_1_5T.h5	short	no aliasing	stack
+us_0152_pt_1_5T	OCMR us_0152_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	9	false	pseudo_random	true	263055392	https://ocmr.s3.amazonaws.com/data/us_0152_pt_1_5T.h5	short	no aliasing	stack
+us_0153_pt_1_5T	OCMR us_0153_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	11	false	pseudo_random	true	267936208	https://ocmr.s3.amazonaws.com/data/us_0153_pt_1_5T.h5	short	no aliasing	stack
+us_0154_pt_1_5T	OCMR us_0154_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	11	false	pseudo_random	true	320836936	https://ocmr.s3.amazonaws.com/data/us_0154_pt_1_5T.h5	short	no aliasing	stack
+us_0155_pt_1_5T	OCMR us_0155_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	11	false	pseudo_random	true	215965640	https://ocmr.s3.amazonaws.com/data/us_0155_pt_1_5T.h5	short	with aliasing	stack
+us_0156_pt_1_5T	OCMR us_0156_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	11	false	pseudo_random	true	268118496	https://ocmr.s3.amazonaws.com/data/us_0156_pt_1_5T.h5	short	no aliasing	stack
+us_0157_pt_1_5T	OCMR us_0157_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	11	false	pseudo_random	true	373673632	https://ocmr.s3.amazonaws.com/data/us_0157_pt_1_5T.h5	short	no aliasing	stack
+us_0158_pt_1_5T	OCMR us_0158_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	9	false	pseudo_random	true	176378288	https://ocmr.s3.amazonaws.com/data/us_0158_pt_1_5T.h5	short	no aliasing	stack
+us_0159_pt_1_5T	OCMR us_0159_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	9	false	pseudo_random	true	219632392	https://ocmr.s3.amazonaws.com/data/us_0159_pt_1_5T.h5	short	no aliasing	stack
+us_0160_pt_1_5T	OCMR us_0160_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	9	false	pseudo_random	true	176292200	https://ocmr.s3.amazonaws.com/data/us_0160_pt_1_5T.h5	short	no aliasing	stack
+us_0161_pt_1_5T	OCMR us_0161_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	9	false	pseudo_random	true	176301232	https://ocmr.s3.amazonaws.com/data/us_0161_pt_1_5T.h5	short	with aliasing	stack
+us_0162_pt_1_5T	OCMR us_0162_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	7	false	pseudo_random	true	137501576	https://ocmr.s3.amazonaws.com/data/us_0162_pt_1_5T.h5	short	no aliasing	stack
+us_0163_pt_1_5T	OCMR us_0163_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	13	false	pseudo_random	true	253928320	https://ocmr.s3.amazonaws.com/data/us_0163_pt_1_5T.h5	short	no aliasing	stack
+us_0164_pt_1_5T	OCMR us_0164_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	10	false	pseudo_random	true	340138880	https://ocmr.s3.amazonaws.com/data/us_0164_pt_1_5T.h5	short	no aliasing	stack
+us_0165_pt_1_5T	OCMR us_0165_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	6	false	pseudo_random	true	176085200	https://ocmr.s3.amazonaws.com/data/us_0165_pt_1_5T.h5	short	no aliasing	stack
+us_0166_pt_1_5T	OCMR us_0166_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	1	false	pseudo_random	true	31289984	https://ocmr.s3.amazonaws.com/data/us_0166_pt_1_5T.h5	short	no aliasing	individual
+us_0167_pt_1_5T	OCMR us_0167_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	1	false	pseudo_random	true	31289704	https://ocmr.s3.amazonaws.com/data/us_0167_pt_1_5T.h5	short	no aliasing	individual
+us_0168_pt_1_5T	OCMR us_0168_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	1	false	pseudo_random	true	31299296	https://ocmr.s3.amazonaws.com/data/us_0168_pt_1_5T.h5	short	with aliasing	individual
+us_0169_pt_1_5T	OCMR us_0169_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	12	false	pseudo_random	true	349657160	https://ocmr.s3.amazonaws.com/data/us_0169_pt_1_5T.h5	short	no aliasing	stack
+us_0170_pt_1_5T	OCMR us_0170_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	14	false	pseudo_random	true	340496200	https://ocmr.s3.amazonaws.com/data/us_0170_pt_1_5T.h5	short	no aliasing	stack
+us_0171_pt_1_5T	OCMR us_0171_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	12	false	pseudo_random	true	234555120	https://ocmr.s3.amazonaws.com/data/us_0171_pt_1_5T.h5	short	no aliasing	stack
+us_0172_pt_1_5T	OCMR us_0172_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	13	false	pseudo_random	true	378571936	https://ocmr.s3.amazonaws.com/data/us_0172_pt_1_5T.h5	short	no aliasing	stack
+us_0173_pt_1_5T	OCMR us_0173_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	12	false	pseudo_random	true	731362984	https://ocmr.s3.amazonaws.com/data/us_0173_pt_1_5T.h5	short	no aliasing	stack
+us_0174_pt_1_5T	OCMR us_0174_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	12	false	pseudo_random	true	731369736	https://ocmr.s3.amazonaws.com/data/us_0174_pt_1_5T.h5	short	no aliasing	stack
+us_0175_pt_1_5T	OCMR us_0175_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	12	false	pseudo_random	true	361159224	https://ocmr.s3.amazonaws.com/data/us_0175_pt_1_5T.h5	short	no aliasing	stack
+us_0176_pt_1_5T	OCMR us_0176_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	13	false	pseudo_random	true	503279144	https://ocmr.s3.amazonaws.com/data/us_0176_pt_1_5T.h5	short	with aliasing	stack
+us_0177_pt_1_5T	OCMR us_0177_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	12	false	pseudo_random	true	361215432	https://ocmr.s3.amazonaws.com/data/us_0177_pt_1_5T.h5	short	with aliasing	stack
+us_0178_pt_1_5T	OCMR us_0178_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	14	false	pseudo_random	true	421093136	https://ocmr.s3.amazonaws.com/data/us_0178_pt_1_5T.h5	short	with aliasing	stack
+us_0179_pt_1_5T	OCMR us_0179_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	13	false	pseudo_random	true	455613752	https://ocmr.s3.amazonaws.com/data/us_0179_pt_1_5T.h5	short	no aliasing	stack
+us_0180_pt_1_5T	OCMR us_0180_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	9	false	pseudo_random	true	349264464	https://ocmr.s3.amazonaws.com/data/us_0180_pt_1_5T.h5	short	no aliasing	stack
+us_0181_pt_1_5T	OCMR us_0181_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	9	false	pseudo_random	true	349286904	https://ocmr.s3.amazonaws.com/data/us_0181_pt_1_5T.h5	short	no aliasing	stack
+us_0182_pt_1_5T	OCMR us_0182_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	11	false	pseudo_random	true	215070080	https://ocmr.s3.amazonaws.com/data/us_0182_pt_1_5T.h5	short	no aliasing	stack
+us_0183_pt_1_5T	OCMR us_0183_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	13	false	pseudo_random	true	767215496	https://ocmr.s3.amazonaws.com/data/us_0183_pt_1_5T.h5	short	no aliasing	stack
+us_0184_pt_1_5T	OCMR us_0184_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	11	false	pseudo_random	true	331296992	https://ocmr.s3.amazonaws.com/data/us_0184_pt_1_5T.h5	short	no aliasing	stack
+us_0185_pt_1_5T	OCMR us_0185_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	1	false	pseudo_random	true	31295200	https://ocmr.s3.amazonaws.com/data/us_0185_pt_1_5T.h5	short	with aliasing	individual
+us_0186_pt_1_5T	OCMR us_0186_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	1	false	pseudo_random	true	36447176	https://ocmr.s3.amazonaws.com/data/us_0186_pt_1_5T.h5	short	no aliasing	individual
+us_0187_pt_1_5T	OCMR us_0187_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	1	false	pseudo_random	true	71277952	https://ocmr.s3.amazonaws.com/data/us_0187_pt_1_5T.h5	short	no aliasing	individual
+us_0188_pt_1_5T	OCMR us_0188_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	1	false	pseudo_random	true	71263144	https://ocmr.s3.amazonaws.com/data/us_0188_pt_1_5T.h5	short	no aliasing	individual
+us_0189_pt_1_5T	OCMR us_0189_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	1	false	pseudo_random	true	41577424	https://ocmr.s3.amazonaws.com/data/us_0189_pt_1_5T.h5	short	no aliasing	individual
+us_0190_pt_1_5T	OCMR us_0190_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	3	false	pseudo_random	true	92070784	https://ocmr.s3.amazonaws.com/data/us_0190_pt_1_5T.h5	short	with aliasing	stack
+us_0191_pt_1_5T	OCMR us_0191_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	1	false	pseudo_random	true	31312216	https://ocmr.s3.amazonaws.com/data/us_0191_pt_1_5T.h5	short	no aliasing	individual
+us_0192_pt_1_5T	OCMR us_0192_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	1	false	pseudo_random	true	61204864	https://ocmr.s3.amazonaws.com/data/us_0192_pt_1_5T.h5	short	no aliasing	individual
+us_0193_pt_1_5T	OCMR us_0193_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	1	false	pseudo_random	true	35409424	https://ocmr.s3.amazonaws.com/data/us_0193_pt_1_5T.h5	short	no aliasing	individual
+us_0194_pt_1_5T	OCMR us_0194_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	1	false	pseudo_random	true	31345912	https://ocmr.s3.amazonaws.com/data/us_0194_pt_1_5T.h5	short	no aliasing	individual
+us_0195_pt_1_5T	OCMR us_0195_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	12	false	pseudo_random	true	349901296	https://ocmr.s3.amazonaws.com/data/us_0195_pt_1_5T.h5	short	no aliasing	stack
+us_0196_pt_1_5T	OCMR us_0196_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	11	false	pseudo_random	true	267950400	https://ocmr.s3.amazonaws.com/data/us_0196_pt_1_5T.h5	short	no aliasing	stack
+us_0197_pt_1_5T	OCMR us_0197_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	13	false	pseudo_random	true	426708832	https://ocmr.s3.amazonaws.com/data/us_0197_pt_1_5T.h5	short	no aliasing	stack
+us_0198_pt_1_5T	OCMR us_0198_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	12	false	pseudo_random	true	2658285024	https://ocmr.s3.amazonaws.com/data/us_0198_pt_1_5T.h5	long	no aliasing	stack
+us_0199_pt_1_5T	OCMR us_0199_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	12	false	pseudo_random	true	2281945760	https://ocmr.s3.amazonaws.com/data/us_0199_pt_1_5T.h5	long	no aliasing	stack
+us_0200_pt_1_5T	OCMR us_0200_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	17	false	pseudo_random	true	3280975592	https://ocmr.s3.amazonaws.com/data/us_0200_pt_1_5T.h5	long	no aliasing	stack
+us_0201_pt_1_5T	OCMR us_0201_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	7	false	pseudo_random	true	1332130616	https://ocmr.s3.amazonaws.com/data/us_0201_pt_1_5T.h5	long	with aliasing	stack
+us_0202_pt_1_5T	OCMR us_0202_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	12	false	pseudo_random	true	1529649248	https://ocmr.s3.amazonaws.com/data/us_0202_pt_1_5T.h5	long	with aliasing	stack
+us_0203_pt_1_5T	OCMR us_0203_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	12	false	pseudo_random	true	1529736848	https://ocmr.s3.amazonaws.com/data/us_0203_pt_1_5T.h5	long	with aliasing	stack
+us_0204_pt_1_5T	OCMR us_0204_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	12	false	pseudo_random	true	2281992128	https://ocmr.s3.amazonaws.com/data/us_0204_pt_1_5T.h5	long	no aliasing	stack
+us_0205_pt_1_5T	OCMR us_0205_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	11	false	pseudo_random	true	1402268608	https://ocmr.s3.amazonaws.com/data/us_0205_pt_1_5T.h5	long	no aliasing	stack
+us_0206_pt_1_5T	OCMR us_0206_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	11	false	pseudo_random	true	2436828768	https://ocmr.s3.amazonaws.com/data/us_0206_pt_1_5T.h5	long	no aliasing	stack
+us_0207_pt_1_5T	OCMR us_0207_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	13	false	pseudo_random	true	1656975848	https://ocmr.s3.amazonaws.com/data/us_0207_pt_1_5T.h5	long	no aliasing	stack
+us_0208_pt_1_5T	OCMR us_0208_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	11	false	pseudo_random	true	1747230864	https://ocmr.s3.amazonaws.com/data/us_0208_pt_1_5T.h5	long	no aliasing	stack
+us_0209_pt_1_5T	OCMR us_0209_pt_1_5T	patient	MAGNETOM Sola	1.5	long_axis	7	false	pseudo_random	true	1112558168	https://ocmr.s3.amazonaws.com/data/us_0209_pt_1_5T.h5	long	no aliasing	stack
+us_0210_pt_1_5T	OCMR us_0210_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	11	false	pseudo_random	true	2092025128	https://ocmr.s3.amazonaws.com/data/us_0210_pt_1_5T.h5	long	no aliasing	stack
+us_0211_pt_1_5T	OCMR us_0211_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	13	false	pseudo_random	true	2472133584	https://ocmr.s3.amazonaws.com/data/us_0211_pt_1_5T.h5	long	no aliasing	stack
+us_0212_pt_1_5T	OCMR us_0212_pt_1_5T	patient	MAGNETOM Sola	1.5	short_axis	13	false	pseudo_random	true	1656852960	https://ocmr.s3.amazonaws.com/data/us_0212_pt_1_5T.h5	long	with aliasing	stack

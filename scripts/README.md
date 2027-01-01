@@ -8,15 +8,20 @@ julia --project=. scripts/update_catalogs.jl
 ```
 
 A scheduled workflow runs the same script and publishes the tables on the `catalog` branch.
-The rest of this file is about the maps of the other sources.
+The rest of this file is about the maps of the other sources, which are in `scripts/maps/`. The
+package does not read the maps: after changing one, or a rule in `catalogs/`, write the tables in
+`data/` again:
+
+```sh
+julia --project=. scripts/build_catalogs.jl
+```
 
 `archive_scan.jl` holds the gzip scanner, the index writer and the tar reader that the indexing
 scripts of CMRxRecon-300 and fastMRI share.
 
 # CMRxRecon2024
 
-These scripts regenerate the committed/runtime data files under `data/` that the
-package reads to fetch CMRxRecon2024 files. You only need them when adding new dataset
+These scripts write the files that the catalog table and the downloads of CMRxRecon2024 need. You only need them when adding new dataset
 versions or when the upstream Synapse archives change.
 
 The **training** archive (`ChallengeData.zip`) and the **after-competition** archive
@@ -48,7 +53,7 @@ a `--token <PAT>` flag, the `SYNAPSE_AUTH_TOKEN` environment variable, or the
 list_cmrxrecon2024_parts.jl       → data/cmrxrecon2024_parts.toml
                                   → data/cmrxrecon2024_aftercompetition_parts.toml
 download_cmrxrecon2024_fragments.jl  (optional: bulk-download fragments to disk)
-generate_cmrxrecon2024_map.jl     → data/cmrxrecon2024_map.csv  (needs fragments on disk)
+generate_cmrxrecon2024_map.jl     → scripts/maps/cmrxrecon2024_map.csv  (needs fragments on disk)
 annotate_cmrxrecon2024_map.jl     → re-annotate an existing map without re-parsing
 extract_cmrxrecon2024_filemeta.jl    (optional: record .mat variable shapes)
 ```
@@ -64,7 +69,7 @@ offset-map generators (`generate_cmrxrecon2024_map.jl`, `generate_m4raw_map.jl`,
 ZIP-backed source by writing its reader, not another directory walker.
 
 The two `*_parts.toml` entity-ID maps are required at runtime by
-`download_original(CMRXRECON2024, …)`. The training map is committed; regenerate either
+`download_original(:cmrxrecon2024, …)`. The training map is committed; regenerate either
 when Synapse entity IDs change.
 
 ---
@@ -110,7 +115,7 @@ Options: `--prefix`, `--out`, `--cat <filename>`, `--jobs <n>` (default 4),
 ## 3. `generate_cmrxrecon2024_map.jl` — generate the offset map
 
 Parses the ZIP central directory of the fragments on disk and writes
-`data/cmrxrecon2024_map.csv` (per-file fragment + byte coordinates, plus annotated
+`scripts/maps/cmrxrecon2024_map.csv` (per-file fragment + byte coordinates, plus annotated
 metadata). Point it at **one directory holding both archives' fragments**; the
 after-competition rows are appended automatically when those fragments are present.
 
@@ -125,7 +130,7 @@ files are dropped.
 
 After regenerating, refresh the in-memory catalog:
 ```julia
-using MRITestData; MRITestData.refresh_index(CMRXRECON2024)
+using MRITestData; MRITestData.refresh_index(:cmrxrecon2024)
 ```
 
 ---
@@ -185,7 +190,7 @@ julia --project=. scripts/download_cmrxrecon2024_fragments.jl syn63935434 \
 julia --project=. scripts/generate_cmrxrecon2024_map.jl /data/cmrxrecon2024
 
 # 4. Commit the updated data files
-git add data/cmrxrecon2024_map.csv \
+git add scripts/maps/cmrxrecon2024_map.csv \
         data/cmrxrecon2024_parts.toml \
         data/cmrxrecon2024_aftercompetition_parts.toml
 git commit -m "Regenerate CMRxRecon2024 offset map and parts"
@@ -258,7 +263,7 @@ compression method, which one maintainer pass over the ZIP central directory rec
 ## `generate_usc_speech_map.jl` — generate the offset map
 
 Reads the archive's **ZIP64** central directory over HTTP range requests (no full download)
-and, for every `*/2drt/raw/*_raw.h5` member, writes one row to `data/usc_speech_map.csv`:
+and, for every `*/2drt/raw/*_raw.h5` member, writes one row to `scripts/maps/usc_speech_map.csv`:
 
 ```
 path,start_off,end_off,lfh_size,compressed_size,uncompressed_size,compression,file_id,subject,modality,stimulus,repetition
@@ -270,7 +275,7 @@ julia --project=. scripts/generate_usc_speech_map.jl
 
 # Small per-subject archive (example_for_sub001.zip, file id 26375235) — cheap to index,
 # useful for a real, end-to-end-working sample map
-julia --project=. scripts/generate_usc_speech_map.jl --file-id 26375235 --out data/usc_speech_map.csv
+julia --project=. scripts/generate_usc_speech_map.jl --file-id 26375235 --out scripts/maps/usc_speech_map.csv
 ```
 
 No authentication is needed (public CC-BY). figshare's `ndownloader` 302-redirects to a
@@ -293,7 +298,7 @@ central directory records.
 ## `generate_m4raw_map.jl` — generate the offset map
 
 Reads each archive's **ZIP64** central directory over HTTP range requests (no full download)
-and, for every `.h5` member, writes one row to `data/m4raw_map.csv`:
+and, for every `.h5` member, writes one row to `scripts/maps/m4raw_map.csv`:
 
 ```
 path,start_off,end_off,lfh_size,compressed_size,uncompressed_size,compression,archive,study,contrast,repetition,set
@@ -331,9 +336,8 @@ Two archive formats are used:
 | `.tar.gz` | prostate, breast | zran checkpoint + HTTP range requests |
 
 The per-member offset maps and (for `.tar.gz`) zran checkpoint indices are stored in
-`data/fastmri_map.csv` and `data/fastmri_zran/` and must be regenerated whenever new
-archives are added. Both maps are static (no upstream index to scrape); the runtime reads
-them from the committed files.
+`scripts/maps/fastmri_map.csv` and `data/fastmri_zran/` and must be regenerated whenever new
+archives are added. Run `build_catalogs.jl` afterwards.
 
 ## Credential setup
 
@@ -356,7 +360,7 @@ days; re-run `set_fastmri_urls!` with a fresh email to refresh them.
 
 Parses each archive's xz stream index (two tiny range requests), walks all xz blocks, and
 for each `.h5` tar member records the block byte range and intra-block data offset. Appends
-rows to `data/fastmri_map.csv`.
+rows to `scripts/maps/fastmri_map.csv`.
 
 ```sh
 # Index all knee and brain archives (credentials must be stored first)
@@ -380,7 +384,7 @@ julia --project=. scripts/index_fastmri.jl knee_singlecoil_val.tar.xz
 ```
 
 Options:
-- `--fresh` — overwrite `data/fastmri_map.csv` (header only) before starting; default
+- `--fresh` — overwrite `scripts/maps/fastmri_map.csv` (header only) before starting; default
   is to append
 - `--download-dir DIR` — directory for downloaded archives (default:
   `/scratch/c_mrrecon/fastmri_dl`); each archive is deleted after indexing
@@ -403,7 +407,7 @@ simultaneously:
    re-inflate only the bytes it needs.
 
 Per-archive checkpoint indices are written to `data/fastmri_zran/<archive_stem>.bin.gz`;
-member metadata is appended to `data/fastmri_map.csv` (same schema as the xz entries, with
+member metadata is appended to `scripts/maps/fastmri_map.csv` (same schema as the xz entries, with
 `series_variant` holding the archive filename's middle token — `singlecoil`/`multicoil`
 for knee/brain, or the sequence type `DIFF`/`T2` for prostate archives — never a coil
 count).
@@ -436,7 +440,7 @@ Options:
 - `--fresh` — write a fresh CSV header before starting (default: append)
 - `--download-dir DIR` — where to store downloaded archives (each is deleted after
   indexing; default: `/scratch/c_mrrecon/fastmri_dl`)
-- `--output PATH` — output CSV path (default: `data/fastmri_map.csv`); use separate
+- `--output PATH` — output CSV path (default: `scripts/maps/fastmri_map.csv`); use separate
   output paths when running multiple jobs in parallel to avoid concurrent-append
   corruption
 
@@ -459,7 +463,7 @@ wait
 
 # Merge output CSVs (skip headers from the per-job files)
 { head -1 /tmp/t2.csv; tail -n +2 /tmp/t2.csv /tmp/diff.csv /tmp/breast.csv; } \
-    >> data/fastmri_map.csv
+    >> scripts/maps/fastmri_map.csv
 ```
 
 The per-archive zran indices (`data/fastmri_zran/*.bin.gz`) are written directly by each
@@ -496,10 +500,7 @@ julia --project=. scripts/index_fastmri_gz.jl \
     fastMRI_breast_IDS_*.tar.gz &
 
 wait
-{ tail -n +2 /tmp/t2.csv /tmp/diff.csv /tmp/breast.csv; } >> data/fastmri_map.csv
+{ tail -n +2 /tmp/t2.csv /tmp/diff.csv /tmp/breast.csv; } >> scripts/maps/fastmri_map.csv
 ```
 
-After regenerating, reload the catalog in a running Julia session:
-```julia
-MRITestData.refresh_index(FASTMRI)
-```
+Then write the catalog table with `build_catalogs.jl`.

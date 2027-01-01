@@ -1,22 +1,9 @@
-# CMRxRecon-300 catalog. Like CMRxRecon2024 there is no remote index to scrape: the
-# catalog is built from static member maps generated once by the maintainer indexer
-# (scripts/index_cmrxrecon300.jl) and committed to the package as
-# `data/cmrxrecon300_<set>_map.csv` (set = demo | training | validation | test). Each row
-# records one fully-sampled `.mat` member as its in-archive path plus the uncompressed
-# payload offset + size the runtime needs to extract it via the zran index. Sets are read
-# independently and concatenated, so the catalog reflects whichever maps are committed.
+# Entries of CMRxRecon-300, from `scripts/maps/cmrxrecon300_<set>_map.csv`. A row has the position of
+# a `.mat` file in the decompressed tar archive of the set. `index_cmrxrecon300.jl` writes the maps.
 #
 # Map CSV schema: path, set, subject, modality, matfile, data_offset, size
 
 const _CMRX300_SETS = ("demo", "training", "validation", "test")
-const _CMRX300_MAP_DIR = normpath(joinpath(@__DIR__, "..", "..", "data"))
-_cmrx300_map_path(set::AbstractString) = joinpath(_CMRX300_MAP_DIR, "cmrxrecon300_$(set)_map.csv")
-
-# Unlike the other map-backed sources, CMRxRecon-300's catalog spans *several* committed
-# maps (one per set), so `_catalog_entries` reads them directly. `_bundled_index_path` names
-# the demo map so `index_path` and the generic static-source machinery still resolve.
-_is_static_index(::CMRxRecon300) = true
-_bundled_index_path(::CMRxRecon300) = _cmrx300_map_path("demo")
 
 # The member file recorded by one map row: `matfile` falls back to the path's basename.
 _cmrx300_matfile(row, col, path) =
@@ -56,7 +43,7 @@ function _cmrx300_entry(row, col; base_id::String, calibration::Union{FileLocati
     series = _cardiac_series(replace(modality, r"\.mat$"i => ""))
 
     return DatasetEntry(;
-        source = CMRXRECON300,
+        source = :cmrxrecon300,
         id = base_id,
         name = label,
         subject_id = isempty(subject) ? nothing : subject,
@@ -91,12 +78,10 @@ end
 # location of the calibration member in `calibration`. Entries are sorted by base id so the
 # catalog order does not depend on Dict iteration order.
 function _cmrx300_entries(path::AbstractString)
-    parsed = _read_offset_map(path)
-    parsed === nothing && return DatasetEntry[]
-    data, col = parsed
+    data, col = _read_offset_map(path)
 
     groups = Dict{String, Dict{String, Any}}()
-    for row in eachrow(data)
+    for row in data
         p = _csv_cell_str(row, col, "path")
         isempty(p) && continue
         base_id = replace(replace(p, r"\.mat$" => ""), r"(_ks|_calib)$" => "")
@@ -112,14 +97,6 @@ function _cmrx300_entries(path::AbstractString)
         calibration = length(rows) == 2 ? _cmrx300_location(rows["calib"], col) : nothing
         e = _cmrx300_entry(main_row, col; base_id, calibration)
         e === nothing || push!(entries, e)
-    end
-    return entries
-end
-
-function _catalog_entries(::CMRxRecon300; offline::Bool = false)
-    entries = DatasetEntry[]
-    for set in _CMRX300_SETS
-        append!(entries, _cached_index_entries(_cmrx300_map_path(set), _cmrx300_entries))
     end
     return entries
 end

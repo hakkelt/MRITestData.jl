@@ -6,7 +6,7 @@
 # stream that does not support random access directly. This script does a one-time
 # streaming pass over each archive to:
 #   1. Parse the tar stream and record every .h5 member's uncompressed payload offset
-#      and size (appended to data/fastmri_map.csv, same schema as the xz entries).
+#      and size (appended to scripts/maps/fastmri_map.csv, same schema as the xz entries).
 #   2. Capture one zran checkpoint (32 KiB dictionary + bit offset) at the DEFLATE block
 #      boundary just before each .h5 member's payload. This lets the runtime resume
 #      decompression just before the file and stream to the end.
@@ -20,7 +20,7 @@
 # MRITestData.set_fastmri_urls!. The archive is downloaded, indexed, then deleted.
 #
 # OUTPUT:
-#   - Appends rows to data/fastmri_map.csv
+#   - Appends rows to scripts/maps/fastmri_map.csv
 #   - Writes data/fastmri_zran/<archive_stem>.bin.gz per archive
 #
 # PREREQUISITES:

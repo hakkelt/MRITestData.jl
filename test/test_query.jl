@@ -8,66 +8,61 @@
         both = query(; offline = true)
         @test both isa Vector{DatasetEntry}
         # union of every per-source catalog
-        n = sum(s -> length(list_datasets(s; offline = true)), list_sources())
+        n = sum(s -> length(query(; source = s.name, offline = true)), list_sources())
         @test length(both) == n
-        @test any(e -> e.source === MRIDATA, both)
-        @test any(e -> e.source === OCMR_SOURCE, both)
-        @test any(e -> e.source === CMRXRECON2024, both)
+        @test any(e -> e.source === :mridata, both)
+        @test any(e -> e.source === :ocmr, both)
+        @test any(e -> e.source === :cmrxrecon2024, both)
     end
 
     @testset "single source argument" begin
-        only_ocmr = query(; sources = OCMR_SOURCE, offline = true)
+        only_ocmr = query(; source = :ocmr, offline = true)
         @test !isempty(only_ocmr)
-        @test all_of(e -> e.source === OCMR_SOURCE, only_ocmr)
-        # equivalent to list_datasets for one source
-        @test length(only_ocmr) == length(list_datasets(OCMR_SOURCE; offline = true))
+        @test all_of(e -> e.source === :ocmr, only_ocmr)
+        two = query(; source = (:ocmr, :m4raw), offline = true)
+        @test Set(e.source for e in two) == Set([:ocmr, :m4raw])
     end
 
-    @testset "field filters (shared vocabulary with list_datasets)" begin
-        knees = query(; sources = MRIDATA, anatomy = :knee, offline = true)
+    @testset "field filters" begin
+        knees = query(; source = :mridata, anatomy = :knee, offline = true)
         @test all_of(e -> e.anatomy === :knee, knees)
 
-        fs = query(; sources = OCMR_SOURCE, fully_sampled = true, offline = true)
+        fs = query(; source = :ocmr, fully_sampled = true, offline = true)
         @test !isempty(fs)
         @test all_of(e -> e.fully_sampled === true, fs)
 
         # predicate + membership
         strong = query(; field_strength = f -> f !== nothing && f >= 3.0, offline = true)
         @test all_of(e -> e.field_strength >= 3.0, strong)
-        mem = query(; sources = OCMR_SOURCE, field_strength = (1.5, 3.0), offline = true)
+        mem = query(; source = :ocmr, field_strength = (1.5, 3.0), offline = true)
         @test all_of(e -> e.field_strength in (1.5, 3.0), mem)
     end
 
     @testset "extra-field filters" begin
         # OCMR decodes cohort (volunteer/patient) as a core field, not `extra`.
-        withcohort = filter(e -> e.cohort !== nothing, list_datasets(OCMR_SOURCE; offline = true))
+        withcohort = filter(e -> e.cohort !== nothing, query(; source = :ocmr, offline = true))
         if !isempty(withcohort)
             want = withcohort[1].cohort
-            res = query(; sources = OCMR_SOURCE, cohort = want, offline = true)
+            res = query(; source = :ocmr, cohort = want, offline = true)
             @test !isempty(res)
             @test all_of(e -> e.cohort == want, res)
         end
-        withmodel = filter(e -> haskey(e.extra, "slice_mode"), list_datasets(OCMR_SOURCE; offline = true))
+        withmodel = filter(e -> haskey(e.extra, "slice_mode"), query(; source = :ocmr, offline = true))
         if !isempty(withmodel)
             want = withmodel[1].extra["slice_mode"]
-            res = query(; sources = OCMR_SOURCE, slice_mode = want, offline = true)
+            res = query(; source = :ocmr, slice_mode = want, offline = true)
             @test !isempty(res)
             @test all_of(e -> get(e.extra, "slice_mode", nothing) == want, res)
         end
-        # a non-existent extra key matches nothing (and warns — see the strict test below)
-        @test isempty(query(; nonexistent_key_xyz = "zzz", offline = true))
     end
 
     @testset "free-text search" begin
         # every OCMR entry's name contains "OCMR"
-        @test !isempty(query(; sources = OCMR_SOURCE, text = "ocmr", offline = true))
+        @test !isempty(query(; source = :ocmr, text = "ocmr", offline = true))
         # case-insensitive, and a nonsense needle matches nothing
         @test isempty(query(; text = "definitely-not-a-dataset-zzz", offline = true))
         # regex needle
-        @test !isempty(query(; sources = OCMR_SOURCE, text = r"OCMR"i, offline = true))
-        # predicate needle
-        ids = query(; text = e -> startswith(e.id, "fs_"), offline = true)
-        @test all_of(e -> startswith(e.id, "fs_"), ids)
+        @test !isempty(query(; source = :ocmr, text = r"OCMR"i, offline = true))
     end
 
     @testset "human-readable byte sizes (pure)" begin
@@ -80,16 +75,33 @@
     end
 end
 
-@testitem "query: unknown filter keyword validation" begin
+@testitem "query: filters that can never match are errors" begin
     using MRITestData
+    q(; filters...) = query(; offline = true, filters...)
 
-    # The default just warns and treats the keyword as an always-empty extra filter.
-    @test isempty(query(; sources = OCMR_SOURCE, definitely_not_a_field = "x", offline = true))
-    # `strict = true` raises instead — catches a typo before it silently returns [].
-    @test_throws ErrorException query(; sources = OCMR_SOURCE, definitely_not_a_field = "x", offline = true, strict = true)
-    # A key in the source's extra_schema is never flagged, strict or not.
-    @test extra_schema(OCMR_SOURCE) isa Dict{String, String}
-    @test haskey(extra_schema(OCMR_SOURCE), "slice_mode")
+    @test_throws "has the name anatomi" q(anatomi = :knee)
+    @test_throws "has the name slice_mode" q(source = :fastmri, slice_mode = "stack")
+    @test_throws "anatomy = :kne is not one of (:heart" q(anatomy = :kne)
+    @test_throws "anatomy = :kne is not one of" q(anatomy = (:knee, :kne))
+    @test_throws "is not one of" q(anatomy = "knee")
+    @test_throws "has the wrong type" q(field_strength = "3T")
+    @test_throws "has the wrong type" q(fully_sampled = 1)
+    @test_throws "has the wrong type" q(vendor = "siemens")
+
+    @test !isempty(q(field_strength = 3))
+    @test !isempty(q(num_slices = 10:20))
+    @test !isempty(q(matrix_size = (320, 288)))
+    @test !isempty(q(fov_mm = (200, 200)))
+    @test !isempty(q(id = "fs_0001_1_5T"))
+end
+
+@testitem "query: the result is a table" begin
+    using MRITestData
+    using DataFrames: DataFrame, nrow
+    entries = query(source = :ocmr, offline = true)
+    df = DataFrame(entries)
+    @test nrow(df) == length(entries)
+    @test df.field_strength == [e.field_strength for e in entries]
 end
 
 @testitem "query: string expression language — tokenizer/parser" begin
@@ -165,11 +177,11 @@ end
     @testset "field aliases match the browser's column headers" begin
         fastmri_r = query("dataset=fastmri AND R<3"; offline = true)
         @test !isempty(fastmri_r)
-        @test all(e -> MRITestData.source_name(e.source) == "fastmri", fastmri_r)
+        @test all(e -> e.source === :fastmri, fastmri_r)
         @test all(e -> e.acceleration !== nothing && e.acceleration < 3, fastmri_r)
 
         # keyword and string forms agree
-        kw = query(; sources = FASTMRI, acceleration = a -> a !== nothing && a < 3, offline = true)
+        kw = query(; source = :fastmri, acceleration = <(3), offline = true)
         @test Set(e.id for e in fastmri_r) == Set(e.id for e in kw)
 
         b0 = query("b0=3"; offline = true)
@@ -217,19 +229,16 @@ end
     end
 
     @testset "extra-key field resolution" begin
-        withmodel = filter(e -> haskey(e.extra, "slice_mode"), list_datasets(OCMR_SOURCE; offline = true))
+        withmodel = filter(e -> haskey(e.extra, "slice_mode"), query(; source = :ocmr, offline = true))
         if !isempty(withmodel)
             want = withmodel[1].extra["slice_mode"]
-            res = query("slice_mode='$(want)'"; sources = OCMR_SOURCE, offline = true)
+            res = query("slice_mode='$(want)'"; source = :ocmr, offline = true)
             @test !isempty(res)
             @test all(e -> get(e.extra, "slice_mode", nothing) == want, res)
         end
     end
 
-    @testset "unknown field: warn (default, matches nothing) vs strict (errors)" begin
-        @test isempty(query("definitely_not_a_field=1"; sources = OCMR_SOURCE, offline = true))
-        @test_throws ErrorException query(
-            "definitely_not_a_field=1"; sources = OCMR_SOURCE, offline = true, strict = true,
-        )
+    @testset "unknown field" begin
+        @test_throws "has the name definitely_not_a_field" query("definitely_not_a_field=1"; offline = true)
     end
 end

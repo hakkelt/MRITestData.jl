@@ -16,16 +16,16 @@ inverse Fourier transform — *if* k-space was sampled densely enough (the Nyqui
 criterion).
 
 - **Fully sampled** — every k-space line the field of view requires was acquired. A
-  plain inverse FFT gives an artifact-free image. Most `MRIDATA`, `M4RAW`, fully-sampled
-  `OCMR`, `CMRXRECON2024`, and the fastMRI train/val splits are like this.
+  plain inverse FFT gives an artifact-free image. Most `:mridata`, `:m4raw`, fully-sampled
+  `OCMR`, `:cmrxrecon2024`, and the fastMRI train/val splits are like this.
 - **Undersampled** — lines were deliberately skipped to shorten the scan. An inverse FFT
   then **aliases** (the anatomy folds onto itself). Recovering a clean image needs
   *parallel imaging* (multiple receive coils + a calibration region) or compressed
-  sensing. `CMRXRECON300`, the `us_*` `OCMR` files, fastMRI test/prostate/breast are
+  sensing. `:cmrxrecon300`, the `us_*` `OCMR` files, fastMRI test/prostate/breast are
   undersampled.
 - **ACS / calibration** — a small block of fully-sampled lines at the centre of k-space,
   used to estimate coil sensitivities for parallel-imaging reconstruction.
-  `CMRXRECON300` ships these as paired `_calib` files.
+  `:cmrxrecon300` ships these as paired `_calib` files.
 
 The undersampling factor is the **acceleration** `R` (`entry.acceleration`): `R = 2`
 means half the lines were acquired.
@@ -38,7 +38,7 @@ per-coil k-spaces. Coil images are combined either by a root-sum-of-squares (mag
 only) or, in parallel imaging, by a sensitivity-weighted solve that also removes
 aliasing.
 
-`CMRXRECON2024` compresses its physical coils to 10 **virtual** channels by SVD
+`:cmrxrecon2024` compresses its physical coils to 10 **virtual** channels by SVD
 (`entry.coil_data == :derived`); the others keep the physical channels.
 
 ### Trajectory
@@ -47,7 +47,7 @@ aliasing.
   applies directly. All sources except USC Speech.
 - **Non-Cartesian** — samples lie off-grid (spiral, radial). Reconstruction needs
   *gridding* or a non-uniform FFT plus a **density-compensation** weighting.
-  `USC_SPEECH` is 13-interleaf spiral and ships its trajectory + density-compensation
+  `:usc_speech` is 13-interleaf spiral and ships its trajectory + density-compensation
   tables inside the file.
 
 ## ISMRMRD
@@ -59,9 +59,9 @@ container for raw MR acquisitions: a flat list of **acquisitions** (readout line
 describing the experiment (encoded/recon matrix, field of view, TE/TR, receiver-channel
 count, trajectory type, …).
 
-`MRIDATA`, `OCMR` and `USC_SPEECH` are distributed as ISMRMRD `.h5` and load directly;
+`:mridata`, `OCMR` and `:usc_speech` are distributed as ISMRMRD `.h5` and load directly;
 defects of a file are repaired in a copy (see [`ismrmrd_file`](@ref)).
-`CMRXRECON2024`, `CMRXRECON300`, `M4RAW` and `FASTMRI` ship other layouts (MATLAB `.mat`
+`:cmrxrecon2024`, `:cmrxrecon300`, `:m4raw` and `:fastmri` ship other layouts (MATLAB `.mat`
 k-space, or the fastMRI HDF5 layout) and are converted to a **cached** ISMRMRD file the
 first time you load them — so every source behaves the same downstream.
 
@@ -94,7 +94,7 @@ Axis conventions used throughout this package when converting a source to ISMRMR
 
 So a cine's frame index and a mapping series' inversion-time index both land on
 **contrast**. `repetition` stays `0` unless the source is genuinely multi-repetition
-(`M4RAW`).
+(`:m4raw`).
 
 `RawAcquisitionData` is *raw data*, not an image and not yet a reconstruction problem.
 To reconstruct you hand it to a reconstruction package — see
@@ -115,6 +115,6 @@ Two practical rules:
 - **`nothing` is an honest value, not a wildcard.** When a source does not record a
   field, that field is `nothing`, and a filter `field = nothing` matches exactly those
   unknown entries. To *not* filter on a field, omit it or pass `missing`.
-- **Optional detail lives in `entry.extra`** — a `Dict` of source-specific metadata
-  (scanner model, TE/TR, protocol name, …), keyed by DICOM keyword where one exists. Use
-  [`extra_schema`](@ref)`(source)` to see what a given source carries.
+- **Optional detail lives in `entry.extra`** — a `Dict` of strings with
+  metadata that only some sources have (project, slice mode, …). The `extra` of a
+  [`Source`](@ref) describes the keys.

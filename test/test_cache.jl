@@ -6,7 +6,7 @@
         old = CACHE_DIR[]
         CACHE_DIR[] = tmp
         try
-            e = first(list_datasets(CMRXRECON2024; offline = true))
+            e = first(query(; source = :cmrxrecon2024, offline = true))
             path = cache_path(e)
             @test path == joinpath(tmp, "original", "cmrxrecon2024", e.id * ".mat")
             made = _ismrmrd_path(e)
@@ -20,7 +20,7 @@
             end
             @test is_cached(e)
 
-            clear_cache(; source = CMRXRECON2024)
+            clear_cache(; source = :cmrxrecon2024)
             @test !any(isfile, (path, made, other_version))
             @test isfile(other_source)
             clear_cache()
@@ -56,7 +56,7 @@ end
         try
             function entry_of(file)
                 return MRITestData.DatasetEntry(;
-                    source = OCMR_SOURCE, id = first(splitext(basename(file))), name = "x",
+                    source = :ocmr, id = first(splitext(basename(file))), name = "x",
                     location = MRITestData.FileLocation("file://" * file),
                 )
             end
@@ -123,7 +123,7 @@ end
             src = joinpath(tmp, "source.bin")
             write(src, "payload")
             e = MRITestData.DatasetEntry(;
-                source = OCMR_SOURCE, id = "nested/file", name = "x",
+                source = :ocmr, id = "nested/file", name = "x",
                 location = MRITestData.FileLocation("file://" * src),
             )
             out = download_original(e; path = joinpath(tmp, "out"), progress = false)
@@ -150,10 +150,10 @@ end
         old = CACHE_DIR[]
         CACHE_DIR[] = tmp
         try
-            for (source, n) in (OCMR_SOURCE => 377, MRIDATA => 256)
+            for (source, n) in (:ocmr => 377, :mridata => 256)
                 @test ensure_index(source; offline = true) == _bundled_index_path(source)
                 @test index_age_days(source) === nothing
-                entries = list_datasets(source; offline = true)
+                entries = query(; source, offline = true)
                 @test length(entries) >= n
                 @test allunique(e.id for e in entries)
                 @test all(e -> something(e.size_bytes, 0) > 0, entries)
@@ -172,25 +172,25 @@ end
         old = (CACHE_DIR[], INDEX_URL[])
         CACHE_DIR[] = joinpath(tmp, "cache")
         INDEX_URL[] = "file://" * tmp
-        published = joinpath(tmp, basename(_bundled_index_path(OCMR_SOURCE)))
-        header = "file name,scn,smp,ech,dur,viw,sli,fov,sub,,slices,size_bytes\n"
+        published = joinpath(tmp, basename(_bundled_index_path(:ocmr)))
+        header = "id\tsize_bytes\tlocation.address\tlocation.access\tlocation.packing\n"
         try
             # Nothing is published: the shipped table is used, and the failure is not cached.
-            path = @test_logs (:warn, r"shipped with the package") ensure_index(OCMR_SOURCE)
-            @test path == _bundled_index_path(OCMR_SOURCE)
-            @test index_age_days(OCMR_SOURCE) === nothing
+            path = @test_logs (:warn, r"shipped with the package") ensure_index(:ocmr)
+            @test path == _bundled_index_path(:ocmr)
+            @test index_age_days(:ocmr) === nothing
 
-            write(published, header * "fs_9001_3T.h5,30pris,fs,asy,shr,lax,ind,noa,vol,,1,123\n")
-            e = only(list_datasets(OCMR_SOURCE))
+            write(published, header * "fs_9001_3T\t123\thttps://example.com\tPUBLIC_URL\tWHOLE_FILE\n")
+            e = only(query(source = :ocmr))
             @test (e.id, e.size_bytes) == ("fs_9001_3T", 123)
-            @test index_age_days(OCMR_SOURCE) < 1
+            @test index_age_days(:ocmr) < 1
 
             # An unusable table does not replace the one fetched before.
             write(published, header)
-            path = @test_logs (:warn, r"fetched earlier") refresh_index(OCMR_SOURCE)
-            @test path == index_path(OCMR_SOURCE)
-            @test only(list_datasets(OCMR_SOURCE; offline = true)).id == "fs_9001_3T"
-            @test readdir(dirname(path)) == ["ocmr.csv", "ocmr.index_meta.toml"]
+            path = @test_logs (:warn, r"fetched earlier") refresh_index(:ocmr)
+            @test path == index_path(:ocmr)
+            @test only(query(; source = :ocmr, offline = true)).id == "fs_9001_3T"
+            @test readdir(dirname(path)) == ["ocmr.index_meta.toml", "ocmr.tsv"]
         finally
             CACHE_DIR[], INDEX_URL[] = old
         end

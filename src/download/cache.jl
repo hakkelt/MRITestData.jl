@@ -24,11 +24,11 @@ _cache_basename(e::DatasetEntry) = e.id * (e.file_format === :matlab_v73 ? ".mat
 
 The path where [`download_original`](@ref) stores the file of a dataset. The file may not exist.
 """
-cache_path(e::DatasetEntry) = joinpath(_download_root(), "original", source_name(e.source), _cache_basename(e))
+cache_path(e::DatasetEntry) = joinpath(_download_root(), "original", String(e.source), _cache_basename(e))
 
 # Where the ISMRMRD file made from the original of `e` is stored.
 _ismrmrd_path(e::DatasetEntry) =
-    joinpath(_download_root(), "ismrmrd", "v$(_ISMRMRD_VERSION)", source_name(e.source), e.id * ".h5")
+    joinpath(_download_root(), "ismrmrd", "v$(_ISMRMRD_VERSION)", String(e.source), e.id * ".h5")
 
 """
     is_cached(entry) -> Bool
@@ -44,12 +44,13 @@ Delete the downloaded files and the ISMRMRD files made from them, of every sourc
 one. These are the folders `original/<source>` and `ismrmrd/*/<source>` in the download
 directory.
 """
-function clear_cache(; source::Union{AbstractSource, Nothing} = nothing)
+function clear_cache(; source::Union{Symbol, Nothing} = nothing)
     root = _download_root()
     versions = joinpath(root, "ismrmrd")
     parents = [joinpath(root, "original"); isdir(versions) ? readdir(versions; join = true) : String[]]
-    for s in (source === nothing ? list_sources() : (source,)), parent in parents
-        rm(joinpath(parent, source_name(s)); recursive = true, force = true)
+    names = source === nothing ? [s.name for s in _SOURCES] : [_source(source).name]
+    for name in names, parent in parents
+        rm(joinpath(parent, String(name)); recursive = true, force = true)
     end
     return nothing
 end

@@ -3,7 +3,7 @@
 
     # The regression net for the committed maps: a typo in a map value would already fail
     # at parse time (DatasetEntry's inner constructor validates), and this test names it.
-    for s in list_sources(), e in list_datasets(s; offline = true)
+    for s in list_sources(), e in query(; source = s.name, offline = true)
         for (value, vocabulary) in (
                 (e.anatomy, ANATOMIES), (e.contrast, CONTRASTS), (e.trajectory, TRAJECTORIES),
                 (e.coil_data, COIL_DATA), (e.cardiac_sync, CARDIAC_SYNC), (e.echo_type, ECHO_TYPES),
@@ -21,18 +21,18 @@ end
     using MRITestData
 
     @test_throws ArgumentError DatasetEntry(;
-        source = OCMR_SOURCE, id = "x", name = "x", location = MRITestData.FileLocation(""), anatomy = :not_a_real_anatomy,
+        source = :ocmr, id = "x", name = "x", location = MRITestData.FileLocation(""), anatomy = :not_a_real_anatomy,
     )
     @test_throws ArgumentError DatasetEntry(;
-        source = OCMR_SOURCE, id = "x", name = "x", location = MRITestData.FileLocation(""), contrast = :not_a_real_contrast,
+        source = :ocmr, id = "x", name = "x", location = MRITestData.FileLocation(""), contrast = :not_a_real_contrast,
     )
     @test_throws ArgumentError DatasetEntry(;
-        source = OCMR_SOURCE, id = "x", name = "x", location = MRITestData.FileLocation(""), acquisition_dim = 4,
+        source = :ocmr, id = "x", name = "x", location = MRITestData.FileLocation(""), acquisition_dim = 4,
     )
     @test_throws "but the location says" DatasetEntry(;
-        source = OCMR_SOURCE, id = "x", name = "x", location = MRITestData.FileLocation(""; size = 3), size_bytes = 4,
+        source = :ocmr, id = "x", name = "x", location = MRITestData.FileLocation(""; size = 3), size_bytes = 4,
     )
-    @test DatasetEntry(; source = OCMR_SOURCE, id = "x", name = "x", location = MRITestData.FileLocation("")) isa DatasetEntry
+    @test DatasetEntry(; source = :ocmr, id = "x", name = "x", location = MRITestData.FileLocation("")) isa DatasetEntry
 end
 
 @testitem "taxonomy: dicom_tag coverage — every core field is anchored or a documented extension" begin

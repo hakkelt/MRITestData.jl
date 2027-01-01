@@ -16,7 +16,7 @@ follow when extending the taxonomy (new source, new field, new vocabulary value)
 
 Deciding where a new piece of source metadata goes: DICOM-anchored and present across
 most/all sources → core field. DICOM-anchored but source-specific → `extra`
-(`extra_schema` documents it per source). Purely about where the bytes live →
+(the `Source` record describes its keys). Purely about where the bytes live →
 `location`, a `FileLocation`, which is never searched or displayed.
 
 ### When to add an extension
@@ -50,9 +50,9 @@ enumerate without losing information.
 
 ### Provenance confidence when deriving per-source values
 
-When a per-source parser (`src/catalog/*_catalog.jl`) sets a field from something that
+When a rule of a source (`scripts/catalogs/*.jl`) sets a field from something that
 isn't a 1:1 column copy, tag the source of that fact in the comment: **map** (already
-present in a committed `data/*.csv` column), **pub** (stated in the dataset's own
+present in a column of `scripts/maps/*.csv`), **pub** (stated in the dataset's own
 publication — cite author, year, and ideally a quoted phrase), or **protocol** (fixed by
 the acquisition protocol for the entire source, not per-row data).
 
@@ -77,7 +77,7 @@ does not say.
 
 ## Internals: random-access extraction
 
-Only `MRIDATA` and `OCMR_SOURCE` serve every dataset as a file of its own. In every other source
+Only `:mridata` and `:ocmr` serve every dataset as a file of its own. In every other source
 a dataset is a small file inside a very large archive, and the package transfers only the bytes
 of that file with HTTP range requests.
 
@@ -136,7 +136,7 @@ at its end. The package reads the list and then only the blocks that the member 
 
 ## The `.mat` → ISMRMRD conversion
 
-`CMRXRECON2024`, `CMRXRECON300`, `M4RAW` and `FASTMRI` are not ISMRMRD. On first load
+`:cmrxrecon2024`, `:cmrxrecon300`, `:m4raw` and `:fastmri` are not ISMRMRD. On first load
 `_cmrxrecon_to_ismrmrd` (`src/load/cmrxrecon_ismrmrd.jl`) builds a valid Cartesian
 ISMRMRD file and caches it next to the raw download:
 
@@ -169,15 +169,21 @@ if you want to bypass the conversion.
 
 ## Dataset indexes
 
-`_is_static_index(source)` marks the sources whose catalog ships with the package
-(CMRxRecon2024, CMRxRecon-300, USC Speech, M4Raw, fastMRI). For those `ensure_index`
-returns the bundled path directly — nothing is fetched, cached or aged out, and
-`refresh_index` is a no-op that still reports the path.
+The package reads one table for each source, `data/<source>.tsv`, with one row for each dataset. The
+columns are the fields of `DatasetEntry`, `location.*`, `calibration.*` and `extra.*`. Lines
+`#column<tab>value` at the top state the columns that are the same for all rows. Empty cells are
+unknown values, and columns with unknown names are ignored, so that a new field does not need a new
+version of the format. `src/catalog/table.jl` reads the tables and `catalog_table` in
+`scripts/catalogs/common.jl` writes them.
 
-The tables of `OCMR` and `MridataOrg` ship with the package too, and are also published
-between releases. `scripts/update_catalogs.jl` writes them, with the size of every file:
+The rules that turn the metadata of a provider into entries are in `scripts/catalogs/`, one file for
+each source. They are not part of the package. For the sources that do not change,
+`scripts/build_catalogs.jl` applies them to the maps in `scripts/maps/`. Run it after changing a rule
+or a map.
 
-- OCMR — its `ocmr_data_attributes.csv`, with a size column added.
+The tables of `:ocmr` and `:mridata` are also published between releases. `scripts/update_catalogs.jl` writes them, with the size of every file:
+
+- OCMR — from its `ocmr_data_attributes.csv`.
 - mridata.org — collected from the pages of `mridata.org/list` (no JSON API exists).
 
 The workflow `catalog.yml` runs the script every week and pushes the tables to `v1/` on the
@@ -191,25 +197,26 @@ older package versions cannot read needs a new folder.
 Before a release, run `julia --project=. scripts/update_catalogs.jl` to update the copies in
 `data/`.
 
-A new map-backed source needs only `_bundled_index_path`, `_is_static_index`, its
-row→entry parser, and a `_catalog_entries` that calls `_cached_index_entries`.
+A new source needs a record in `src/catalog/sources.jl`, a file with its rules in
+`scripts/catalogs/`, and its table. A new kind of file also needs a `_convert` method.
 
 ## Maintainer scripts
 
-The committed index artifacts under `data/` are built offline by the scripts in
+The files in `data/` and `scripts/maps/` are built offline by the scripts in
 [`scripts/`](https://github.com/hakkelt/MRITestData.jl/blob/master/scripts/README.md).
 They are needed only when adding a dataset version or when an upstream archive changes.
 
 | Script | Produces | Needs |
 |---|---|---|
-| `update_catalogs.jl` | `data/ocmr_attributes.csv`, `data/mridata_index.toml` | — |
+| `update_catalogs.jl` | `data/ocmr.tsv`, `data/mridata.tsv` | — |
+| `build_catalogs.jl` | the other `data/*.tsv`, from `scripts/maps/` | — |
 | `list_cmrxrecon2024_parts.jl` | `data/cmrxrecon2024*_parts.toml` | Synapse token |
-| `generate_cmrxrecon2024_map.jl` | `data/cmrxrecon2024_map.csv` | archive fragments on disk |
-| `index_cmrxrecon300.jl` | `data/cmrxrecon300_*_map.csv` + zran checkpoints | Synapse token |
-| `generate_usc_speech_map.jl` | `data/usc_speech_map.csv` | figshare access |
-| `generate_m4raw_map.jl` | `data/m4raw_map.csv` | — |
-| `index_fastmri.jl` | `data/fastmri_map.csv` (xz: knee, brain) | valid fastMRI signed URLs |
-| `index_fastmri_gz.jl` | `data/fastmri_map.csv` + `data/fastmri_zran/` (gz: prostate, breast) | valid fastMRI signed URLs |
+| `generate_cmrxrecon2024_map.jl` | `scripts/maps/cmrxrecon2024_map.csv` | archive fragments on disk |
+| `index_cmrxrecon300.jl` | `scripts/maps/cmrxrecon300_*_map.csv` + zran checkpoints | Synapse token |
+| `generate_usc_speech_map.jl` | `scripts/maps/usc_speech_map.csv` | figshare access |
+| `generate_m4raw_map.jl` | `scripts/maps/m4raw_map.csv` | — |
+| `index_fastmri.jl` | `scripts/maps/fastmri_map.csv` (xz: knee, brain) | valid fastMRI signed URLs |
+| `index_fastmri_gz.jl` | `scripts/maps/fastmri_map.csv` + `data/fastmri_zran/` (gz: prostate, breast) | valid fastMRI signed URLs |
 
 Each script's positional arguments are stored archive keys, local paths, or signed URLs;
 see [`scripts/README.md`](https://github.com/hakkelt/MRITestData.jl/blob/master/scripts/README.md)

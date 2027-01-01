@@ -123,7 +123,7 @@ end
 const _FASTMRI_BREAST_KZ_CENTER = 31
 const _FASTMRI_BREAST_SLICES = 192
 
-function _convert(::FastMRI, e::DatasetEntry, original::AbstractString, dest::AbstractString)
+function _convert(::Val{:fastmri}, e::DatasetEntry, original::AbstractString, dest::AbstractString)
     raw = _read_fastmri_layout(original)
     mask_raw = raw.mask
 

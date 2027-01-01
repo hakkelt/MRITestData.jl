@@ -166,7 +166,7 @@ function ismrmrd_file(
     made_before && !force && return dest
     original = download_original(e; force, progress, max_bytes)
     e.file_format === :ismrmrd && return _repair(original, dest)
-    return _convert(e.source, e, original, dest)
+    return _convert(Val(e.source), e, original, dest)
 end
 
 """

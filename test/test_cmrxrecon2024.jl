@@ -5,13 +5,12 @@
     all_of(f, xs) = all(f, xs)
 
     @testset "source registration" begin
-        @test CMRXRECON2024 in list_sources()
-        @test MRITestData.source_name(CMRXRECON2024) == "cmrxrecon2024"
-        @test occursin("cmrxrecon", MRITestData.terms_url(CMRXRECON2024))
+        @test :cmrxrecon2024 in [s.name for s in list_sources()]
+        @test occursin("cmrxrecon", MRITestData._source(:cmrxrecon2024).terms)
     end
 
     @testset "catalog loading + fields" begin
-        es = list_datasets(CMRXRECON2024; offline = true)
+        es = query(; source = :cmrxrecon2024, offline = true)
         @test !isempty(es)
         @test es isa Vector{DatasetEntry}
         # All CMRxRecon2024 files are Siemens cardiac Cartesian, sizes known.
@@ -33,7 +32,7 @@
     end
 
     @testset "metadata from CSV annotations" begin
-        es = list_datasets(CMRXRECON2024; offline = true)
+        es = query(; source = :cmrxrecon2024, offline = true)
         # Spot-check a known FullSample entry using the simplified id.
         fs = first(filter(e -> e.id == "Cine/TrainingSet/P001/cine_sax", es))
         @test fs.contrast === :mixed
@@ -63,19 +62,19 @@
     end
 
     @testset "filtering + query" begin
-        fs = list_datasets(CMRXRECON2024; offline = true, fully_sampled = true)
+        fs = query(; source = :cmrxrecon2024, offline = true, fully_sampled = true)
         @test !isempty(fs)
         @test all_of(e -> e.fully_sampled === true, fs)
 
-        cine = query(; sources = CMRXRECON2024, contrast = :mixed, offline = true)
+        cine = query(; source = :cmrxrecon2024, contrast = :mixed, offline = true)
         @test !isempty(cine)
         @test all_of(e -> e.contrast === :mixed, cine)
 
-        @test !isempty(query(; sources = CMRXRECON2024, text = "cine_sax", offline = true))
+        @test !isempty(query(; source = :cmrxrecon2024, text = "cine_sax", offline = true))
     end
 
     @testset "cache file restores the .mat extension on the id" begin
-        e = list_datasets(CMRXRECON2024; offline = true)[1]
+        e = query(; source = :cmrxrecon2024, offline = true)[1]
         @test !endswith(e.id, ".mat")
         @test _cache_basename(e) == string(e.id, ".mat")
         @test endswith(cache_path(e), string(e.id, ".mat"))
@@ -84,10 +83,10 @@
 
     @testset "synthesis of unknown file errors" begin
         # Files absent from the offset map cannot be extracted.
-        @test_throws "has no dataset with the id" dataset(CMRXRECON2024, "Cine/Nope/x.mat"; offline = true)
+        @test_throws "has no dataset with the id" dataset(:cmrxrecon2024, "Cine/Nope/x.mat"; offline = true)
         # A known id round-trips through `dataset`.
-        e = list_datasets(CMRXRECON2024; offline = true)[1]
-        @test dataset(CMRXRECON2024, e.id; offline = true) === e
+        e = query(; source = :cmrxrecon2024, offline = true)[1]
+        @test dataset(:cmrxrecon2024, e.id; offline = true) === e
     end
 
     @testset "synapse token preference" begin
@@ -101,7 +100,7 @@ end
 @testitem "CMRxRecon2024 sampling/ids (offline)" begin
     using MRITestData
 
-    es = list_datasets(CMRXRECON2024; offline = true)
+    es = query(; source = :cmrxrecon2024, offline = true)
 
     @testset "sampling annotation present" begin
         @test all(e -> e.fully_sampled === true, es)
@@ -195,7 +194,7 @@ end
 @testitem "CMRxRecon2024 transparent load — TrainingSet (network)" tags = [:network] begin
     using MRITestData
 
-    es = list_datasets(CMRXRECON2024; offline = true)
+    es = query(; source = :cmrxrecon2024, offline = true)
     training = filter(e -> e.split === :train, es)
     @test !isempty(training)
     fs = first(sort(training; by = e -> something(e.size_bytes, typemax(Int))))
@@ -207,7 +206,7 @@ end
 @testitem "CMRxRecon2024 transparent load — AfterCompetition (network)" tags = [:network] begin
     using MRITestData
 
-    es = list_datasets(CMRXRECON2024; offline = true)
+    es = query(; source = :cmrxrecon2024, offline = true)
     aftercomp = filter(e -> e.location.address == "cmrxrecon2024_aftercompetition", es)
     @test !isempty(aftercomp)
     # Smallest entry across ValidationSet and TestSet, fetched via Synapse range requests.

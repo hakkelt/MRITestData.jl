@@ -26,11 +26,11 @@ Pkg.add("Ristretto")        # needs Julia 1.11 or later
 using MRITestData
 
 # Every source:
-list_sources()
-# 7-element Vector{AbstractSource}: MRIDATA, OCMR_SOURCE, CMRXRECON2024, …
+[s.name for s in list_sources()]
+# [:mridata, :ocmr, :cmrxrecon2024, :cmrxrecon300, :usc_speech, :m4raw, :fastmri]
 
 # Fully-sampled OCMR cine acquisitions at 1.5 T:
-entries = list_datasets(OCMR_SOURCE; fully_sampled = true, field_strength = 1.5)
+entries = query(source = :ocmr, fully_sampled = true, field_strength = 1.5)
 entry   = first(entries)
 ```
 
@@ -50,15 +50,14 @@ julia> entry.scanner_model
 "MAGNETOM Avanto"
 ```
 
-Filters accept a scalar (`==`), a tuple/vector (membership) or a predicate:
+Filters accept a scalar (`==`), a tuple/vector (membership) or a function:
 
 ```julia
-list_datasets(OCMR_SOURCE; field_strength = (1.5, 3.0))
-list_datasets(OCMR_SOURCE; fully_sampled = e -> e == true)
+query(source = :ocmr, field_strength = (1.5, 3.0))
+query(source = :ocmr, num_slices = >(1))
 ```
 
-To search *across* sources, or on `extra` keys, or by free text, use [`query`](@ref)
-instead — see [Searching across sources](@ref).
+See [Discovering datasets](@ref) for free-text search and filters on `extra` keys.
 
 ## 3. Download
 
@@ -143,7 +142,7 @@ That is a clean cardiac cine frame:
 
 ## 6. Reconstruct undersampled data (parallel imaging)
 
-`OCMR`'s `us_*` files, all of `CMRXRECON300`, and fastMRI test/prostate/breast are
+`OCMR`'s `us_*` files, all of `:cmrxrecon300`, and fastMRI test/prostate/breast are
 **undersampled** — a direct recon aliases. Use CG-SENSE with coil
 sensitivity maps from an ESPIRiT calibration. Full runnable example:
 [Reconstructing undersampled data](@ref).
@@ -151,7 +150,7 @@ sensitivity maps from an ESPIRiT calibration. Full runnable example:
 ```julia
 using MRITestData, Ristretto
 
-entry = first(list_datasets(CMRXRECON300; offline = true, orientation = :short_axis))   # R ≈ 3, ships ACS
+entry = first(query(source = :cmrxrecon300, offline = true, orientation = :short_axis))   # R ≈ 3, ships ACS
 acq   = AcquisitionInfo(load_ismrmrd(entry))
 
 # CMRxRecon-300 files carry the ACS lines, which `AcquisitionInfo` keeps next to the

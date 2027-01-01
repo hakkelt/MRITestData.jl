@@ -14,7 +14,7 @@
 # Archives must be .tar.xz with multiple xz blocks (one per compressed chunk).
 # If an archive has only 1 block (monolithic), it is skipped with a warning.
 #
-# OUTPUT: appends rows to data/fastmri_map.csv (--fresh truncates first).
+# OUTPUT: appends rows to scripts/maps/fastmri_map.csv (--fresh truncates first).
 #
 # PREREQUISITES:
 #   julia --project=. -e 'using Pkg; Pkg.instantiate()'

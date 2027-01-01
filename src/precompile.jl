@@ -2,29 +2,17 @@
 # have run (i.e. no CACHE_DIR, no network). This covers module loading, type
 # construction, and the settings layer.
 @compile_workload begin
-    # Source singletons and their names.
-    _ = list_sources()
-    _ = source_name(OCMR_SOURCE)
-    _ = source_name(MRIDATA)
-    _ = terms_url(OCMR_SOURCE)
-    _ = terms_url(MRIDATA)
+    _ = terms_notice()
 
     # Settings getters — these only read Preferences, no file I/O at precompile time.
     _ = get_refresh_period()
     _ = _terms_accepted()
 
     # ── Catalog parsing from bundled files ───────────────────────────────────────
-    # run_browser calls query() which parses the bundled TOML/CSV at first use.
-    # We call the internal parsers directly here (bypassing ensure_index, which
-    # needs CACHE_DIR) so that the DatasetEntry kwcall specializations for every
-    # field-type combination that occurs in real data are precompiled and cached.
-    _ = _mridata_entries(_BUNDLED_MRIDATA_INDEX)
-    _ = _ocmr_entries(_BUNDLED_OCMR_CSV)
-    _ = _cmrxrecon_entries(_CMRXRECON_MAP_PATH)
-    _ = _usc_speech_entries(_USC_MAP_PATH)
-    _ = _m4raw_entries(_M4RAW_MAP_PATH)
-    _ = _fastmri_entries(_FASTMRI_MAP_PATH)
-    _ = _cmrx300_entries(_cmrx300_map_path("demo"))
+    # Not through `query`, which needs CACHE_DIR.
+    for s in _SOURCES
+        _read_catalog(_bundled_index_path(s.name), s.name)
+    end
 
     # CMRxRecon2024 .mat→ISMRMRD conversion + load (synthetic; no network/CACHE_DIR).
     let
@@ -61,7 +49,7 @@
     # Minimal synthetic entries — two rows so sorting/filtering paths are exercised.
     _pc_entries = DatasetEntry[
         DatasetEntry(;
-            source = OCMR_SOURCE,
+            source = :ocmr,
             id = "pc_entry_1",
             name = "Precompile Entry 1",
             anatomy = :heart,
@@ -72,7 +60,7 @@
             location = FileLocation("https://example.com/pc1.h5"),
         ),
         DatasetEntry(;
-            source = MRIDATA,
+            source = :mridata,
             id = "pc_entry_2",
             name = "Precompile Entry 2",
             anatomy = :knee,

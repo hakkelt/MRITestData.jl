@@ -14,30 +14,30 @@ scripts are in [Internals & maintainer notes](@ref).
 
 ## Discovering datasets
 
-Two entry points:
-
-| Function | Scope | Matches on |
-|---|---|---|
-| [`list_datasets`](@ref)`(source; filters...)` | **one** source | core [`DatasetEntry`](@ref) fields |
-| [`query`](@ref)`(; sources = …, filters...)` | **one or several** sources (all by default) | core fields **+** `extra` keys **+** `text` free-text search |
+[`query`](@ref) searches all sources, or those given by `source`. Names of sources are in
+[`list_sources`](@ref)`()`, with the address of their terms of use. The result is a
+`Vector` of [`DatasetEntry`](@ref).
 
 ```julia
 using MRITestData
 
 list_sources()                                    # every supported source
-list_datasets(OCMR_SOURCE; fully_sampled = true)
-list_datasets(MRIDATA; anatomy = :knee, field_strength = 3.0)
+query(source = :ocmr, fully_sampled = true)
+query(source = :mridata, anatomy = :knee, field_strength = 3.0)
 ```
 
 ### Filters
 
-A filter matches a [`DatasetEntry`](@ref) field by a scalar (`==`), a vector/tuple
-(membership), or a predicate function:
+A filter is the name of a [`DatasetEntry`](@ref) field with a value, a collection of values, or a
+function of the value, which is not called for unknown values:
 
 ```julia
-list_datasets(MRIDATA; receiver_channels = c -> c !== nothing && c >= 8)
-list_datasets(OCMR_SOURCE; field_strength = (1.5, 3.0))
+query(source = :mridata, receiver_channels = >=(8))
+query(source = (:ocmr, :m4raw), field_strength = (0.3, 1.5))
 ```
+
+A name that is neither a field nor an `extra` key of the selected sources is an error, and so is a
+value that the field cannot have, such as `anatomy = :kne`.
 
 Field names, value vocabularies and units follow the **DICOM** standard wherever DICOM
 has an attribute for the concept (`anatomy` is Body Part Examined, `contrast` is
@@ -50,29 +50,33 @@ entries where something is unknown. To not filter on a field, omit the keyword o
 `missing`:
 
 ```julia
-list_datasets(FASTMRI; receiver_channels = nothing)   # channel count not recorded
-list_datasets(OCMR_SOURCE; fully_sampled = nothing)   # sampling status unknown
-list_datasets(MRIDATA; vendor = missing)              # no filter — same as omitting it
+query(source = :fastmri, receiver_channels = nothing)   # channel count not recorded
+query(source = :ocmr, fully_sampled = nothing)        # sampling status unknown
+query(source = :mridata, vendor = missing)              # no filter — same as omitting it
 ```
 
-### Searching across sources
+### Free text and `extra` keys
 
-[`query`](@ref) searches **one or several** sources at once with the same filter
-vocabulary. Unknown keywords are matched against each entry's `extra` metadata, and
-`text` does a case-insensitive substring (or `Regex`/predicate) search over the name,
-id, and string-valued `extra` fields:
+`text` finds a string (upper and lower case are the same) or a `Regex` in the name, the id and the
+values of `extra`. Metadata that only some sources have is in `extra`, and its keys are filters too:
 
 ```julia
-query(; anatomy = :knee, fully_sampled = true)        # every source
-query(; sources = OCMR_SOURCE, field_strength = (1.5, 3.0))
-query(; text = "prisma")                              # free-text
-query(; cohort = :patient)                            # patients, not volunteers
-query(; sources = OCMR_SOURCE, slice_mode = "stack")   # an OCMR `extra` field
+query(text = "prisma")
+query(source = :ocmr, slice_mode = "stack")
 ```
 
-The `missing`/`nothing` distinction applies to `extra` keys too: a key the entry does
-not carry reads as `nothing`. Use [`extra_schema`](@ref)`(source)` to see which keys a
-source carries.
+The keys of a source and their meaning are in the field `extra` of its [`Source`](@ref). A key that
+an entry does not have reads as `nothing`.
+
+### As a table
+
+The result is a table for every package that supports
+[Tables.jl](https://github.com/JuliaData/Tables.jl):
+
+```julia
+using DataFrames
+df = DataFrame(query(anatomy = :knee))
+```
 
 ### String queries
 
@@ -108,8 +112,8 @@ compare numerically and never match a non-numeric or missing field.
 browser's column headers (`dataset`/`source`, `r`/`accel` → `acceleration`, `b0` →
 `field_strength`, `channels` → `receiver_channels`, `frames` → `num_frames`, `size` →
 `size_bytes`, `sampling` → the fully-sampled/pattern value the browser displays),
-or a per-source `extra` key — all case-insensitive. `strict = true` errors on an unknown
-field instead of `@warn`ing and matching nothing, same as the keyword form.
+or a per-source `extra` key — all case-insensitive. An unknown field
+is an error, as in the keyword form.
 
 ## Interactive browser
 
@@ -122,8 +126,8 @@ from the Julia REPL:
 ```julia
 using MRITestData
 run_browser()                          # browse all sources
-run_browser(; sources = OCMR_SOURCE)   # one source only
-run_browser(; offline = true)          # skip the network
+run_browser(source = :ocmr)   # one source only
+run_browser(offline = true)          # skip the network
 ```
 
 Inside the browser:
@@ -141,12 +145,12 @@ Inside the browser:
 - **`1`-`9`** — sort by that column (toggles ascending/descending).
 - **`d`** — open the details pane: a `keyword │ value │ description` table of every
   `extra` key the highlighted dataset carries (the keyword is also its
-  `query`/`list_datasets` filter name; the description column wraps). `Esc`, `d`, or `q`
+  `query` filter name; the description column wraps). `Esc`, `d`, or `q`
   closes it (no download quit from the details pane).
 - **Enter** — select the highlighted dataset and start the download flow.
 - **`q` / Esc** — quit without downloading.
 
-Narrowing `run_browser(; sources = ...)` to a single source adds a couple of that
+Narrowing `run_browser(source = ...)` to a single source adds a couple of that
 source's most useful fields as columns (e.g. OCMR gets a `scanner_model` column), see
 [`run_browser`](@ref). After
 selecting a dataset you confirm the download (`y`/`n`) and choose a destination path
@@ -168,23 +172,23 @@ With `~/.julia/bin` on your `PATH`:
 ```sh
 mridata-browser                     # browse every source
 mridata-browser --offline           # no network
-mridata-browser --source ocmr       # one source (repeatable; names match `source_name`)
+mridata-browser --source ocmr       # one source (repeatable)
 ```
 
 ## The dataset index
 
 The package ships with the tables of all sources, so discovery works without a network. The
-tables of `MRIDATA` and `OCMR_SOURCE` are also updated between package releases. The latest
+tables of `:mridata` and `:ocmr` are also updated between package releases. The latest
 version is fetched on first use and again once older than
 [`MRITestData.INDEX_TTL_DAYS`](@ref) (default 30 days). If that fails, the package warns and
 uses the copy fetched earlier or the one that it ships with.
 
 ```julia
-refresh_index(OCMR_SOURCE)     # fetch the latest table now
+refresh_index(:ocmr)     # fetch the latest table now
 refresh_index()                # every source
-index_age_days(OCMR_SOURCE)    # nothing if never fetched (shipped table in use)
+index_age_days(:ocmr)    # nothing if never fetched (shipped table in use)
 
-list_datasets(OCMR_SOURCE; offline = true)   # skip the network entirely
+query(source = :ocmr, offline = true)   # skip the network entirely
 
 MRITestData.INDEX_TTL_DAYS[] = 7             # refresh weekly
 ```
@@ -212,7 +216,7 @@ where `N` changes when the conversion does. Either can be deleted to save space:
 ISMRMRD file exists is loaded without its original.
 
 ```julia
-entry = first(list_datasets(OCMR_SOURCE; fully_sampled = true))
+entry = first(query(source = :ocmr, fully_sampled = true))
 path  = ismrmrd_file(entry)           # an ISMRMRD file of any dataset
 path  = download_original(entry)      # the file as the provider serves it
 ```
@@ -242,7 +246,7 @@ Cache management:
 ```julia
 cache_path(entry); is_cached(entry)
 clear_cache()                       # all sources
-clear_cache(; source = OCMR_SOURCE) # one source
+clear_cache(; source = :ocmr) # one source
 ```
 
 ## Loading the raw data
@@ -264,13 +268,13 @@ fastMRI-layout sources are converted to a cached ISMRMRD file transparently.
 
 | Source | Native format | On load | Reconstruct with |
 |---|---|---|---|
-| `MRIDATA` | ISMRMRD `.h5` | direct | direct FFT |
-| `OCMR_SOURCE` | ISMRMRD `.h5` | direct | direct FFT (`fs_*`) / CG-SENSE (`us_*`) |
-| `CMRXRECON2024` | MATLAB v7.3 `.mat` | → cached Cartesian ISMRMRD | direct FFT (fully sampled) |
-| `CMRXRECON300` | MATLAB v7.3 `.mat` (`Recon_ks` + `Calib`) | → cached ISMRMRD, marked **undersampled**, ACS lines included | **CG-SENSE** with the ACS |
-| `USC_SPEECH` | MRD/ISMRMRD `.h5` (spiral + trajectory + DCF) | direct, **non-Cartesian** | non-Cartesian (NUFFT + DCF) |
-| `M4RAW` | fastMRI HDF5 | → cached Cartesian ISMRMRD (all-true mask) | direct FFT |
-| `FASTMRI` | fastMRI HDF5 | → cached ISMRMRD; train/val and `multicoil_test_full` fully sampled, other test files masked | direct FFT / CG-SENSE (test, prostate, breast) |
+| `:mridata` | ISMRMRD `.h5` | direct | direct FFT |
+| `:ocmr` | ISMRMRD `.h5` | direct | direct FFT (`fs_*`) / CG-SENSE (`us_*`) |
+| `:cmrxrecon2024` | MATLAB v7.3 `.mat` | → cached Cartesian ISMRMRD | direct FFT (fully sampled) |
+| `:cmrxrecon300` | MATLAB v7.3 `.mat` (`Recon_ks` + `Calib`) | → cached ISMRMRD, marked **undersampled**, ACS lines included | **CG-SENSE** with the ACS |
+| `:usc_speech` | MRD/ISMRMRD `.h5` (spiral + trajectory + DCF) | direct, **non-Cartesian** | non-Cartesian (NUFFT + DCF) |
+| `:m4raw` | fastMRI HDF5 | → cached Cartesian ISMRMRD (all-true mask) | direct FFT |
+| `:fastmri` | fastMRI HDF5 | → cached ISMRMRD; train/val and `multicoil_test_full` fully sampled, other test files masked | direct FFT / CG-SENSE (test, prostate, breast) |
 
 - **CMRxRecon coils.** CMRxRecon2024 is SVD-compressed to 10 virtual channels
   (`entry.coil_data == :derived`; physical count in `entry.extra["multi_coil_elements"]`).
@@ -298,14 +302,11 @@ using MRITestData
 MRITestData.set_fastmri_urls!(read("fastmri_email.txt", String))
 MRITestData.fastmri_url_expires()    # DateTime UTC, or nothing if not stored
 
-# After the offset map is committed (maintainer task), use the standard API:
-entries = list_datasets(FASTMRI; offline = true, anatomy = :knee)
+entries = query(source = :fastmri, offline = true, anatomy = :knee)
 raw     = load_ismrmrd(first(entries))
 ```
 
-Until a populated `data/fastmri_map.csv` is committed, `list_datasets(FASTMRI)` is empty
-even with valid URLs — building it is a maintainer task
-([Internals & maintainer notes](@ref)). When credentials expire, request new links and
+When credentials expire, request new links and
 call `set_fastmri_urls!` again.
 
 ## Reconstruction with Ristretto
@@ -320,7 +321,7 @@ left to a dedicated package such as
 ```julia
 using MRITestData, Ristretto
 
-entry = first(list_datasets(OCMR_SOURCE; fully_sampled = true))
+entry = first(query(source = :ocmr, fully_sampled = true))
 acq   = AcquisitionInfo(load_ismrmrd(entry))
 
 img = reconstruct(acq, DirectReconstruction(; coil_combination = RootSumSquares()))
@@ -334,14 +335,14 @@ sensitivity maps, `reconstruct(acq)` returns one image per coil.
 
 ### Reconstructing undersampled data
 
-`OCMR` `us_*` files, all of `CMRXRECON300`, and fastMRI test/prostate/breast are
+`OCMR` `us_*` files, all of `:cmrxrecon300`, and fastMRI test/prostate/breast are
 **undersampled** — a direct recon aliases. Use CG-SENSE with coil sensitivity maps estimated
 by ESPIRiT from the calibration region:
 
 ```julia
 using MRITestData, Ristretto
 
-entry = first(list_datasets(CMRXRECON300; offline = true, orientation = :short_axis))   # R ≈ 3, ships ACS
+entry = first(query(source = :cmrxrecon300, offline = true, orientation = :short_axis))   # R ≈ 3, ships ACS
 acq   = AcquisitionInfo(load_ismrmrd(entry))
 
 # CMRxRecon-300 files carry the ACS lines, which `AcquisitionInfo` keeps next to the
@@ -366,7 +367,7 @@ Regularized reconstruction adds penalties to the same call, for example
 ```julia
 using MRITestData, MRIReco
 
-entry = first(list_datasets(M4RAW; offline = true, split = :val))
+entry = first(query(source = :m4raw, offline = true, split = :val))
 acq   = AcquisitionData(load_ismrmrd(entry))
 
 params = MRIReco.defaultRecoParams()
@@ -382,7 +383,7 @@ ships the BART program for Linux and macOS. Undersampled data, one slice and fra
 using MRITestData, BartIO
 using MRIBase: flag_is_set
 
-entry = first(list_datasets(CMRXRECON300; offline = true, orientation = :short_axis))
+entry = first(query(source = :cmrxrecon300, offline = true, orientation = :short_axis))
 raw   = load_ismrmrd(entry)
 
 # k-space and calibration lines of the first slice and frame, as (x, y, z, coil) arrays

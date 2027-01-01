@@ -109,6 +109,15 @@ const ORIENTATIONS = (:axial, :sagittal, :coronal, :oblique, :short_axis, :long_
 # Values of `DatasetEntry.file_format`, listed in its docstring.
 const FILE_FORMATS = (:ismrmrd, :fastmri_h5, :matlab_v73)
 
+# The values that a field of `DatasetEntry` can have.
+const _VOCABULARIES = (
+    cohort = COHORTS, split = SPLITS, coil_data = COIL_DATA, anatomy = ANATOMIES,
+    contrast = CONTRASTS, orientation = ORIENTATIONS, echo_type = ECHO_TYPES,
+    acquisition_dim = (1, 2, 3), trajectory = TRAJECTORIES,
+    undersampling_pattern = UNDERSAMPLING_PATTERNS, cardiac_sync = CARDIAC_SYNC,
+    file_format = FILE_FORMATS,
+)
+
 # `sequence` stays a `String`, spelled out, never abbreviated — Pulse Sequence Name
 # (0018,9005). Examples: "balanced steady-state free precession", "spoiled gradient echo",
 # "turbo spin echo", "echo-planar imaging", "MOLLI inversion recovery",

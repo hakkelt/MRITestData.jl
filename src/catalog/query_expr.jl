@@ -251,10 +251,10 @@ end
 # ── Field resolution ───────────────────────────────────────────────────────────
 
 # Pseudo-fields resolved specially rather than by `getfield` — either because the real
-# field isn't directly comparable (`source::AbstractSource`) or because the shared display
-# concept spans several fields (`_sampling_value`, see display.jl).
+# field has another name or because the displayed value combines several fields
+# (`_sampling_value`, see display.jl).
 const _QUERY_FIELD_ALIASES = Dict{String, Symbol}(
-    "dataset" => :__source, "source" => :__source,
+    "dataset" => :source,
     "r" => :acceleration, "accel" => :acceleration,
     "b0" => :field_strength,
     "channels" => :receiver_channels,
@@ -265,27 +265,18 @@ const _QUERY_FIELD_ALIASES = Dict{String, Symbol}(
 
 const _QUERY_ENTRY_FIELDS = Dict(lowercase(String(f)) => f for f in fieldnames(DatasetEntry))
 
-function _unknown_query_field(name::String, strict::Bool)
-    msg = "query: field $(repr(name)) is neither a DatasetEntry field/alias nor a known " *
-        "extra key of the queried sources — probably a typo; it will match no entry"
-    strict ? error(msg) : @warn(msg)
-    return nothing
-end
-
 # Resolved once per QCmp node at compile time (not per entry) — returns an `e -> value`
 # accessor, so the per-entry hot loop never repeats the alias/field/extra lookup.
-function _query_field_accessor(name::String, known_extra::Dict{String, String}, strict::Bool)
+function _query_field_accessor(name::String, known_extra::Dict{String, String})
     key = lowercase(name)
     alias = get(_QUERY_FIELD_ALIASES, key, nothing)
-    alias === :__source && return e -> source_name(e.source)
     alias === :__sampling && return e -> _sampling_value(e)
     alias !== nothing && return e -> getfield(e, alias)
     fsym = get(_QUERY_ENTRY_FIELDS, key, nothing)
     fsym !== nothing && return e -> getfield(e, fsym)
     extra_key = get(known_extra, key, nothing)
     extra_key !== nothing && return e -> get(e.extra, extra_key, nothing)
-    _unknown_query_field(name, strict)
-    return e -> nothing
+    throw(ArgumentError("query: no field and no `extra` key of the selected sources has the name $(name)"))
 end
 
 # ── Comparison semantics ─────────────────────────────────────────────────────
@@ -350,34 +341,34 @@ end
 # ── Compilation ────────────────────────────────────────────────────────────────
 
 """
-    _compile_query_expr(node::QueryNode, sources; strict = false) -> Function
+    _compile_query_expr(node::QueryNode, sources) -> Function
 
 Compile a parsed query AST into one `e::DatasetEntry -> Bool` predicate, resolving field
-names (aliases, `DatasetEntry` fields, then `extra_schema` keys of `sources`) once rather
+names (aliases, `DatasetEntry` fields, then `extra` keys of `sources`) once rather
 than per entry.
 """
-function _compile_query_expr(node::QueryNode, sources; strict::Bool = false)
+function _compile_query_expr(node::QueryNode, sources)
     known_extra = Dict{String, String}()
-    for s in sources, k in keys(extra_schema(s))
+    for s in sources, k in keys(s.extra)
         known_extra[lowercase(k)] = k
     end
-    return _compile_node(node, known_extra, strict)
+    return _compile_node(node, known_extra)
 end
 
-function _compile_node(n::QAnd, known_extra, strict)
-    l = _compile_node(n.l, known_extra, strict)
-    r = _compile_node(n.r, known_extra, strict)
+function _compile_node(n::QAnd, known_extra)
+    l = _compile_node(n.l, known_extra)
+    r = _compile_node(n.r, known_extra)
     return e -> l(e) && r(e)
 end
 
-function _compile_node(n::QOr, known_extra, strict)
-    l = _compile_node(n.l, known_extra, strict)
-    r = _compile_node(n.r, known_extra, strict)
+function _compile_node(n::QOr, known_extra)
+    l = _compile_node(n.l, known_extra)
+    r = _compile_node(n.r, known_extra)
     return e -> l(e) || r(e)
 end
 
-function _compile_node(n::QCmp, known_extra, strict)
-    getval = _query_field_accessor(n.field, known_extra, strict)
+function _compile_node(n::QCmp, known_extra)
+    getval = _query_field_accessor(n.field, known_extra)
     op = n.op
     lit = n.value
     return e -> _query_cmp(getval(e), op, lit)
@@ -386,7 +377,7 @@ end
 # ── Public entry point ───────────────────────────────────────────────────────
 
 """
-    query(text::AbstractString; sources = list_sources(), offline = false, strict = false)
+    query(text::AbstractString; source = missing, offline = false)
         -> Vector{DatasetEntry}
 
 The string-expression counterpart of the keyword form of [`query`](@ref): parse `text` as
@@ -413,8 +404,8 @@ of characters, anchored); without `*` it's an exact case-insensitive compare.
 browser's column headers (`dataset`/`source`, `r`/`accel` → `acceleration`, `b0` →
 `field_strength`, `channels` → `receiver_channels`, `frames` → `num_frames`, `size` →
 `size_bytes`, `sampling` → the same fully-sampled/pattern value the browser
-displays), or a per-source `extra` key (see [`extra_schema`](@ref)) — all case-insensitive.
-`strict = true` errors on an unknown field instead of `@warn`ing and matching nothing.
+displays), or a per-source `extra` key (see [`Source`](@ref)) — all case-insensitive.
+An unknown name is an error.
 
 # Examples
 ```julia
@@ -425,19 +416,8 @@ query("dataset=ocmr AND size < 100M")
 query("R != nothing")                     # only entries with a known acceleration
 ```
 """
-function query(
-        text::AbstractString;
-        sources = list_sources(),
-        offline::Bool = false,
-        strict::Bool = false,
-    )
-    srcs = sources isa AbstractSource ? (sources,) : sources
-    pred = _compile_query_expr(parse_query_expr(text), srcs; strict = strict)
-    out = DatasetEntry[]
-    for s in srcs
-        for e in _catalog_entries(s; offline = offline)
-            pred(e) && push!(out, e)
-        end
-    end
-    return out
+function query(text::AbstractString; source = missing, offline::Bool = false)
+    sources = _select_sources(source)
+    matches = _compile_query_expr(parse_query_expr(text), sources)
+    return DatasetEntry[e for s in sources for e in _catalog_entries(s; offline) if matches(e)]
 end

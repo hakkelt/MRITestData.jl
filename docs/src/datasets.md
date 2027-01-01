@@ -9,10 +9,9 @@ For the download/credential workflow and the reconstruction pipeline see [Usage]
 for licensing see [Licensing & legal](@ref).
 
 !!! note "Where the numbers come from"
-    The tables of `MRIDATA` and `OCMR_SOURCE` are **updated between package releases**, so
-    their counts change as the providers add data. The other five sources (`CMRXRECON2024`, `CMRXRECON300`, `USC_SPEECH`,
-    `M4RAW`, `FASTMRI`) are backed by **static committed offset maps** (`data/*_map.csv`),
-    so the file counts below are exact for the shipped package.
+    The tables of `:mridata` and `:ocmr` are **updated between package releases**, so
+    their counts change as the providers add data. The tables of the other five sources
+    do not change, so the file counts below are exact.
 
 Every source is normalised to a
 [`RawAcquisitionData`](https://magneticresonanceimaging.github.io/MRIReco.jl/latest/acquisitionData/#Raw-Data)
@@ -23,7 +22,7 @@ noted.
 
 ---
 
-## `MRIDATA` — mridata.org
+## `:mridata` — mridata.org
 
 | | |
 |---|---|
@@ -50,7 +49,7 @@ recognised becomes `entry.anatomy == :other`.
 
 ---
 
-## `OCMR_SOURCE` — Open Cardiac MRI k-space
+## `:ocmr` — Open Cardiac MRI k-space
 
 | | |
 |---|---|
@@ -67,8 +66,7 @@ recognised becomes `entry.anatomy == :other`.
 `entry.receiver_channels` is `nothing` until the file is loaded.
 
 **Coded metadata.** OCMR's attributes CSV uses short codes. The ones with a DICOM
-anchor are decoded onto core fields; the rest stay in `entry.extra` (DICOM-keyword
-named — see [`extra_schema`](@ref)`(OCMR_SOURCE)`):
+anchor are decoded onto core fields; the rest stay in `entry.extra` :
 
 | Core field / `extra` key | Values | Source column |
 |---|---|---|
@@ -88,7 +86,7 @@ Field strength and fully/under-sampled status are also encoded in the file name
 
 ---
 
-## `CMRXRECON2024` — MICCAI 2024 cardiac reconstruction challenge
+## `:cmrxrecon2024` — MICCAI 2024 cardiac reconstruction challenge
 
 | | |
 |---|---|
@@ -134,7 +132,7 @@ state a T1 vs T2 weighting for it (no TE/TR given), so `contrast` is `nothing`.
 2-chamber / 3-chamber / 4-chamber views. LVOT (left ventricular outflow tract,
 `orientation == :lvot`) is the third cine view.
 
-**File counts in the committed map** (`data/cmrxrecon2024_map.csv`, all MultiCoil):
+**File counts in the committed map** (`scripts/maps/cmrxrecon2024_map.csv`, all MultiCoil):
 
 | Modality | Training | Validation | Test |
 |---|--:|--:|--:|
@@ -153,7 +151,7 @@ even if the scan had more.
 
 ---
 
-## `CMRXRECON300` — revised CMRxRecon-2023 k-space
+## `:cmrxrecon300` — revised CMRxRecon-2023 k-space
 
 | | |
 |---|---|
@@ -232,7 +230,7 @@ The location of the calibration file is in `entry.calibration`.
 | T1map (`t1map_ks` + `_calib`) | `:t1` | `:short_axis` | `true` | inversion-time series → per-pixel T1 |
 | T2map (`t2map_ks` + `_calib`) | `:t2` | `:short_axis` | `true` | T2-prep echo-time series → per-pixel T2 |
 
-**Sets** (committed member maps `data/cmrxrecon300_<set>_map.csv`; each catalog entry
+**Sets** (committed member maps `scripts/maps/cmrxrecon300_<set>_map.csv`; each catalog entry
 pairs one `_ks` file with its `_calib` file). Counts below are **entries** (i.e.
 subject × modality):
 
@@ -250,7 +248,7 @@ member maps, so `refresh_index` has nothing to fetch and simply reports them.
 
 ---
 
-## `USC_SPEECH` — USC SPAN 75-speaker real-time speech rtMRI
+## `:usc_speech` — USC SPAN 75-speaker real-time speech rtMRI
 
 | | |
 |---|---|
@@ -269,7 +267,7 @@ inverse FFT is not applicable.
 **What is cataloged.** Only the **`2drt`** (2-D real-time) sagittal pharynx/larynx raw
 k-space. Each entry is one *subject × stimulus × repetition* (`entry.subject_id`,
 `entry.repetition`); ids look like `sub001/2drt/01_vcv1_r1`. Committed map:
-`data/usc_speech_map.csv`, **75 subjects**, 2371 files.
+`scripts/maps/usc_speech_map.csv`, **75 subjects**, 2371 files.
 
 **Stimuli** (`entry.protocol_name`) — 21 per subject:
 
@@ -287,7 +285,7 @@ k-space. Each entry is one *subject × stimulus × repetition* (`entry.subject_i
 
 ---
 
-## `M4RAW` — low-field brain, multi-contrast, multi-repetition
+## `:m4raw` — low-field brain, multi-contrast, multi-repetition
 
 | | |
 |---|---|
@@ -305,7 +303,7 @@ converter). Multi-repetition data is the point of M4Raw: averaging or learning a
 repetitions to overcome the low SNR of 0.3 T.
 
 **Contrasts** (`entry.contrast`/`entry.sequence`, with `entry.repetition` `1`, `2`, …) and
-file counts in the committed map (`data/m4raw_map.csv`, 2030 files):
+file counts in the committed map (`scripts/maps/m4raw_map.csv`, 2030 files):
 
 | Contrast | Files | `entry.contrast` | `entry.sequence` |
 |---|--:|---|---|
@@ -325,7 +323,7 @@ sampled.
 
 ---
 
-## `FASTMRI` — NYU / FAIR fastMRI
+## `:fastmri` — NYU / FAIR fastMRI
 
 | | |
 |---|---|
@@ -334,8 +332,7 @@ sampled.
 | Access | **form-gated** — request at [fastmri.med.nyu.edu](https://fastmri.med.nyu.edu); the email carries **90-day pre-signed AWS S3 URLs**. Register them with [`set_fastmri_urls!`](@ref) |
 | Archives | knee & brain: `.tar.xz` (xz block-level range extraction); prostate & breast: `.tar.gz` (zran checkpoint index in `data/fastmri_zran/`) |
 
-Individual scans are extracted from the archives without downloading them whole. Until
-the maintainer populates `data/fastmri_map.csv`, `list_datasets(FASTMRI)` is empty — see
+Individual scans are extracted from the archives without downloading them whole. See
 [fastMRI: form-gated credentials](@ref).
 
 **Array layout.** `kspace` on disk is `(slices, coils, kx, ky)` (multicoil) or
@@ -371,7 +368,7 @@ a 640 × 640 × 192 grid. An inverse Fourier transform along kz gives 192 slices
 reconstructed one by one in 2-D. They come in the opposite order to the slices of the reference
 reconstruction stored in the file (`temptv`).
 
-### Per-anatomy contents (committed map `data/fastmri_map.csv`)
+### Per-anatomy contents (committed map `scripts/maps/fastmri_map.csv`)
 
 The map's `series_variant` column is the archive filename's middle token — never a coil
 count: `singlecoil`/`multicoil` for knee/brain (→ `entry.coil_data`), or the sequence
@@ -425,10 +422,10 @@ fully-sampled archives.)
 
 | Source | Anatomy | Sampling | Trajectory | Field (T) | Native format | Recon |
 |---|---|---|---|---|---|---|
-| `MRIDATA` | knee / brain (3-D) | full | Cartesian | 1.5 / 3 | ISMRMRD | direct FFT |
-| `OCMR_SOURCE` | heart, cine | full **+** undersampled | Cartesian | 0.55 / 1.5 / 3 | ISMRMRD | direct (fs) / PI (us) |
-| `CMRXRECON2024` | heart / aorta (6 series) | full | Cartesian | 3 | `.mat` → ISMRMRD | direct FFT |
-| `CMRXRECON300` | heart (cine + T1/T2 map) | **undersampled** + ACS | Cartesian | 3 | `.mat` → ISMRMRD | **parallel imaging** |
-| `USC_SPEECH` | pharynx/larynx (rt speech) | non-Cartesian, fully sampled | **spiral** | 1.5 | MRD/ISMRMRD | non-Cartesian |
-| `M4RAW` | brain (multi-contrast/rep) | full | Cartesian | **0.3** | fastMRI `.h5` → ISMRMRD | direct FFT |
-| `FASTMRI` | knee / brain / prostate / breast | full for train/val; test/prostate/breast: no | Cartesian (breast: golden-angle radial) | 1.5 / 3 | fastMRI `.h5` → ISMRMRD | direct FFT / PI |
+| `:mridata` | knee / brain (3-D) | full | Cartesian | 1.5 / 3 | ISMRMRD | direct FFT |
+| `:ocmr` | heart, cine | full **+** undersampled | Cartesian | 0.55 / 1.5 / 3 | ISMRMRD | direct (fs) / PI (us) |
+| `:cmrxrecon2024` | heart / aorta (6 series) | full | Cartesian | 3 | `.mat` → ISMRMRD | direct FFT |
+| `:cmrxrecon300` | heart (cine + T1/T2 map) | **undersampled** + ACS | Cartesian | 3 | `.mat` → ISMRMRD | **parallel imaging** |
+| `:usc_speech` | pharynx/larynx (rt speech) | non-Cartesian, fully sampled | **spiral** | 1.5 | MRD/ISMRMRD | non-Cartesian |
+| `:m4raw` | brain (multi-contrast/rep) | full | Cartesian | **0.3** | fastMRI `.h5` → ISMRMRD | direct FFT |
+| `:fastmri` | knee / brain / prostate / breast | full for train/val; test/prostate/breast: no | Cartesian (breast: golden-angle radial) | 1.5 / 3 | fastMRI `.h5` → ISMRMRD | direct FFT / PI |

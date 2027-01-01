@@ -1,6 +1,6 @@
 #!/usr/bin/env julia
 #
-# Maintainer tool — generate data/usc_speech_map.csv.
+# Maintainer tool — generate scripts/maps/usc_speech_map.csv.
 #
 # Parses the ZIP central directory of a USC SPAN 75-speaker figshare archive over HTTP
 # range requests and, for every 2drt raw spiral k-space member
@@ -17,7 +17,7 @@
 # runtime fetches from the same archive.
 #
 # Usage:
-#   julia scripts/generate_usc_speech_map.jl [--file-id 26378810] [--out data/usc_speech_map.csv] [--append]
+#   julia scripts/generate_usc_speech_map.jl [--file-id 26378810] [--out scripts/maps/usc_speech_map.csv] [--append]
 #
 # Notes:
 #   * No authentication is needed (public CC-BY); figshare 302-redirects ndownloader to a
@@ -99,7 +99,7 @@ end
 
 function main(args)
     file_id = DEFAULT_FILE_ID
-    out = normpath(joinpath(@__DIR__, "..", "data", "usc_speech_map.csv"))
+    out = normpath(joinpath(@__DIR__, "maps", "usc_speech_map.csv"))
     append = false
     i = 1
     while i <= length(args)

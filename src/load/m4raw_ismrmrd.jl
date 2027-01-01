@@ -21,7 +21,7 @@ function _m4raw_canonical_kspace(a::AbstractArray)
     return reshape(p, nx, ny, nc, nz, 1)
 end
 
-function _convert(::M4Raw, e::DatasetEntry, original::AbstractString, dest::AbstractString)
+function _convert(::Val{:m4raw}, e::DatasetEntry, original::AbstractString, dest::AbstractString)
     k = _m4raw_canonical_kspace(_read_fastmri_layout(original).kspace)
     mask = trues(size(k, 1), size(k, 2))
     return _cmrxrecon_to_ismrmrd(

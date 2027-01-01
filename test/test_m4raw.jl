@@ -1,17 +1,16 @@
 @testitem "M4Raw catalog (offline)" begin
     using MRITestData
-    using MRITestData: _cache_basename, _m4raw_path_to_id
+    using MRITestData: _cache_basename
 
     all_of(f, xs) = all(f, xs)
 
     @testset "source registration" begin
-        @test M4RAW in list_sources()
-        @test MRITestData.source_name(M4RAW) == "m4raw"
-        @test occursin("creativecommons.org", MRITestData.terms_url(M4RAW))
+        @test :m4raw in [s.name for s in list_sources()]
+        @test occursin("creativecommons.org", MRITestData._source(:m4raw).terms)
     end
 
     @testset "catalog loading + fields" begin
-        es = list_datasets(M4RAW; offline = true)
+        es = query(; source = :m4raw, offline = true)
         @test !isempty(es)
         @test es isa Vector{DatasetEntry}
         # M4Raw: 0.3 T 4-channel fully-sampled Cartesian brain k-space.
@@ -30,22 +29,15 @@
         @test all_of(e -> e.location.size == e.size_bytes > 0, es)
     end
 
-    @testset "id derivation drops the .h5 suffix and prefixes the set" begin
-        @test _m4raw_path_to_id("2022061003_FLAIR01.h5", "multicoil_val") ==
-            "multicoil_val/2022061003_FLAIR01"
-        @test _m4raw_path_to_id("multicoil_train/2022061003_T101.h5", "multicoil_train") ==
-            "multicoil_train/2022061003_T101"
-    end
-
     @testset "filtering + query" begin
-        cart = list_datasets(M4RAW; offline = true, trajectory = :cartesian)
+        cart = query(; source = :m4raw, offline = true, trajectory = :cartesian)
         @test !isempty(cart)
         @test all_of(e -> e.trajectory === :cartesian, cart)
-        @test !isempty(query(; sources = M4RAW, anatomy = :brain, offline = true))
+        @test !isempty(query(; source = :m4raw, anatomy = :brain, offline = true))
     end
 
     @testset "cache file restores the .h5 extension on the id" begin
-        e = list_datasets(M4RAW; offline = true)[1]
+        e = query(; source = :m4raw, offline = true)[1]
         @test !endswith(e.id, ".h5")
         @test _cache_basename(e) == string(e.id, ".h5")
         @test endswith(cache_path(e), string(e.id, ".h5"))
@@ -54,10 +46,10 @@
 
     @testset "synthesis of unknown file errors" begin
         # ids absent from the bundled offset map cannot be extracted.
-        @test_throws "has no dataset with the id" dataset(M4RAW, "multicoil_val/nope_T199"; offline = true)
+        @test_throws "has no dataset with the id" dataset(:m4raw, "multicoil_val/nope_T199"; offline = true)
         # A known id round-trips through `dataset`.
-        e = list_datasets(M4RAW; offline = true)[1]
-        @test dataset(M4RAW, e.id; offline = true) === e
+        e = query(; source = :m4raw, offline = true)[1]
+        @test dataset(:m4raw, e.id; offline = true) === e
     end
 end
 
@@ -65,7 +57,7 @@ end
     using MRITestData
     using MRIBase: numChannels, AcquisitionData
 
-    es = list_datasets(M4RAW; offline = true)
+    es = query(; source = :m4raw, offline = true)
     @test !isempty(es)
     # Smallest member, pulled via Zenodo ZIP range-extraction + DEFLATE inflate, then
     # converted from fastMRI layout to a cached Cartesian ISMRMRD on first load.

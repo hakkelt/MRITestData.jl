@@ -334,7 +334,7 @@ function _cmrxrecon_sampling_mask(k::AbstractArray)
     return mask
 end
 
-function _convert(source::Union{CMRxRecon2024, CMRxRecon300}, e::DatasetEntry, original::AbstractString, dest::AbstractString)
+function _convert(::Union{Val{:cmrxrecon2024}, Val{:cmrxrecon300}}, e::DatasetEntry, original::AbstractString, dest::AbstractString)
     d = load_mat(original)
     if e.calibration !== nothing && !haskey(d, "Calib")
         calib = load_mat(string(first(splitext(original)), "_calib.mat"))
@@ -343,7 +343,7 @@ function _convert(source::Union{CMRxRecon2024, CMRxRecon300}, e::DatasetEntry, o
     k, calib_data = _cmrxrecon_kspace(d)
     # CMRxRecon2024 entries are fully sampled. CMRxRecon-300 k-space is undersampled and filled
     # with zeros to the full matrix, so the acquired lines are read from the data.
-    mask = source isa CMRxRecon300 ? _cmrxrecon_sampling_mask(k) : trues(size(k, 1), size(k, 2))
+    mask = e.source === :cmrxrecon300 ? _cmrxrecon_sampling_mask(k) : trues(size(k, 1), size(k, 2))
     fov_x, fov_y = something(e.fov_mm, (nothing, nothing))
     return _cmrxrecon_to_ismrmrd(
         k, mask, dest;

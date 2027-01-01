@@ -28,13 +28,13 @@ Supported sources:
 
 | Source | Contents | Format |
 | --- | --- | --- |
-| [`MRIDATA`](https://mridata.org) | multi-vendor raw k-space (knee, brain, …) | ISMRMRD `.h5` |
-| [`OCMR_SOURCE`](https://ocmr.info) | cardiac multi-coil cine (fully sampled + undersampled) | ISMRMRD `.h5` |
-| [`CMRXRECON2024`](https://cmrxrecon.github.io/2024/) | cardiac multi-coil (cine, aorta, mapping, tagging, …) | MATLAB `.mat` |
-| [`CMRXRECON300`](https://www.synapse.org/Synapse:syn52965326) | undersampled cardiac k-space + ACS, 300 volunteers (cine + T1/T2 mapping) | MATLAB `.mat` |
-| [`USC_SPEECH`](https://sail.usc.edu/span/75speakers/) | 8-channel spiral vocal-tract speech rtMRI (GE 1.5 T), 75 speakers | ISMRMRD `.h5` |
-| [`M4RAW`](https://github.com/mylyu/M4Raw) | 4-channel fully-sampled Cartesian brain k-space (0.3 T low-field), 183 subjects | fastMRI `.h5` |
-| [`FASTMRI`](https://fastmri.med.nyu.edu) | knee, brain, prostate, breast multi-coil k-space (NYU/FAIR); form-gated, 90-day signed URLs | fastMRI `.h5` |
+| [`:mridata`](https://mridata.org) | multi-vendor raw k-space (knee, brain, …) | ISMRMRD `.h5` |
+| [`:ocmr`](https://ocmr.info) | cardiac multi-coil cine (fully sampled + undersampled) | ISMRMRD `.h5` |
+| [`:cmrxrecon2024`](https://cmrxrecon.github.io/2024/) | cardiac multi-coil (cine, aorta, mapping, tagging, …) | MATLAB `.mat` |
+| [`:cmrxrecon300`](https://www.synapse.org/Synapse:syn52965326) | undersampled cardiac k-space + ACS, 300 volunteers (cine + T1/T2 mapping) | MATLAB `.mat` |
+| [`:usc_speech`](https://sail.usc.edu/span/75speakers/) | 8-channel spiral vocal-tract speech rtMRI (GE 1.5 T), 75 speakers | ISMRMRD `.h5` |
+| [`:m4raw`](https://github.com/mylyu/M4Raw) | 4-channel fully-sampled Cartesian brain k-space (0.3 T low-field), 183 subjects | fastMRI `.h5` |
+| [`:fastmri`](https://fastmri.med.nyu.edu) | knee, brain, prostate, breast multi-coil k-space (NYU/FAIR); form-gated, 90-day signed URLs | fastMRI `.h5` |
 
 mridata.org, OCMR and USC Speech serve ISMRMRD, read via
 [`MRIFiles`](https://magneticresonanceimaging.github.io/MRIReco.jl/latest/acquisitionData/#Raw-Data).
@@ -42,7 +42,7 @@ The CMRxRecon sources ship MATLAB v7.3 `.mat` k-space (read via
 [`MAT.jl`](https://github.com/JuliaIO/MAT.jl)); M4Raw and fastMRI ship fastMRI-layout
 `.h5` (`kspace`/`reconstruction_rss`/`ismrmrd_header`); all are converted to a cached
 ISMRMRD file on first load, so every source flows through the same
-`list_datasets` → [`load_ismrmrd`](#working-with-the-raw-data)
+`query` → [`load_ismrmrd`](#working-with-the-raw-data)
 pipeline and yields a `RawAcquisitionData`.
 
 Full documentation: **<https://hakkelt.github.io/MRITestData.jl/dev/>** — start with
@@ -86,16 +86,16 @@ download_original(entry; path = "/tmp/mri")
 ```julia
 using MRITestData
 
-list_sources()                                  # [MRIDATA, OCMR_SOURCE, CMRXRECON2024, CMRXRECON300, USC_SPEECH, M4RAW, FASTMRI]
-list_datasets(OCMR_SOURCE; fully_sampled = true)
-list_datasets(MRIDATA; anatomy = :knee, field_strength = 3.0)
+[s.name for s in list_sources()]                # [:mridata, :ocmr, :cmrxrecon2024, …]
+query(source = :ocmr, fully_sampled = true)
+query(source = :mridata, anatomy = :knee, field_strength = 3.0)
 
-# Filters: scalar (==), vector/tuple (membership), or a predicate function
-list_datasets(MRIDATA; receiver_channels = c -> c !== nothing && c >= 8)
+# Filters: a value, a collection of values, or a function
+query(source = :mridata, receiver_channels = >=(8))
 
-# Across sources, extra keys and free text:
-query(; anatomy = :knee, fully_sampled = true)
-query(; text = "prisma")
+# All sources, and free text:
+query(anatomy = :knee, fully_sampled = true)
+query(text = "prisma")
 ```
 
 ## Interactive browser
@@ -107,7 +107,7 @@ browser to filter, search, sort and download datasets:
 
 ```julia
 run_browser()                        # all sources
-run_browser(; sources = OCMR_SOURCE, offline = true)
+run_browser(source = :ocmr, offline = true)
 ```
 
 Keys: `↑↓` move · `PgUp/PgDn` page · `/` search (string or expression query) · `f`
@@ -125,7 +125,7 @@ cached on first use) and returns a
 ```julia
 using MRITestData
 
-entry = first(list_datasets(OCMR_SOURCE; fully_sampled = true))
+entry = first(query(source = :ocmr, fully_sampled = true))
 raw   = load_ismrmrd(entry)      # RawAcquisitionData (profiles + XML header)
 ```
 
@@ -135,7 +135,7 @@ For another program, `ismrmrd_file(entry)` gives the path of the ISMRMRD file, a
 `dataset` looks up an entry by its id, for mridata.org the UUID of the dataset:
 
 ```julia
-raw = load_ismrmrd(dataset(MRIDATA, "52c2fd53-d233-4444-8bfd-7c454240d314"))
+raw = load_ismrmrd(dataset(:mridata, "52c2fd53-d233-4444-8bfd-7c454240d314"))
 ```
 
 ## Reconstruction with Ristretto
@@ -147,7 +147,7 @@ Reconstruction is left to a dedicated package such as
 ```julia
 using MRITestData, Ristretto
 
-raw = load_ismrmrd(first(list_datasets(OCMR_SOURCE; fully_sampled = true)))
+raw = load_ismrmrd(first(query(source = :ocmr, fully_sampled = true)))
 acq = AcquisitionInfo(raw)
 
 # Inverse FFT and root-sum-of-squares over the coils — for fully-sampled data
@@ -159,7 +159,7 @@ img = reconstruct(acq, DirectReconstruction(; coil_combination = RootSumSquares(
 [BartIO.jl](https://github.com/MagneticResonanceImaging/BartIO.jl)) work as well; the
 documentation has an example for each.
 
-Undersampled sources (`CMRXRECON300`, OCMR `us_*`, fastMRI test/prostate/breast) alias
+Undersampled sources (`:cmrxrecon300`, OCMR `us_*`, fastMRI test/prostate/breast) alias
 under a direct recon — use CG-SENSE with ESPIRiT coil maps instead. Full example and
 method references:
 [Reconstructing undersampled data](https://hakkelt.github.io/MRITestData.jl/dev/usage/#Reconstructing-undersampled-data)
@@ -194,9 +194,9 @@ using MRITestData
 MRITestData.set_synapse_token!("your-synapse-pat")   # persisted across sessions
 # …or set ENV["SYNAPSE_AUTH_TOKEN"] (takes precedence)
 
-list_datasets(CMRXRECON2024; offline = true, fully_sampled = true)
+query(source = :cmrxrecon2024, offline = true, fully_sampled = true)
 
-entry = first(list_datasets(CMRXRECON2024; offline = true))
+entry = first(query(source = :cmrxrecon2024, offline = true))
 path  = download_original(entry)     # range-extracts + inflates just this .mat
 data  = load_mat(entry)             # downloads (cached) then reads via MAT.jl
 ```
@@ -225,7 +225,7 @@ other source:
 ```julia
 MRITestData.set_synapse_token!("your-synapse-pat")     # a free Synapse account suffices
 
-entry = first(list_datasets(CMRXRECON300; offline = true))
+entry = first(query(source = :cmrxrecon300, offline = true))
 raw   = load_ismrmrd(entry)             # zran-extracts the .mat, converts to ISMRMRD, loads
 ```
 
@@ -245,13 +245,12 @@ path with no `.mat` conversion — and adds **non-Cartesian (spiral), 1.5 T** ra
 otherwise Cartesian collection.
 
 The corpus is a single ~570 GB `dataset.zip` on figshare (no account needed). To fetch one
-`.h5` member, `MRITestData` reads the archive's ZIP central directory once (committed as
-`data/usc_speech_map.csv`) and issues an HTTP range request for just that member —
+`.h5` member, `MRITestData` reads the archive's ZIP central directory once (the positions are in the catalog) and issues an HTTP range request for just that member —
 figshare's `ndownloader` 302-redirects to a short-lived presigned S3 URL that supports
 ranges. Loading is identical to every other source:
 
 ```julia
-entry = first(list_datasets(USC_SPEECH; offline = true))
+entry = first(query(source = :usc_speech, offline = true))
 raw   = load_ismrmrd(entry)             # ZIP range-extracts + inflates the .h5, then loads
 ```
 
@@ -271,11 +270,11 @@ load — so a plain inverse FFT reconstructs it. This adds the package's first *
 
 The corpus ships as several multi-GB ZIPs on Zenodo (no account needed). To fetch one `.h5`
 member, `MRITestData` reads each archive's ZIP central directory once (committed as
-`data/m4raw_map.csv`) and issues a single HTTP range request for just that member. Loading is
+`scripts/maps/m4raw_map.csv`) and issues a single HTTP range request for just that member. Loading is
 identical to every other source:
 
 ```julia
-entry = first(list_datasets(M4RAW; offline = true))
+entry = first(query(source = :m4raw, offline = true))
 raw   = load_ismrmrd(entry)             # ZIP range-extracts + inflates the .h5, then converts + loads
 ```
 
@@ -307,11 +306,10 @@ MRITestData.fastmri_url_expires()   # check when credentials expire (DateTime UT
 Individual `.h5` scan files are extracted without downloading the archive whole: knee and
 brain via **xz block-level HTTP range requests** (`scripts/index_fastmri.jl`), prostate and
 breast via the **zran** checkpoint approach used for CMRxRecon-300 (`scripts/index_fastmri_gz.jl`).
-Both write to `data/fastmri_map.csv`. Until the map is populated the catalog is empty.
 Loading is identical to every other source:
 
 ```julia
-entries = list_datasets(FASTMRI; offline = true)
+entries = query(source = :fastmri, offline = true)
 raw     = load_ismrmrd(first(entries))    # range-extracts the .h5, converts to ISMRMRD, loads
 ```
 
@@ -324,7 +322,7 @@ go to a temporary `.part` file and are renamed when they are complete.
 ```julia
 cache_path(entry); is_cached(entry)
 clear_cache()                       # all sources
-clear_cache(; source = OCMR_SOURCE) # one source
+clear_cache(; source = :ocmr) # one source
 ```
 
 ## Notes / current limitations (v1)

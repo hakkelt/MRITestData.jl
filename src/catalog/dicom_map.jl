@@ -13,7 +13,7 @@
 a DICOM-keyword-named `extra` key (as a `Symbol`), to its `(group, element, keyword)` DICOM
 attribute. Fields with no DICOM anchor are omitted here — see [`TAXONOMY_EXTENSIONS`](@ref).
 """
-const DICOM_ATTRIBUTES = Dict{Symbol,Tuple{UInt16,UInt16,String}}(
+const DICOM_ATTRIBUTES = Dict{Symbol, Tuple{UInt16, UInt16, String}}(
     # core fields
     :name => (0x0008, 0x103E, "SeriesDescription"),
     :subject_id => (0x0012, 0x0040, "ClinicalTrialSubjectID"),
@@ -72,7 +72,7 @@ end
 `Dict{Symbol,String}` mapping each field that has **no** DICOM attribute to a one-line
 justification. See `docs/src/taxonomy.md` for the full rationale.
 """
-const TAXONOMY_EXTENSIONS = Dict{Symbol,String}(
+const TAXONOMY_EXTENSIONS = Dict{Symbol, String}(
     :measured_field_strength => "the value of Magnetic Field Strength (0018,0087) before rounding to the nominal one",
     :cohort => "no DICOM research-subject-class attribute",
     :split => "ML-corpus partition, not an imaging concept",
