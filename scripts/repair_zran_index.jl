@@ -28,6 +28,9 @@
 
 using MRITestData
 using MRITestData: TarIO, Zran
+
+include(joinpath(@__DIR__, "archive_scan.jl"))
+using .ArchiveScan: ArchiveScan
 import CodecZlib
 
 const WINDOW = Zran.WINDOW_SIZE
@@ -231,7 +234,7 @@ end
 
 function write_checkpoints(path, interval, cps)
     blob = IOBuffer()
-    Zran.write_index(blob, interval, cps)
+    ArchiveScan.write_index(blob, interval, cps)
     write(path, CodecZlib.transcode(CodecZlib.GzipCompressor, take!(blob)))
     return path
 end

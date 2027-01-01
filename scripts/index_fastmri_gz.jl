@@ -30,10 +30,8 @@
 import CodecZlib
 
 include(joinpath(@__DIR__, "fastmri_common.jl"))
-include(joinpath(_PKG_DIR, "src", "util", "zran.jl"))
-include(joinpath(_PKG_DIR, "src", "util", "tario.jl"))
-using .Zran: Zran
-using .TarIO: TarIO
+include(joinpath(@__DIR__, "archive_scan.jl"))
+using .ArchiveScan: ArchiveScan
 
 const ZRAN_DIR = joinpath(_PKG_DIR, "data", "fastmri_zran")
 
@@ -76,16 +74,16 @@ function index_archive_gz!(
     @info "Indexing $archive_key (streaming pass)"
     anatomy, coiltype, splitname = _parse_gz_archive_meta(archive_key)
 
-    members = TarIO.TarMember[]
-    scan = Zran.ScanState()
-    scanner = TarIO.TarScanner() do m
+    members = ArchiveScan.TarMember[]
+    scan = ArchiveScan.ScanState()
+    scanner = ArchiveScan.TarScanner() do m
         if endswith(m.path, ".h5")
             push!(members, m)
-            Zran.scan_capture!(scan)
+            ArchiveScan.scan_capture!(scan)
             @info "  .h5: $(m.path)  data_offset=$(m.data_offset)  size=$(m.size)"
         end
     end
-    scan.on_output = (buf, n) -> TarIO.feed!(scanner, buf, n)
+    scan.on_output = (buf, n) -> ArchiveScan.feed!(scanner, buf, n)
 
     total_bytes = filesize(local_path)
     seen = 0
@@ -95,7 +93,7 @@ function index_archive_gz!(
         buf = Vector{UInt8}(undef, 1 << 20)
         while !eof(f)
             n = readbytes!(f, buf)
-            Zran.scan_feed!(scan, n == length(buf) ? buf : view(buf, 1:n))
+            ArchiveScan.scan_feed!(scan, n == length(buf) ? buf : view(buf, 1:n))
             seen += n
             if total_bytes > 0
                 pct = round(seen / total_bytes * 100; digits = 1)
@@ -105,7 +103,7 @@ function index_archive_gz!(
     end
     println()   # newline after progress
 
-    checkpoints = Zran.scan_finish!(scan)
+    checkpoints = ArchiveScan.scan_finish!(scan)
     @info "Scan complete" h5_members = length(members) checkpoints = length(checkpoints)
 
     length(members) == length(checkpoints) ||
@@ -126,7 +124,7 @@ function index_archive_gz!(
     stem = replace(basename(archive_key), r"\.(tar\.gz|tgz)$"i => "")
     index_path = joinpath(ZRAN_DIR, stem * ".bin.gz")
     blob = IOBuffer()
-    Zran.write_index(blob, 0, checkpoints)
+    ArchiveScan.write_index(blob, 0, checkpoints)
     open(index_path, "w") do io
         write(io, CodecZlib.transcode(CodecZlib.GzipCompressor, take!(blob)))
     end

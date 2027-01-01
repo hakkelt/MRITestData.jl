@@ -21,10 +21,9 @@
 #   MRITestData.set_fastmri_urls!(email_text)   # store signed URLs
 
 include(joinpath(@__DIR__, "fastmri_common.jl"))
-include(joinpath(_PKG_DIR, "src", "util", "xz.jl"))
-include(joinpath(_PKG_DIR, "src", "util", "tario.jl"))
-using .XzIO: XzIO
-using .TarIO: TarIO
+include(joinpath(@__DIR__, "archive_scan.jl"))
+using .ArchiveScan: ArchiveScan
+using MRITestData: XzIO
 
 # ── Local range read ──────────────────────────────────────────────────────────
 
@@ -86,20 +85,20 @@ function walk_tar_members(path::AbstractString, blocks::Vector{XzIO.BlockRecord}
             local_pos = next_hdr_pos - blk.stream_offset  # 0-indexed within d
 
             # Guard against header straddling a block boundary (extremely rare).
-            local_pos + TarIO.BLOCK > blk.uncompressed_size && break
+            local_pos + ArchiveScan.BLOCK > blk.uncompressed_size && break
 
-            hdr = TarIO._parse_header(@view d[(local_pos + 1):(local_pos + TarIO.BLOCK)])
+            hdr = ArchiveScan._parse_header(@view d[(local_pos + 1):(local_pos + ArchiveScan.BLOCK)])
             hdr === nothing && (@info "End-of-archive marker"; return members)
             name, file_sz, typeflag = hdr
 
             # typeflag '0' or '\0' = regular file; '5' = directory; 'L'/'x' = ext header
             if endswith(lowercase(name), ".h5") && (typeflag == '0' || typeflag == '\0')
-                tar_data_off = next_hdr_pos + TarIO.BLOCK
+                tar_data_off = next_hdr_pos + ArchiveScan.BLOCK
                 push!(members, MemberInfo(name, tar_data_off, file_sz))
                 @info "  .h5: $name tar_data_offset=$tar_data_off size=$file_sz"
             end
 
-            next_hdr_pos += TarIO.BLOCK + TarIO._pad(file_sz)
+            next_hdr_pos += ArchiveScan.BLOCK + ArchiveScan._pad(file_sz)
         end
     end
 

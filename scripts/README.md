@@ -10,6 +10,9 @@ julia --project=. scripts/update_catalogs.jl
 A scheduled workflow runs the same script and publishes the tables on the `catalog` branch.
 The rest of this file is about the maps of the other sources.
 
+`archive_scan.jl` holds the gzip scanner, the index writer and the tar reader that the indexing
+scripts of CMRxRecon-300 and fastMRI share.
+
 # CMRxRecon2024
 
 These scripts regenerate the committed/runtime data files under `data/` that the

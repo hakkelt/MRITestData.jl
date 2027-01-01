@@ -31,17 +31,15 @@
 # entire archive (≈120–260 GiB) once; only the small artifacts are kept.
 
 include(joinpath(@__DIR__, "synapse_common.jl"))
-include(joinpath(@__DIR__, "..", "src", "util", "zran.jl"))
-include(joinpath(@__DIR__, "..", "src", "util", "tario.jl"))
-using .Zran
-using .TarIO
+include(joinpath(@__DIR__, "archive_scan.jl"))
+using .ArchiveScan: ArchiveScan
 import CodecZlib
 using ProgressMeter
 
 # An IO sink that pushes downloaded compressed bytes straight into the zran scanner,
 # so a fragment is streamed (not buffered) through decompression + tar parsing.
 mutable struct ScanSink <: IO
-    scan::Zran.ScanState
+    scan::ArchiveScan.ScanState
     bar::ProgressMeter.Progress
     seen::Int
     buf::Vector{UInt8}   # reused scratch: `scan_feed!` wants a vector, not a raw pointer
@@ -51,12 +49,12 @@ function Base.unsafe_write(s::ScanSink, p::Ptr{UInt8}, n::UInt)
     len = Int(n)
     length(s.buf) < len && resize!(s.buf, len)
     GC.@preserve s unsafe_copyto!(pointer(s.buf), p, n)
-    Zran.scan_feed!(s.scan, len == length(s.buf) ? s.buf : view(s.buf, 1:len))
+    ArchiveScan.scan_feed!(s.scan, len == length(s.buf) ? s.buf : view(s.buf, 1:len))
     s.seen += len
     ProgressMeter.update!(s.bar, s.seen)
     return len
 end
-Base.write(s::ScanSink, b::UInt8) = (Zran.scan_feed!(s.scan, UInt8[b]); s.seen += 1; 1)
+Base.write(s::ScanSink, b::UInt8) = (ArchiveScan.scan_feed!(s.scan, UInt8[b]); s.seen += 1; 1)
 
 # TrainingSet/P001/cine_lax_ks.mat → (set, subject, modality, matfile)
 function _describe(path::AbstractString)
@@ -134,15 +132,15 @@ function main(args)
     # member's payload: the runtime then streams only ~one DEFLATE block past the
     # checkpoint to reach the file. `scan_capture!` runs from inside the tar parser (which
     # runs from inside the scanner's `on_output`), so it snapshots the chunk-start boundary.
-    scan = Zran.ScanState()
-    members = TarIO.TarMember[]
-    scanner = TarIO.TarScanner() do m
+    scan = ArchiveScan.ScanState()
+    members = ArchiveScan.TarMember[]
+    scanner = ArchiveScan.TarScanner() do m
         if endswith(m.path, ".mat")
             push!(members, m)
-            Zran.scan_capture!(scan)
+            ArchiveScan.scan_capture!(scan)
         end
     end
-    scan.on_output = (buf, n) -> TarIO.feed!(scanner, buf, n)
+    scan.on_output = (buf, n) -> ArchiveScan.feed!(scanner, buf, n)
     bar = ProgressMeter.Progress(max(total, 1); desc = "Indexing $(setname) ", dt = 0.5)
     sink = ScanSink(scan, bar)
 
@@ -150,7 +148,7 @@ function main(args)
         url = synapse_presigned_url(id, token)
         Downloads.download(url, sink)
     end
-    checkpoints = Zran.scan_finish!(scan)
+    checkpoints = ArchiveScan.scan_finish!(scan)
     ProgressMeter.finish!(bar)
     @info "scan complete" mat_members = length(members) checkpoints = length(checkpoints)
 
@@ -166,7 +164,7 @@ function main(args)
 
     # gzip-compressed zran index (checkpoints are per-file, so no fixed interval).
     blob = IOBuffer()
-    Zran.write_index(blob, 0, checkpoints)
+    ArchiveScan.write_index(blob, 0, checkpoints)
     open(index_out, "w") do io
         write(io, CodecZlib.transcode(CodecZlib.GzipCompressor, take!(blob)))
     end
