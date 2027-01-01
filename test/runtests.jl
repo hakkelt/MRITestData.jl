@@ -3,7 +3,7 @@ using TestItemRunner
 # Tag-based gating:
 #   :network — live downloads from mridata.org / OCMR / Synapse; opt in with
 #              MRITESTDATA_NETWORK_TESTS=true.
-# Everything else (catalog, cache, load, browse, :quality/Aqua+JET) runs by default.
+# Everything else (catalog, cache, load, :quality/Aqua+JET) runs by default.
 const RUN_NETWORK = get(ENV, "MRITESTDATA_NETWORK_TESTS", "false") == "true"
 
 # Optional ARGS-based subset filter: pass tag(s) or test name(s) as a single
@@ -21,6 +21,8 @@ const FILTER_TAGS = map(p -> Symbol(p[2:end]), filter(x -> startswith(x, ":"), F
 const FILTER_NAMES = filter(x -> !startswith(x, ":"), FILTER_PARTS)
 
 @run_package_tests filter = ti -> begin
+    # The browser is a package of its own, with its own tests.
+    contains(ti.filename, "MRITestDataBrowser") && return false
     # When an explicit subset filter is given, honour it unconditionally (the
     # caller opts in to whatever they ask for, including :network).
     if !isempty(FILTER_PARTS)

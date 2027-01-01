@@ -21,6 +21,9 @@ All notable changes to MRITestData.jl are documented here. The format follows
 - **Breaking:** a filter that can never match is an error: an unknown name, a value that is not in the
   vocabulary of the field, or one of a wrong type. The keyword `strict` is gone. A function is not
   called for unknown values, so `receiver_channels = >=(8)` works.
+- **Breaking:** the terminal browser is a package of its own, `MRITestDataBrowser`, with
+  `run_browser`, the app `mridata-browser` and the query language. `query("anatomy=knee AND R<3")`
+  is gone; use keywords and `filter`. MRITestData no longer depends on Tachikoma and Preferences.
 - All sources have a catalog table in the same format, `data/<source>.tsv`.
 - **Breaking:** the download path, the Synapse token and the fastMRI links are stored for the user, in
   `~/.config/MRITestData/settings.toml`, which only the user can read, and no longer as plain text in
@@ -74,6 +77,7 @@ All notable changes to MRITestData.jl are documented here. The format follows
 
 ### Fixed
 
+- An unknown field name in the search overlay of the browser is shown as an error.
 - `subject_id` of fastMRI breast scans has its leading zeros, as in the file names.
 - Scan parameters of CMRxRecon2024 (TR, TE, flip angle, FOV, matrix size) were those of a different
   subject for some scans, because subjects are numbered from `P001` in each of the three sets.
@@ -98,6 +102,7 @@ All notable changes to MRITestData.jl are documented here. The format follows
 
 ### Fixed
 
+- An unknown field name in the search overlay of the browser is shown as an error.
 - **fastMRI prostate and breast files were converted wrongly.** The 50 diffusion images of a
   prostate file, which differ in b-value and direction, were added up; they are now separate
   repetitions. In prostate T2 files the lines sampled by two averages counted twice; each line is
@@ -139,6 +144,7 @@ All notable changes to MRITestData.jl are documented here. The format follows
 
 ### Fixed
 
+- An unknown field name in the search overlay of the browser is shown as an error.
 - Range requests against pre-signed URLs retry transient failures. Synapse's S3 front
   answers a fraction of valid range requests with 403 AccessDenied, so a CMRxRecon download
   of many blocks almost always failed. A range request that fails with 403 or 5xx is now
@@ -171,6 +177,7 @@ All notable changes to MRITestData.jl are documented here. The format follows
 
 ### Fixed
 
+- An unknown field name in the search overlay of the browser is shown as an error.
 - `load_raw` fills in a missing receiver dwell time. The USC Speech exporter leaves
   `sample_time_us = 0` in every profile header, which made `AcquisitionData(raw)` (and any
   other consumer of the trajectory) fail with `ArgumentError: range step cannot be zero`;

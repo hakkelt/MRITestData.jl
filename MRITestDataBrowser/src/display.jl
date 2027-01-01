@@ -18,8 +18,6 @@ function _human_bytes(n::Integer)
 end
 
 # ── Cross-source entry formatting ─────────────────────────────────────────────────
-# Each source's DatasetEntry now carries a shared cross-source vocabulary directly (see
-# taxonomy.jl), so these helpers are purely presentational — no more per-source coercion.
 
 _fmt_b0(v) = v === nothing ? "?" : string(v, "T")
 _fmt_channels(v) = v === nothing ? "?" : string(v, "ch")

@@ -73,10 +73,10 @@ SCRIPT: list[tuple[float, "bytes | None"]] = [
 
 JULIA = os.environ.get("JULIA", "julia")
 BOOT = (
-    "using MRITestData, Preferences; "
+    "using MRITestData, MRITestDataBrowser; "
     'MRITestData.set_download_path!(:cache); '
     # start from the default (all) columns so the recording is reproducible
-    'set_preferences!(MRITestData, "browser_columns" => nothing; force = true); '
+    'MRITestDataBrowser._persist_columns(nothing); '
     "run_browser(offline = true)"
 )
 
@@ -84,7 +84,7 @@ BOOT = (
 def main() -> int:
     env = dict(os.environ, TERM="xterm-256color", LINES=str(ROWS), COLUMNS=str(COLS))
     child = pexpect.spawn(
-        JULIA, ["--project=.", "--color=yes", "-e", BOOT],
+        JULIA, ["--project=docs", "--color=yes", "-e", BOOT],
         cwd=REPO, env=env, dimensions=(ROWS, COLS), encoding=None, timeout=120,
     )
 

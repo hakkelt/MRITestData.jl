@@ -135,6 +135,14 @@ function _synapse_token()::String
     return isempty(token) ? get(_read_settings(), "synapse_token", "") : token
 end
 
+"""
+    MRITestData.needs_synapse_token(entry) -> Bool
+
+Whether a download of `entry` needs a Synapse token and none is set, see
+[`set_synapse_token!`](@ref).
+"""
+needs_synapse_token(e::DatasetEntry) = e.location.access === SYNAPSE_PARTS && isempty(_synapse_token())
+
 # The `file name => signed URL` pairs in the access email of fastMRI.
 function _parse_fastmri_email(text::AbstractString)
     commands = eachmatch(r"""curl\s+-C\s+-\s+"([^"]+)"\s+--output\s+(\S+)""", text)

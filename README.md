@@ -99,12 +99,14 @@ query(text = "prisma")
 
 ## Interactive browser
 
-`run_browser()` (or the standalone `mridata-browser` app) opens a full-screen terminal
-browser to filter, search, sort and download datasets:
+The package [`MRITestDataBrowser`](https://hakkelt.github.io/MRITestData.jl/dev/browser/), in the same
+repository, is a full-screen terminal browser to filter, search, sort and download datasets. It is
+also available as the shell command `mridata-browser`:
 
 ![The mridata-browser terminal UI](docs/src/assets/browser-demo.gif)
 
 ```julia
+using MRITestDataBrowser             # Pkg.add("MRITestDataBrowser")
 run_browser()                        # all sources
 run_browser(source = :ocmr, offline = true)
 ```
@@ -112,7 +114,7 @@ run_browser(source = :ocmr, offline = true)
 Keys: `↑↓` move · `PgUp/PgDn` page · `/` search (string or expression query) · `f`
 filter · `c` columns · `1`-`9` sort · `d` details pane · `⏎` download · `q` quit.
 
-The column selection (`c`) is persisted in `LocalPreferences.toml` and restored on the
+The column selection (`c`) is restored on the
 next launch.
 
 ## Working with the raw data

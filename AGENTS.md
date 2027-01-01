@@ -64,15 +64,16 @@ the `[workspace] projects = ["test"]` layout, never editing `Manifest.toml`,
 - **Settings** (`src/settings.jl`): download path, Synapse token, fastMRI links and the dismissed terms
   notice, in `~/.config/MRITestData/settings.toml` (mode 600). Environment variables take precedence.
   Tests set `XDG_CONFIG_HOME` to a temporary directory.
-- **Browse** (`src/browse.jl`): standalone Julia App (`mridata-browser`) built on
-  Tachikoma.jl's `PagedDataTable` for interactive browse/filter/search/download. The
-  app's `julia_flags` (Project.toml `[apps.mridata-browser]`) minimise launch compile
-  time. CMRxRecon downloads prompt for a Synapse token if none is set.
+- **Browser** (`MRITestDataBrowser/`): a package of its own in this repository, with the terminal
+  browser built on Tachikoma.jl's `PagedDataTable`, its query language (`query_language.jl`), and the
+  app `mridata-browser`, whose `julia_flags` minimize the compile time at launch. It uses only public
+  names of MRITestData. CMRxRecon downloads prompt for a Synapse token if none is set.
 
 ## Commands
 
 - **Instantiate**: `julia --project=. -e 'using Pkg; Pkg.instantiate()'`
 - **Run tests** (offline; default): `julia --project=test test/runtests.jl`
+- **Run the tests of the browser**: `julia --project=MRITestDataBrowser/test MRITestDataBrowser/test/runtests.jl`
 - **Run a subset** (by tag or exact name):
   `julia --project=test test/runtests.jl ":quality"`
   `julia --project=test test/runtests.jl "OCMR: refresh index + download + load"`
@@ -89,7 +90,7 @@ the `[workspace] projects = ["test"]` layout, never editing `Manifest.toml`,
   exact test names; this overrides the default gating, so `:network` is included if
   explicitly named.
 - **Tag scheme** (mind these when adding tests):
-  - default (no special tag): offline unit tests — catalog, cache, load, Browse, Aqua, JET.
+  - default (no special tag): offline unit tests — catalog, cache, load, Aqua, JET.
   - `:quality` — Aqua + JET static analysis.
   - `:network` — **opt-in** live downloads (mridata.org / OCMR / Synapse); only run when
     `MRITESTDATA_NETWORK_TESTS=true` or explicitly named in the ARGS filter. CMRxRecon

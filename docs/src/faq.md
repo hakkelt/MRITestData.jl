@@ -83,7 +83,6 @@ attempt:
 
 ```julia
 query(source = :ocmr, offline = true)
-run_browser(offline = true)
 ```
 
 Actual file downloads do need the network and will throw if it is unavailable.

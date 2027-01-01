@@ -212,6 +212,12 @@ end
                 @test startswith(_settings_path(), dir)
                 Sys.iswindows() || @test filemode(_settings_path()) & 0o077 == 0
                 @test withenv(_synapse_token, "SYNAPSE_AUTH_TOKEN" => "variable") == "variable"
+                private = first(query(source = :cmrxrecon2024, offline = true))
+                @test !MRITestData.needs_synapse_token(private)
+                set_synapse_token!("")
+                @test MRITestData.needs_synapse_token(private)
+                @test !MRITestData.needs_synapse_token(first(query(source = :ocmr, offline = true)))
+                set_synapse_token!("stored")
 
                 downloads = joinpath(dir, "downloads")
                 set_download_path!(downloads)

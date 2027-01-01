@@ -11,7 +11,7 @@ jobs:
         run: using Pkg; Pkg.add("CompatHelper")
         shell: julia --color=yes {0}
       - name: Run CompatHelper
-        run: using CompatHelper; CompatHelper.main(; subdirs = ["", "test", "docs"])
+        run: using CompatHelper; CompatHelper.main(; subdirs = ["", "test", "docs", "MRITestDataBrowser", "MRITestDataBrowser/test"])
         shell: julia --color=yes {0}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

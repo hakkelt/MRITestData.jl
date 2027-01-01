@@ -25,7 +25,6 @@ using Downloads: Downloads
 using TOML: TOML
 using ProgressMeter: ProgressMeter
 using Dates: Dates
-using Preferences: load_preference, set_preferences!
 using PrecompileTools: @compile_workload
 
 import MAT
@@ -61,11 +60,8 @@ include("download/cache.jl")
 include("download/reader.jl")
 include("catalog/index_cache.jl")
 include("catalog/query.jl")
-include("catalog/query_expr.jl")
 include("download/extract.jl")
 include("download/fetch.jl")
-include("catalog/display.jl")
-include("browse.jl")
 include("load/ismrmrd.jl")
 include("load/mat.jl")
 include("load/ismrmrd_build.jl")
@@ -99,12 +95,11 @@ export CONTRASTS, TRAJECTORIES, ANATOMIES, CARDIAC_SYNC, ECHO_TYPES,
 export download_original, ismrmrd_file, cache_path, is_cached, clear_cache
 export refresh_index, index_age_days
 export load_ismrmrd
-export run_browser
 @static if VERSION >= v"1.11"
     eval(
         Expr(
             :public, :load_mat, :terms_notice, :dismiss_terms_notice!, :enable_terms_notice!,
-            :set_download_path!, :set_synapse_token!, :set_fastmri_urls!, :fastmri_url_expires,
+            :set_download_path!, :set_synapse_token!, :needs_synapse_token, :set_fastmri_urls!, :fastmri_url_expires,
         )
     )
 end

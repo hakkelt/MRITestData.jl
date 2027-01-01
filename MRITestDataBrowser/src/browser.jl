@@ -1,20 +1,7 @@
-# ── Browse ────────────────────────────────────────────────────────────────────
-# Interactive full-screen dataset browser built on Tachikoma.jl's PagedDataTable.
-# Can be used directly from the Julia REPL via `run_browser()`, or installed as
-# the standalone shell command `mridata-browser` via Pkg.Apps.
-
-using Tachikoma:
-    Tachikoma, Block, Buffer, Frame, GraphicsRegion, KeyEvent, Model, MouseEvent, PagedDataTable,
-    PixelSnapshot, Rect, Span, StatusBar, TextInput, app, bottom, center,
-    col_right, handle_key!, handle_mouse!, inner, mouse_left, mouse_press, pdt_set_provider!,
-    record_app, render, right, set_char!, set_string!, set_text!, text, tstyle
-using Tachikoma.Paged:
-    InMemoryPagedProvider, PagedColumn, pdt_fetch!
-
 # ── Column definitions ────────────────────────────────────────────────────────
 #
 # The cell *values* and their formatters are cross-source concerns and live in
-# `catalog/display.jl` (`_sampling_value`, `_fmt_*`), which has no TTY
+# `display.jl` (`_sampling_value`, `_fmt_*`), which has no TTY
 # dependency; this file only wires them into the table.
 
 # Column 1 holds the entry's index into the `entries` vector so the selected
@@ -39,10 +26,7 @@ const _COLUMNS = PagedColumn[
 # The index column carries the entry index.
 const _INDEX_COL = findfirst(c -> c.name == "#", _COLUMNS)::Int
 
-# ✓ when the file is already in the Scratch cache — a local check, no network, and the
-# single highest-value column for day-to-day use. Guarded because the precompile workload
-# builds a BrowserModel before `__init__` has set `CACHE_DIR`.
-_fmt_cached(e::DatasetEntry) = isempty(CACHE_DIR[]) ? "" : (is_cached(e) ? "✓" : "")
+_fmt_cached(e::DatasetEntry) = is_cached(e) ? "✓" : ""
 
 # Any value stringified for display; `nothing` reads as "?" like every
 # other cross-source cell.
@@ -127,6 +111,8 @@ function _build_provider(
     return InMemoryPagedProvider(columns, data), columns
 end
 
+_source(name::Symbol) = only(s for s in list_sources() if s.name === name)
+
 # ── Model ─────────────────────────────────────────────────────────────────────
 
 # stage:
@@ -174,21 +160,13 @@ mutable struct BrowserModel <: Model
     const missingness_filters::Dict{String, Symbol}
 end
 
-# Persisted browser column selection (the `c` picker). Stored in `LocalPreferences.toml`
-# as the list of visible column names; an absent preference means "show every column".
-function _load_persisted_columns()::Union{Nothing, Vector{String}}
-    v = load_preference(MRITestData, "browser_columns", nothing)
-    v === nothing && return nothing
-    return String[String(x) for x in v]
-end
+# The file with the names of the visible columns, one per line. Without it, all are shown.
+_columns_file() = joinpath(@get_scratch!("settings"), "columns.txt")
 
-function _persist_columns(visible::Union{Nothing, Vector{String}})
-    set_preferences!(
-        MRITestData, "browser_columns" => visible;
-        export_prefs = false, force = true,
-    )
-    return nothing
-end
+_load_persisted_columns() = isfile(_columns_file()) ? readlines(_columns_file()) : nothing
+
+_persist_columns(::Nothing) = rm(_columns_file(); force = true)
+_persist_columns(visible::Vector{String}) = write(_columns_file(), join(visible, '\n'))
 
 function BrowserModel(
         entries::Vector{DatasetEntry};
@@ -299,12 +277,6 @@ function _clear_all_filters!(m::BrowserModel)
     _rebuild_provider!(m)
     return nothing
 end
-
-# CMRxRecon (2024 and -300) downloads require a Synapse Personal Access Token. An entry
-# needs the token-entry modal when it comes from a Synapse source and none is configured.
-_needs_synapse_token(e::DatasetEntry) =
-    e.location.access === SYNAPSE_PARTS && isempty(_synapse_token())
-_needs_synapse_token(::Nothing) = false
 
 Tachikoma.should_quit(m::BrowserModel) = m.quit
 
@@ -445,7 +417,8 @@ function _update_query!(m::BrowserModel, evt::KeyEvent)
             _rebuild_provider!(m)
             m.stage = :browse
         catch err
-            err isa QueryParseError || rethrow()
+            # An `ArgumentError` is an unknown field name.
+            err isa Union{QueryParseError, ArgumentError} || rethrow()
             m.query_error = sprint(showerror, err)
         end
         return nothing
@@ -454,9 +427,12 @@ function _update_query!(m::BrowserModel, evt::KeyEvent)
     return nothing
 end
 
-# The sources actually present among `m.entries` — used to validate/resolve `extra` field
+# The sources actually present among `m.entries` . Their `extra` keys are field
 # names in a query.
-_query_sources(m::BrowserModel) = _source.(unique(e.source for e in m.entries))
+function _query_sources(m::BrowserModel)
+    names = unique(e.source for e in m.entries)
+    return filter(s -> s.name in names, list_sources())
+end
 
 function _update_columns!(m::BrowserModel, evt::KeyEvent)
     n = length(m.column_toggle)
@@ -484,7 +460,8 @@ end
 function _update_confirm!(m::BrowserModel, evt::KeyEvent)
     if evt.key == :char && (evt.char == 'y' || evt.char == 'Y')
         # Synapse-backed sources need a PAT first; otherwise go straight to the path.
-        m.stage = _needs_synapse_token(m.selected) ? :token : :path
+        e = m.selected
+        m.stage = e !== nothing && MRITestData.needs_synapse_token(e) ? :token : :path
     elseif evt.key == :escape || (evt.key == :char && (evt.char == 'n' || evt.char == 'N'))
         m.selected = nothing
         m.stage = :browse
@@ -502,7 +479,7 @@ function _update_token!(m::BrowserModel, evt::KeyEvent)
     if evt.key == :enter
         tok = strip(text(m.token_input))
         if !isempty(tok)
-            set_synapse_token!(String(tok))
+            MRITestData.set_synapse_token!(tok)
             set_text!(m.token_input, "")
             m.stage = :path
         end
@@ -521,7 +498,7 @@ function _update_path!(m::BrowserModel, evt::KeyEvent)
         e = m.selected
         if e !== nothing
             dest = strip(text(m.path_input))
-            isempty(dest) && (dest = joinpath(pwd(), _cache_basename(e)))
+            isempty(dest) && (dest = joinpath(pwd(), basename(cache_path(e))))
             # Leave the TUI; the download runs once app() releases the terminal.
             _quit!(m, DownloadRequest(e, String(dest)))
         end
@@ -795,18 +772,17 @@ terminal, including from within the Julia REPL.
   expression query)
 - `c` open the column-visibility picker — `Space` toggles the highlighted column,
   `Enter` applies, `Esc` cancels; `"#"` (the row index) is always shown. The applied
-  selection is persisted in `LocalPreferences.toml` and restored on the next launch
+  selection is restored on the next launch
 - `1`-`9` sort by that column (toggles ascending/descending)
 - `d` open the details pane for the highlighted dataset — a `keyword │ value │ description`
   table of every `extra` key it carries (the keyword is also its `query` filter name; the description column wraps). `Esc`/`d`/`q` closes it — no download quit
 - `Enter` select the highlighted dataset and start the download flow
 - `q` / `Esc` quit without downloading
 
-`source` selects sources as in [`query`](@ref). With a single source, a couple of that source's most
+`source` selects sources as in [`query`](@ref MRITestData.query). With a single source, a couple of that source's most
 useful fields (e.g. OCMR's `scanner_model`) are added as columns.
 
-**Search / expression queries (`s`)** use the same boolean language as the string form of
-[`query`](@ref) — `AND`/`OR` (AND binds tighter), parentheses, `=`/`!=`/`<`/`<=`/`>`/`>=`,
+**Search / expression queries (`s`)** have `AND`/`OR` (AND binds tighter), parentheses, `=`/`!=`/`<`/`<=`/`>`/`>=`,
 quoted or bare values, `*` wildcards for string matches, `K`/`M`/`G` size suffixes on
 numbers, and `nothing` for "no value":
 ```
@@ -815,7 +791,7 @@ anatomy=knee AND fully_sampled=true
 size < 100M
 R != nothing
 ```
-Field names accept any [`DatasetEntry`](@ref) field, the friendly aliases matching the
+Field names accept any [`DatasetEntry`](@ref MRITestData.DatasetEntry) field, the friendly aliases matching the
 table's column headers (`dataset`/`source`, `r`, `b0`, `channels`, `frames`, `size`,
 `sampling`), or a per-source `extra` key. Changing the visible columns resets the
 per-column filter/sort state (column indices move underneath it); an expression query
@@ -830,7 +806,7 @@ Returns the path of the downloaded file, or `nothing` if you quit without downlo
 A failed download is reported and then rethrown, so the cause reaches the REPL.
 
 ```julia
-using MRITestData
+using MRITestDataBrowser
 run_browser()                             # browse all sources
 run_browser(source = :ocmr)              # one source only
 run_browser(offline = true)              # skip the network

@@ -74,12 +74,6 @@ MATLAB k-space arrays of CMRxRecon2024 files; see [`load_mat`](@ref MRITestData.
 MRITestData.load_mat
 ```
 
-## Interactive browser
-
-```@docs
-run_browser
-```
-
 ## Functions for settings
 
 These functions are not exported: call them as `MRITestData.set_download_path!(â€¦)`.
@@ -88,6 +82,7 @@ These functions are not exported: call them as `MRITestData.set_download_path!(â
 dismiss_terms_notice!
 enable_terms_notice!
 set_synapse_token!
+needs_synapse_token
 ```
 
 ### fastMRI credentials

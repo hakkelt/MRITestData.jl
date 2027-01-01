@@ -2,11 +2,10 @@
     using ExplicitImports
     using MRITestData
 
-    # Names their packages document but do not declare public: the functions of Tachikoma's
-    # model interface, which the browser adds methods to, and HDF5's dataset type and bindings of
-    # the C library.
+    # Names that HDF5 documents but does not declare public: the dataset type and the bindings of the C
+    # library.
     undeclared = (
-        :view, :update!, :should_quit, :task_queue, :pre_render!, :Dataset, :API, :hdf5_type_id,
+        :Dataset, :API, :hdf5_type_id,
         :h5t_create, :h5t_insert, :h5t_close, :h5d_read, :h5d_write,
         :H5T_COMPOUND, :H5S_ALL, :H5P_DEFAULT,
     )

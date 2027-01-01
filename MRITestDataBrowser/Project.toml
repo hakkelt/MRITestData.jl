@@ -1,0 +1,23 @@
+name = "MRITestDataBrowser"
+uuid = "3ca502de-d31c-485e-ba74-a399380a2f17"
+version = "0.1.0"
+authors = ["Tamas Hakkel <hakkelt@gmail.com>"]
+
+[deps]
+MRITestData = "b3f1a2c4-5d6e-4a7b-9c8d-0e1f2a3b4c5d"
+PrecompileTools = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
+Scratch = "6c6a2e73-6563-6170-7368-637461726353"
+Tachikoma = "468859d6-42d8-48b7-8ad9-1d312e0e3b0a"
+
+[sources]
+MRITestData = {path = ".."}
+
+[compat]
+MRITestData = "0.2"
+PrecompileTools = "1"
+Scratch = "1"
+Tachikoma = "2"
+julia = "1.10"
+
+[apps.mridata-browser]
+julia_flags = ["--compile=min", "--optimize=0"]

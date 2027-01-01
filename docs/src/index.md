@@ -35,7 +35,8 @@ page does not repeat it.
 | understand k-space, ISMRMRD, and what `load_ismrmrd` returns | [Concepts & data model](@ref) |
 | go from install to a reconstructed image | [Tutorial](@ref) |
 | look up a term | [Glossary](@ref) |
-| filter, browse, cache, reconstruct | [Usage](@ref) |
+| filter, cache, reconstruct | [Usage](@ref) |
+| browse the catalog in the terminal | [Interactive browser](@ref) |
 | know exactly what a source contains | [Dataset contents](@ref) |
 | understand the catalog field names | [Taxonomy](@ref) |
 | fix a credential / download / recon problem | [FAQ & troubleshooting](@ref) |

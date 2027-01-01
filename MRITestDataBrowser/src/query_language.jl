@@ -1,6 +1,4 @@
-# String-based boolean query language: a compound-condition front end for `query`
-# (see `query.jl`), used by the interactive browser's `/` overlay and callable directly
-# from the REPL as `query("...")`. Pure parsing/evaluation, no TTY dependency.
+# The query language of the browser's search overlay. Pure parsing and evaluation, without a terminal.
 #
 #   or_expr  := and_expr (OR and_expr)*
 #   and_expr := atom (AND atom)*
@@ -372,52 +370,4 @@ function _compile_node(n::QCmp, known_extra)
     op = n.op
     lit = n.value
     return e -> _query_cmp(getval(e), op, lit)
-end
-
-# ── Public entry point ───────────────────────────────────────────────────────
-
-"""
-    query(text::AbstractString; source = missing, offline = false)
-        -> Vector{DatasetEntry}
-
-The string-expression counterpart of the keyword form of [`query`](@ref): parse `text` as
-a boolean expression and return the matching entries.
-
-# Grammar
-```
-or_expr  := and_expr (OR and_expr)*
-and_expr := atom (AND atom)*
-atom     := '(' or_expr ')' | field OP value
-OP       := '=' | '!=' | '<' | '<=' | '>' | '>='
-```
-`AND`/`OR` are case-insensitive and `AND` binds tighter than `OR`; parenthesize to
-override. A value is a bare word, a `'single'`/`"double"`-quoted string, a number, or the
-bare word `nothing` (also `null`/`missing`/`none`) — `R = nothing` matches entries with no
-acceleration, `R != nothing` matches the ones that have it. A number may carry a size
-suffix — `K`/`M`/`G` (1000-based) or `Ki`/`Mi`/`Gi` (1024-based), with an optional trailing
-`B` — so `size < 100M` and `size >= 2GiB` work (a lone trailing `T` is ignored, so `b0=3T`
-reads as `3`). A string containing `*` is matched as a case-insensitive glob (`*` → any run
-of characters, anchored); without `*` it's an exact case-insensitive compare.
-`<`/`<=`/`>`/`>=` compare numerically and never match a non-numeric or missing field.
-
-`field` accepts any [`DatasetEntry`](@ref) field name, a friendly alias matching the
-browser's column headers (`dataset`/`source`, `r`/`accel` → `acceleration`, `b0` →
-`field_strength`, `channels` → `receiver_channels`, `frames` → `num_frames`, `size` →
-`size_bytes`, `sampling` → the same fully-sampled/pattern value the browser
-displays), or a per-source `extra` key (see [`Source`](@ref)) — all case-insensitive.
-An unknown name is an error.
-
-# Examples
-```julia
-query("dataset=fastmri AND R<3")
-query("id='fs_*'")
-query("(anatomy=knee AND R<3) OR fully_sampled=true")
-query("dataset=ocmr AND size < 100M")
-query("R != nothing")                     # only entries with a known acceleration
-```
-"""
-function query(text::AbstractString; source = missing, offline::Bool = false)
-    sources = _select_sources(source)
-    matches = _compile_query_expr(parse_query_expr(text), sources)
-    return DatasetEntry[e for s in sources for e in _catalog_entries(s; offline) if matches(e)]
 end

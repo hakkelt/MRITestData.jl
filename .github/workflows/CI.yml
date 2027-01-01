@@ -41,7 +41,16 @@ jobs:
       # Network (:network) tests are opt-in (need live downloads / a Synapse token) and
       # are NOT run in CI — the default test run is fully offline.
       - uses: julia-actions/julia-runtest@v1
+      # Julia 1.10 does not read the path of MRITestData in `[sources]`.
+      - name: Use this MRITestData in the browser
+        run: julia --color=yes --project=MRITestDataBrowser -e 'using Pkg; Pkg.develop(path = ".")'
+        shell: bash
+      - uses: julia-actions/julia-runtest@v1
+        with:
+          project: MRITestDataBrowser
       - uses: julia-actions/julia-processcoverage@v1
+        with:
+          directories: src,MRITestDataBrowser/src
       - uses: codecov/codecov-action@v7
         with:
           files: lcov.info
