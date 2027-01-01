@@ -19,6 +19,16 @@ julia --project=. scripts/build_catalogs.jl
 `archive_scan.jl` holds the gzip scanner, the index writer and the tar reader that the indexing
 scripts of CMRxRecon-300 and fastMRI share.
 
+The checkpoint indexes of the `.tar.gz` archives (CMRxRecon-300, fastMRI prostate and breast) are
+lazy artifacts, not files of the repository. The indexing scripts write them to
+`scripts/indexes/<artifact>/`, which git ignores. `pack_indexes.jl` packs them and updates
+`Artifacts.toml`; then publish the archives as assets of a new GitHub release:
+
+```sh
+julia --project=. scripts/pack_indexes.jl indexes-2
+gh release create indexes-2 scripts/indexes/*.tar.gz --latest=false --title indexes-2
+```
+
 # CMRxRecon2024
 
 These scripts write the files that the catalog table and the downloads of CMRxRecon2024 need. You only need them when adding new dataset
@@ -214,11 +224,12 @@ pull one `.mat` with HTTP range requests.
 
 One streaming pass over an archive records every `.mat` member's uncompressed payload
 offset + size and captures **one zran checkpoint placed just before each member**, writing
-three files to `data/`:
+three files:
 
 - `cmrxrecon300_<set>_parts.toml` — fragment-name → Synapse entity-ID map
 - `cmrxrecon300_<set>_map.csv` — `path,set,subject,modality,matfile,data_offset,size`
-- `cmrxrecon300_<set>_index.bin.gz` — gzip-compressed zran checkpoint index (one per file)
+- `scripts/indexes/cmrxrecon300_indexes/cmrxrecon300_<set>.bin.gz` — gzip-compressed zran checkpoint index (one
+  per file)
 
 ```sh
 # DemoData (small; the committed network-test fixture)
@@ -332,7 +343,7 @@ Two archive formats are used:
 | `.tar.gz` | prostate, breast | zran checkpoint + HTTP range requests |
 
 The per-member offset maps and (for `.tar.gz`) zran checkpoint indices are stored in
-`scripts/maps/fastmri_map.csv` and `data/fastmri_zran/` and must be regenerated whenever new
+`scripts/maps/fastmri_map.csv` and `scripts/indexes/fastmri_indexes/` and must be regenerated whenever new
 archives are added. Run `build_catalogs.jl` afterwards.
 
 ## Credential setup
@@ -402,7 +413,7 @@ simultaneously:
    boundary just before each member's payload. This lets the runtime seek mid-stream and
    re-inflate only the bytes it needs.
 
-Per-archive checkpoint indices are written to `data/fastmri_zran/<archive_stem>.bin.gz`;
+Per-archive checkpoint indices are written to `scripts/indexes/fastmri_indexes/<archive_stem>.bin.gz`;
 member metadata is appended to `scripts/maps/fastmri_map.csv` (same schema as the xz entries, with
 `series_variant` holding the archive filename's middle token — `singlecoil`/`multicoil`
 for knee/brain, or the sequence type `DIFF`/`T2` for prostate archives — never a coil
@@ -462,7 +473,7 @@ wait
     >> scripts/maps/fastmri_map.csv
 ```
 
-The per-archive zran indices (`data/fastmri_zran/*.bin.gz`) are written directly by each
+The per-archive zran indices (`scripts/indexes/fastmri_indexes/*.bin.gz`) are written directly by each
 job and require no merging — one file per archive, each independent.
 
 ---

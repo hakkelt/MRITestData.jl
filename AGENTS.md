@@ -50,7 +50,8 @@ the `[workspace] projects = ["test"]` layout, never editing `Manifest.toml`,
   `.tar.xz` members from a `read_range` function, without networking. `.tar.gz` members need a
   **zran** checkpoint index (`src/util/zran.jl`: libz `ccall` wrappers + 32 KiB dictionary +
   `inflatePrime` bit offset). Maps and indexes are built offline by maintainer scripts
-  (`scripts/`) and committed to `scripts/maps/` and `data/`. mridata.org counts every request to its download address,
+  (`scripts/`) and committed to `scripts/maps/` and `data/`, except the zran indexes, which are lazy
+  artifacts (`Artifacts.toml`, `scripts/pack_indexes.jl`). mridata.org counts every request to its download address,
   so nothing may request it more than once per download.
 - **Load** (`src/load/`): `ismrmrd_file` returns the path of an ISMRMRD file for any entry:
   the original if it is good, else one made by `_convert(Val(source), …)` or `_repair` in

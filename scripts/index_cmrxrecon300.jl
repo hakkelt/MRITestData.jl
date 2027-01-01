@@ -13,10 +13,11 @@
 #      just before each `.mat` member, so the runtime resumes inflation a fraction of a
 #      block before the file and streams almost nothing beyond the file itself.
 #
-# It writes three files, the map to scripts/maps/ and the others to data/ (set = demo|training|validation|test):
+# It writes three files, the parts to data/, the map to scripts/maps/ and the index to
+# scripts/indexes/cmrxrecon300_indexes/, for pack_indexes.jl (set = demo|training|validation|test):
 #   * cmrxrecon300_<set>_parts.toml  — fragment-name → Synapse entity-ID map + chunk size
 #   * cmrxrecon300_<set>_map.csv     — path,set,subject,modality,matfile,data_offset,size
-#   * cmrxrecon300_<set>_index.bin.gz — gzip-compressed zran checkpoint index (one per file)
+#   * cmrxrecon300_<set>.bin.gz — gzip-compressed zran checkpoint index (one per file)
 #
 # Usage:
 #   julia --project=. scripts/index_cmrxrecon300.jl TrainingSet
@@ -103,7 +104,7 @@ function main(args)
     datadir = normpath(joinpath(@__DIR__, "..", "data"))
     parts_out = joinpath(datadir, "cmrxrecon300_$(setlow)_parts.toml")
     map_out = joinpath(@__DIR__, "maps", "cmrxrecon300_$(setlow)_map.csv")
-    index_out = joinpath(datadir, "cmrxrecon300_$(setlow)_index.bin.gz")
+    index_out = joinpath(mkpath(joinpath(@__DIR__, "indexes", "cmrxrecon300_indexes")), "cmrxrecon300_$(setlow).bin.gz")
 
     token = resolve_synapse_token(token_arg)
 

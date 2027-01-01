@@ -23,6 +23,7 @@ module MRITestData
 using Scratch: @get_scratch!
 using Downloads: Downloads
 using TOML: TOML
+using LazyArtifacts: LazyArtifacts, @artifact_str
 using ProgressMeter: ProgressMeter
 using Dates: Dates
 using PrecompileTools: @compile_workload

@@ -330,7 +330,7 @@ sampled.
 | Anatomy | **knee, brain, prostate, breast** |
 | File format | **fastMRI HDF5 layout** (`kspace` / optional `mask` / `ismrmrd_header`) → converted to cached ISMRMRD on first load (same converter as M4Raw) |
 | Access | **form-gated** — request at [fastmri.med.nyu.edu](https://fastmri.med.nyu.edu); the email carries **90-day pre-signed AWS S3 URLs**. Register them with [`set_fastmri_urls!`](@ref MRITestData.set_fastmri_urls!) |
-| Archives | knee & brain: `.tar.xz` (xz block-level range extraction); prostate & breast: `.tar.gz` (zran checkpoint index in `data/fastmri_zran/`) |
+| Archives | knee & brain: `.tar.xz` (xz block-level range extraction); prostate & breast: `.tar.gz` (zran checkpoint index) |
 
 Individual scans are extracted from the archives without downloading them whole. See
 [fastMRI: form-gated credentials](@ref).

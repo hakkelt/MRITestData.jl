@@ -10,7 +10,7 @@
 #   2. Capture one zran checkpoint (32 KiB dictionary + bit offset) at the DEFLATE block
 #      boundary just before each .h5 member's payload. This lets the runtime resume
 #      decompression just before the file and stream to the end.
-#   3. Write a per-archive checkpoint index to data/fastmri_zran/<archive_stem>.bin.gz.
+#   3. Write a per-archive checkpoint index to scripts/indexes/fastmri_indexes/<archive_stem>.bin.gz.
 #
 # USAGE:
 #   julia --project=. scripts/index_fastmri_gz.jl [--fresh] [--download-dir DIR] archive_key ...
@@ -21,7 +21,7 @@
 #
 # OUTPUT:
 #   - Appends rows to scripts/maps/fastmri_map.csv
-#   - Writes data/fastmri_zran/<archive_stem>.bin.gz per archive
+#   - Writes scripts/indexes/fastmri_indexes/<archive_stem>.bin.gz per archive
 #
 # PREREQUISITES:
 #   julia --project=. -e 'using Pkg; Pkg.instantiate()'
@@ -33,7 +33,7 @@ include(joinpath(@__DIR__, "fastmri_common.jl"))
 include(joinpath(@__DIR__, "archive_scan.jl"))
 using .ArchiveScan: ArchiveScan
 
-const ZRAN_DIR = joinpath(_PKG_DIR, "data", "fastmri_zran")
+const ZRAN_DIR = joinpath(_PKG_DIR, "scripts", "indexes", "fastmri_indexes")
 
 # ── Archive metadata ──────────────────────────────────────────────────────────
 

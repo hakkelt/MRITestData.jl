@@ -1,0 +1,15 @@
+[cmrxrecon300_indexes]
+git-tree-sha1 = "2c1750b333a7af811ed00934749995c5201fe56a"
+lazy = true
+
+    [[cmrxrecon300_indexes.download]]
+    sha256 = "de292984559bac005b0b431f04e62bcfe0ec16951554bc17a8f8f2184a23e1a1"
+    url = "https://github.com/hakkelt/MRITestData.jl/releases/download/indexes-1/cmrxrecon300_indexes.tar.gz"
+
+[fastmri_indexes]
+git-tree-sha1 = "d0f8fa4578c77e624e04b594907b3016cfc32875"
+lazy = true
+
+    [[fastmri_indexes.download]]
+    sha256 = "697834220ade0efccc585e3881ea5af2ce6aea086e4bf426ec5ca87c56846200"
+    url = "https://github.com/hakkelt/MRITestData.jl/releases/download/indexes-1/fastmri_indexes.tar.gz"

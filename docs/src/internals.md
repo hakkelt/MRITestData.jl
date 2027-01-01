@@ -124,8 +124,10 @@ A `.tar.gz` is one gzip stream and cannot be read from the middle. The package s
 each member: a 32 KiB dictionary and a bit offset. `src/util/zran.jl` starts a decoder from the
 nearest checkpoint and decompresses up to the end of the member.
 
-- CMRxRecon-300: `data/cmrxrecon300_<set>_index.bin.gz`
-- fastMRI prostate and breast: `data/fastmri_zran/<archive_stem>.bin.gz`
+- CMRxRecon-300: `cmrxrecon300_<set>.bin.gz` in the artifact `cmrxrecon300_indexes`
+- fastMRI prostate and breast: `<archive_stem>.bin.gz` in the artifact `fastmri_indexes`
+
+The artifacts are downloaded from a GitHub release on first use. `scripts/pack_indexes.jl` makes them.
 
 ### xz: `.tar.xz`
 
@@ -214,7 +216,8 @@ They are needed only when adding a dataset version or when an upstream archive c
 | `generate_usc_speech_map.jl` | `scripts/maps/usc_speech_map.csv` | figshare access |
 | `generate_m4raw_map.jl` | `scripts/maps/m4raw_map.csv` | — |
 | `index_fastmri.jl` | `scripts/maps/fastmri_map.csv` (xz: knee, brain) | valid fastMRI signed URLs |
-| `index_fastmri_gz.jl` | `scripts/maps/fastmri_map.csv` + `data/fastmri_zran/` (gz: prostate, breast) | valid fastMRI signed URLs |
+| `pack_indexes.jl` | the artifacts with the zran checkpoints, `Artifacts.toml` | `gh` to publish them |
+| `index_fastmri_gz.jl` | `scripts/maps/fastmri_map.csv` + zran checkpoints (gz: prostate, breast) | valid fastMRI signed URLs |
 
 Each script's positional arguments are stored archive keys, local paths, or signed URLs;
 see [`scripts/README.md`](https://github.com/hakkelt/MRITestData.jl/blob/master/scripts/README.md)

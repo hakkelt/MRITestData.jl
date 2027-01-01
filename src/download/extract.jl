@@ -59,9 +59,11 @@ end
 # Checkpoint indexes of the `.tar.gz` archives used in this session.
 const _CHECKPOINTS = Dict{String, Vector{Zran.Checkpoint}}()
 
-_checkpoint_path(loc::FileLocation) = loc.access === SIGNED_URL ?
-    joinpath(_DATA_DIR, "fastmri_zran", replace(loc.address, r"\.(tar\.gz|tgz)$"i => "") * ".bin.gz") :
-    joinpath(_DATA_DIR, loc.address * "_index.bin.gz")
+# The indexes are lazy artifacts (see Artifacts.toml), downloaded on first use.
+function _checkpoint_path(loc::FileLocation)
+    dir = loc.access === SIGNED_URL ? artifact"fastmri_indexes" : artifact"cmrxrecon300_indexes"
+    return joinpath(dir, replace(loc.address, r"\.(tar\.gz|tgz)$"i => "") * ".bin.gz")
+end
 
 function _checkpoints(loc::FileLocation)
     return get!(_CHECKPOINTS, loc.address) do

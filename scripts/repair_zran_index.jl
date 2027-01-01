@@ -22,7 +22,8 @@
 # ARCHIVE is a CMRxRecon-300 set (demo, training, validation, test) or a fastMRI `.tar.gz`
 # archive key, for which a signed URL must be stored (`MRITestData.set_fastmri_urls!`).
 #
-#   --write       overwrite the index under data/ (default: only report)
+#   --write       write the repaired index to scripts/indexes/, for pack_indexes.jl
+#                 (default: only report)
 #   --report CSV  list every member with the shift found (-1: window decoded from the checkpoint
 #                 before) and the number of bytes the committed index extracted wrongly
 
@@ -242,7 +243,6 @@ end
 # `(index path, members, read_at)` of an archive, where `read_at(pos, len)` returns up to
 # `len` compressed bytes.
 function open_archive(name::AbstractString)
-    data = normpath(joinpath(@__DIR__, "..", "data"))
     cmrxrecon300 = name in ("demo", "training", "validation", "test")
     map, columns = cmrxrecon300 ? ("cmrxrecon300_$(name)_map.csv", (6, 7)) : ("fastmri_map.csv", (3, 4))
     rows = split.(readlines(joinpath(@__DIR__, "maps", map))[2:end], ',')
@@ -280,7 +280,11 @@ function main(args)
         end
         n(f) = count(f, rows)
         @info "checked $name" members = length(rows) ok = n(r -> r[2] === :ok) repaired = n(r -> r[2] === :repaired) corrupted = n(r -> r[4] > 0) unresolved = n(r -> r[2] in (:ambiguous, :failed))
-        write_index && any(r -> r[2] === :repaired, rows) && write_checkpoints(path, interval, fixed)
+        if write_index && any(r -> r[2] === :repaired, rows)
+            artifact = startswith(basename(path), "cmrxrecon300") ? "cmrxrecon300_indexes" : "fastmri_indexes"
+            dir = mkpath(joinpath(@__DIR__, "indexes", artifact))
+            write_checkpoints(joinpath(dir, basename(path)), interval, fixed)
+        end
     end
     report === nothing || write(report, join(lines, '\n') * "\n")
     return nothing

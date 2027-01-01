@@ -241,3 +241,13 @@ end
     @test tar[(byname["sub/a.mat"].data_offset + 1):(byname["sub/a.mat"].data_offset + 1000)] == a
     @test tar[(byname[longpath].data_offset + 1):(byname[longpath].data_offset + 1234)] == c
 end
+
+@testitem "zran: every archive has an index with a checkpoint for every file (network)" tags = [:network] begin
+    using MRITestData
+    using MRITestData: TARGZ_MEMBER, _checkpoints
+    locations = [l for e in query(offline = true) for l in (e.location, e.calibration) if l !== nothing && l.packing === TARGZ_MEMBER]
+    for address in unique(l.address for l in locations)
+        first_checkpoint = minimum(c.unc_off for c in _checkpoints(only(unique(l -> l.address, filter(l -> l.address == address, locations)))))
+        @test all(l -> l.address != address || l.offset >= first_checkpoint, locations)
+    end
+end
