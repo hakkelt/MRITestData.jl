@@ -12,7 +12,7 @@
 Query and download free, open-access **MRI k-space datasets** and load them into a
 [`RawAcquisitionData`](https://magneticresonanceimaging.github.io/MRIReco.jl/latest/acquisitionData/#Raw-Data),
 so reconstruction code (e.g.
-[MRIReco.jl](https://github.com/MagneticResonanceImaging/MRIReco.jl)) can be exercised
+[Ristretto.jl](https://github.com/hakkelt/Ristretto.jl)) can be exercised
 on real scanner data instead of only synthetic phantoms.
 
 > [!IMPORTANT]
@@ -134,21 +134,20 @@ Any mridata.org UUID works even if it is not already in the catalog:
 raw = load_raw(dataset(MRIDATA, "52c2fd53-d233-4444-8bfd-7c454240d314"))
 ```
 
-## Reconstruction with MRIReco
+## Reconstruction with Ristretto
 
 Reconstruction is left to a dedicated package such as
-[MRIReco.jl](https://github.com/MagneticResonanceImaging/MRIReco.jl). Build an
-`AcquisitionData` from the loaded raw data and reconstruct:
+[Ristretto.jl](https://github.com/hakkelt/Ristretto.jl) (Julia 1.11 or later). Build an
+`AcquisitionInfo` from the loaded raw data and reconstruct:
 
 ```julia
-using MRITestData, MRIReco
+using MRITestData, Ristretto
 
 raw = load_raw(first(list_datasets(OCMR_SOURCE; fully_sampled = true)))
-acq = AcquisitionData(raw)
+acq = AcquisitionInfo(raw)
 
-params = MRIReco.defaultRecoParams()
-params[:reco] = "direct"                     # inverse FFT — fully-sampled data
-img = MRIReco.reconstruction(acq, params)    # AxisArray [x, y, z, echo, coil, rep]
+# Inverse FFT and root-sum-of-squares over the coils — for fully-sampled data
+img = reconstruct(acq, DirectReconstruction(; coil_combination = RootSumSquares()))
 ```
 
 Undersampled sources (`CMRXRECON300`, OCMR `us_*`, fastMRI test/prostate/breast) alias

@@ -30,9 +30,9 @@ DICOM anchoring of the catalog field names.
 | **RSS** | Root-Sum-of-Squares — the simplest magnitude coil combination (no phase, no de-aliasing). |
 | **Parallel imaging** | Using multiple coils' spatial information to reconstruct undersampled data (SENSE, GRAPPA). |
 | **SENSE** | A parallel-imaging method that solves for the image given coil sensitivity maps. |
-| **CG-SENSE** | Iterative (conjugate-gradient) SENSE; MRIReco's `"multiCoil"` reconstruction. |
+| **CG-SENSE** | Iterative (conjugate-gradient) SENSE; Ristretto's `IterativeReconstruction()` on an acquisition with sensitivity maps. |
 | **ESPIRiT** | An auto-calibrating method to estimate coil sensitivity maps from an ACS region. |
-| **Direct / gridding reconstruction** | Plain (inverse-FFT or NUFFT) reconstruction with no de-aliasing; MRIReco's `"direct"`. |
+| **Direct / gridding reconstruction** | Plain (inverse-FFT or NUFFT) reconstruction with no de-aliasing; Ristretto's `DirectReconstruction()`. |
 | **Compressed sensing** | Reconstruction that exploits image sparsity to recover undersampled data. |
 
 ## Formats & data model

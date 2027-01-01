@@ -318,69 +318,55 @@ even with valid URLs — building it is a maintainer task
 ([Internals & maintainer notes](@ref)). When credentials expire, request new links and
 call `set_fastmri_urls!` again.
 
-## Reconstruction with MRIReco
+## Reconstruction with Ristretto
 
 MRITestData yields a `RawAcquisitionData` and stops there. Reconstruction is
 left to a dedicated package such as
-[MRIReco.jl](https://github.com/MagneticResonanceImaging/MRIReco.jl): convert to an
-`AcquisitionData` and reconstruct.
+[Ristretto.jl](https://github.com/hakkelt/Ristretto.jl) (Julia 1.11 or later): convert to an
+`AcquisitionInfo` and reconstruct.
 
 ### Fully-sampled data → direct reconstruction
 
 ```julia
-using MRITestData, MRIReco
+using MRITestData, Ristretto
 
 entry = first(list_datasets(OCMR_SOURCE; fully_sampled = true))
-raw   = load_raw(entry)
+acq   = AcquisitionInfo(load_raw(entry))
 
-acq = AcquisitionData(raw)                  # re-exported by MRIReco
-params = MRIReco.defaultRecoParams()
-params[:reco] = "direct"
-img = MRIReco.reconstruction(acq, params)   # AxisArray [x, y, z, echo, coil, rep]
+img = reconstruct(acq, DirectReconstruction(; coil_combination = RootSumSquares()))
 ```
 
-`echo` carries the temporal/parametric axis (cine frames, mapping weightings). Combine
-coils with a root-sum-of-squares over the coil axis.
+The image has named axes: `:x`, `:y` (and `:z`), then one for each encoding counter that
+varies in the file, such as `:time` for cine phases or `:contrast` for the frames and
+weightings of a CMRxRecon file. `dimnames(img)` lists them, `img[time = 1]` selects along one,
+and `unname(img)` returns the plain array. Without `coil_combination` and without
+sensitivity maps, `reconstruct(acq)` returns one image per coil.
 
 ### Reconstructing undersampled data
 
 `OCMR` `us_*` files, all of `CMRXRECON300`, and fastMRI test/prostate/breast are
-**undersampled** — a direct recon aliases. Use CG-SENSE (`"multiCoil"`) with coil
-sensitivity maps estimated by ESPIRiT from the calibration region:
+**undersampled** — a direct recon aliases. Use CG-SENSE with coil sensitivity maps estimated
+by ESPIRiT from the calibration region:
 
 ```julia
-using MRITestData, MRIReco, MRICoilSensitivities
-using MRIReco: flag_is_set, flag_remove!
+using MRITestData, Ristretto
 
-entry = first(list_datasets(CMRXRECON300; offline = true))   # R ≈ 3, ships ACS
-raw   = load_raw(entry)
-acq   = AcquisitionData(raw)
+entry = first(list_datasets(CMRXRECON300; offline = true, orientation = :short_axis))   # R ≈ 3, ships ACS
+acq   = AcquisitionInfo(load_raw(entry))
 
-params = MRIReco.defaultRecoParams()
-params[:reco] = "multiCoil"
+# CMRxRecon-300 files carry the ACS lines, which `AcquisitionInfo` keeps next to the
+# imaging k-space as `:calibration` extra profiles. Estimate the sensitivity maps from them.
+acq = estimate_sensitivities(acq; method = ESPIRiT(; calib_size = 24), calibration = :extra_profiles)
 
-# The ACS lines are in the same file: those that are also imaging lines are flagged
-# ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING, the others ACQ_IS_PARALLEL_CALIBRATION.
-# Rebuild a calibration-only acquisition (flag cleared) from both to estimate the
-# sensitivity maps. Fall back to self-calibration from the imaging data when no ACS
-# lines are present.
-is_acs(p) = flag_is_set(p, "ACQ_IS_PARALLEL_CALIBRATION") ||
-    flag_is_set(p, "ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING")
-calib = [p for p in raw.profiles if is_acs(p)]
-if !isempty(calib)
-    clean = deepcopy(calib)
-    foreach(p -> flag_remove!(p, "ACQ_IS_PARALLEL_CALIBRATION"), clean)
-    acq_calib = AcquisitionData(RawAcquisitionData(raw.params, clean))
-    params[:senseMaps] = espirit(acq_calib, (6, 6), 24; eigThresh_1 = 0.02, eigThresh_2 = 0.95)
-else
-    params[:senseMaps] = espirit(acq, (6, 6), 24; eigThresh_1 = 0.02, eigThresh_2 = 0.95)
-end
-
-img = MRIReco.reconstruction(acq, params)   # de-aliased, coil-combined (channel axis = 1)
+img = reconstruct(acq, IterativeReconstruction(; maxit = 15))   # CG-SENSE: de-aliased, coil-combined
 ```
 
-For compressed-sensing regularised variants (`"multiCoilCS"`, TV / wavelet priors), see
-the MRIReco.jl documentation.
+For a file without separate ACS profiles, leave out `calibration`: the maps are then estimated
+from the fully sampled center of the imaging k-space.
+
+Regularized reconstruction adds penalties to the same call, for example
+`IterativeReconstruction(L1Wavelet(0.2f0), TotalVariation(0.1f0); maxit = 50)`; see the
+[Ristretto documentation](https://hakkelt.github.io/Ristretto.jl/stable/).
 
 ### Method references
 
@@ -394,33 +380,40 @@ the MRIReco.jl documentation.
   990–1001.
 - **Compressed sensing MRI** — Lustig M, Donoho D, Pauly JM. *Sparse MRI: The application
   of compressed sensing for rapid MR imaging.* Magn Reson Med, 2007, 58(6): 1182–1195.
-- **MRIReco.jl** — Knopp T, Grosser M. *MRIReco.jl: An MRI reconstruction framework
-  written in Julia.* Magn Reson Med, 2021, 86(3): 1633–1646.
+- **Ristretto.jl** — Hakkel T. *Ristretto.jl: Regularized Imaging Solvers Toolbox for MRI
+  reconstruction in Julia.* 2026, <https://github.com/hakkelt/Ristretto.jl>.
 - **ISMRMRD format** — Inati SJ, Naegele JD, Zwart NR, et al. *ISMRM Raw Data format:
   A proposed standard for MRI raw datasets.* Magn Reson Med, 2017, 77(1): 411–421.
 
 ### Verified across every source
 
 `examples/reconstruct_all_types.jl` reconstructs a representative sample of each source
-and modality and was verified to succeed on all of them:
+and modality. Coil-combined image sizes it gives (`dimnames(img) => size(img)`):
 
-| Source / modality | Example recon dimensions `[x, y, z, echo, coil, rep]` |
+| Source / modality | Example image axes |
 | --- | --- |
-| CMRxRecon-300 Cine SAX | `(512, 162, 6, 24, 30, 1)` — 6 slices × 24 frames, 30 coils |
-| CMRxRecon-300 Cine LAX | `(448, 204, 3, 19, 30, 1)` — 3 views × 19 frames (`TrainingSet/P001`) |
-| CMRxRecon-300 T1 / T2 map | `(512, 144, 5, 9, 30, 1)` / `(384, 116, 5, 3, 30, 1)` — echo axis = weightings |
-| CMRxRecon2024 Cine / Mapping | `(416, 168, 1, 12, 10, 1)` / `(384, 116, 5, 3, 10, 1)` — 10 virtual coils |
-| CMRxRecon2024 Aorta / Tagging / Flow2d | `(416, 168, 2, 12, 10, 1)` / `(448, 180, 3, 12, 10, 1)` / `(384, 144, 2, 12, 10, 1)` |
-| CMRxRecon2024 BlackBlood | `(512, 156, 5, 1, 10, 1)` — single contrast (no temporal axis) |
-| mridata.org (3-D Cartesian) | `(640, 368, 41, 1, 15, 1)` — 41 slices, 15 coils |
-| OCMR (cardiac cine) | `(512, 208, 1, 1, 15, 1)` |
+| CMRxRecon-300 Cine SAX | `x=512 y=162 z=6 contrast=24` — 6 slices × 24 frames |
+| CMRxRecon-300 Cine LAX | `x=448 y=168 z=2 contrast=16` — 2 views × 16 frames |
+| CMRxRecon-300 T1 / T2 map | `x=512 y=144 z=5 contrast=9` / `x=384 y=116 z=5 contrast=3` — contrast = weightings |
+| CMRxRecon2024 Cine / Mapping | `x=416 y=168 contrast=12` / `x=384 y=116 z=5 contrast=3` |
+| CMRxRecon2024 Aorta / Tagging / Flow2d | `x=416 y=168 z=2 contrast=12` / `x=448 y=180 z=3 contrast=12` / `x=384 y=144 z=2 contrast=12` |
+| CMRxRecon2024 BlackBlood | `x=512 y=156 z=5` — single contrast (no temporal axis) |
+| mridata.org (2-D FSE ankle) | `x=288 y=202 z=15 contrast=2` — 15 slices × 2 echoes |
+| OCMR (cardiac cine) | `x=512 y=208 time=19` |
+| USC Speech (spiral) | `x=84 y=84 repetition=8` — 8 of the frames |
+| M4Raw | `x=256 y=256 z=18` |
+| fastMRI Knee single-coil / multi-coil | `x=640 y=372 z=30` / `x=640 y=322 z=28` |
+| fastMRI Brain | `x=640 y=320 z=16` |
+| fastMRI Prostate T2 / diffusion | `x=640 y=642 z=30` / `x=200 y=300 z=30` — the diffusion EPI keeps ghosts without phase correction |
+Some mridata.org files store k-space lines twice. `AcquisitionInfo` refuses them with an `ArgumentError` naming the profiles;
+remove one copy from `raw.profiles` first.
 
 #### Representative reconstructions
 
 Coil-combined (sum-of-squares) magnitude images, produced by
 `docs/generate_recon_images.jl` (readout axis cropped to remove CMRxRecon's 2×
-oversampling). They are pre-rendered and committed because reconstruction needs MRIReco
-plus real data downloads (a Synapse token and several GB).
+oversampling). They are pre-rendered and committed because reconstruction needs real
+data downloads (a Synapse token and several GB).
 
 CMRxRecon2024 — BlackBlood (dark-blood anatomical slices, blood pool nulled):
 
@@ -436,10 +429,13 @@ OCMR — a cardiac cine frame:
 
 **CMRxRecon-300 is k-t undersampled** (here R ≈ 3), so the *same direct recon* shows the
 expected aliasing — the heart replicated along the phase-encode direction. `load_raw`
-records the true sampling pattern, so this is faithful; an artifact-free image needs
-CG-SENSE with the paired ACS `_calib` data (`entry.locator["calib_path"]`):
+records the true sampling pattern, so this is faithful:
 
 ![CMRxRecon-300 Cine (R≈3 undersampled, direct recon aliases)](assets/recon/cmrxrecon300_cine_sax.png)
+
+CG-SENSE with sensitivity maps from the ACS lines resolves it:
+
+![CMRxRecon-300 Cine (R≈3 undersampled, CG-SENSE)](assets/recon/cmrxrecon300_cine_sax_sense.png)
 
 ## Persistent settings
 

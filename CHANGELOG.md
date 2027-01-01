@@ -24,6 +24,14 @@ All notable changes to MRITestData.jl are documented here. The format follows
   `ACQ_IS_PARALLEL_CALIBRATION` profiles of a later contrast no longer finds any. Converted
   files are named `<id>__mrd_v4.h5`, so CMRxRecon2024 and CMRxRecon-300 files are converted
   again on the next load; files of earlier versions are not deleted.
+- The documentation and `examples/reconstruct_all_types.jl` reconstruct with
+  [Ristretto.jl](https://github.com/hakkelt/Ristretto.jl) instead of MRIReco.jl, and need
+  Julia 1.11 or later. The package itself still does not depend on a reconstruction package.
+
+### Fixed
+
+- `examples/reconstruct_all_types.jl` selects USC Speech, M4Raw and fastMRI entries again.
+  It filtered on catalog keys that no longer exist and skipped these sources silently.
 
 ## [0.1.2]
 

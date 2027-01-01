@@ -118,10 +118,12 @@ the readout axis yourself (`m[nx÷4+1 : 3nx÷4, :]`) or resize to `raw.params["r
 
 ### Non-Cartesian (USC Speech) reconstruction
 
-`raw.params["trajectory"]` is not `"cartesian"`; an inverse FFT does not apply. Build a
-non-Cartesian `AcquisitionData` with the trajectory and a density-compensation weighting
-(the package does **not** estimate DCF — supply your own). See
-[Reconstruction with MRIReco](@ref).
+`raw.params["trajectory"]` is not `"cartesian"`; an inverse FFT does not apply. Ristretto's
+`AcquisitionInfo(raw)` reads the trajectory and the density-compensation weights, which USC
+stores in the third trajectory row. Nothing in the file separates the frames, because the
+`repetition` counter increments once per profile: number them yourself first, as
+`prepare_raw!` in `examples/reconstruct_all_types.jl` does. See
+[Reconstruction with Ristretto](@ref).
 
 The USC exporter also leaves the receiver dwell time unset (`sample_time_us = 0` in every
 profile header), which on its own makes building the trajectory fail with

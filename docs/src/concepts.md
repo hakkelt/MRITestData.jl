@@ -96,8 +96,8 @@ So a cine's frame index and a mapping series' inversion-time index both land on
 (`M4RAW`).
 
 `RawAcquisitionData` is *raw data*, not an image and not yet a reconstruction problem.
-To reconstruct you build an `AcquisitionData` from it and hand that to a
-reconstruction package — see [Reconstruction with MRIReco](@ref). This package
+To reconstruct you hand it to a reconstruction package — see
+[Reconstruction with Ristretto](@ref). This package
 deliberately stops at the raw-data boundary.
 
 ## The catalog vocabulary

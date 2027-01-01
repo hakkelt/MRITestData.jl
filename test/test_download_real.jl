@@ -58,7 +58,7 @@ end
             # The live-scraped index carries no size/dimensionality metadata.
             # Curated entries (bundled TOML, merged in by list_datasets) carry
             # approx_size_bytes and acquisition_dim. Prefer non-3D curated entries sorted by
-            # size; 3D data triggers a BoundsError in MRIReco's direct reco mode.
+            # size.
             # Retry downloads on timeout (mridata.org is sometimes unstable) and
             # skip on any recon failure.
             entries = list_datasets(MRIDATA)
