@@ -153,13 +153,14 @@ candidates = Pair{String, DatasetEntry}[]
 add!(label, e) = (e === nothing || push!(candidates, label => e))
 
 # CMRxRecon-300 — Cine SAX/LAX + T1/T2 mapping. `load_raw` refuses the Cine LAX files that
-# split one k-space over their frame axis, so leave those out.
+# split one k-space over their frame axis, which are exactly those under 150 MB.
 let d3 = list_datasets(CMRXRECON300; offline = true)
     for (mod, lbl) in (
             ("Cine SAX", "CMRxRecon300 Cine SAX"), ("Cine LAX", "CMRxRecon300 Cine LAX"),
             ("T1map", "CMRxRecon300 T1 map"), ("T2map", "CMRxRecon300 T2 map"),
         )
-        add!(lbl, smallest(filter(x -> startswith(x.name, "CMRxRecon-300 $mod ") && !haskey(x.extra, "split_ky_frames"), d3)))
+        loadable(x) = mod != "Cine LAX" || x.approx_size_bytes > 150_000_000
+        add!(lbl, smallest(filter(x -> startswith(x.name, "CMRxRecon-300 $mod ") && loadable(x), d3)))
     end
 end
 

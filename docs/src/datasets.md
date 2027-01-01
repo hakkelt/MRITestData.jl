@@ -181,35 +181,22 @@ added as profiles flagged `ACQ_IS_PARALLEL_CALIBRATION`, so no line is written t
 the T1/T2 mapping files examined (`TestSet/P111`) `Calib` is a separate reference scan,
 not a copy of imaging lines: it is the same for every weighting, has the imaging scan's
 k-space spacing, and holds a 128-sample readout stored away from the readout centre. It is
-written once per slice (as contrast 0, not repeated for each weighting) as
-`ACQ_IS_PARALLEL_CALIBRATION` profiles of the imaging readout length, moved
-along the readout and placed on the phase-encode steps that put its k-space centre on the
+written once per slice, as `ACQ_IS_PARALLEL_CALIBRATION` profiles of the imaging readout
+length, moved along the readout and placed on the phase-encode steps that put its k-space centre on the
 imaging data's (matched by energy profile), on the same steps as imaging lines, so remove
 those profiles before building an `AcquisitionData` from the imaging data.
 
-Some Cine LAX files (`TrainingSet/P003`, `TrainingSet/P073`, `TrainingSet/P100`,
-`ValidationSet/P023` and `TestSet/P048` among them, all far smaller than the other LAX
-files) do not follow the `(kx, ky, coils, slices, frames)` layout: their last axis splits one k-space into 4 or 5
-consecutive phase-encode ranges, and the lines stop short of the k-space edge on one side
-(line 96 of 132 or of 168, line 132 of 204). `load_raw` refuses them with an
-`ArgumentError` instead of reading each range as a frame. `entry.extra["split_ky_frames"]`
-marks these entries before download: `"inspected"` for the files whose arrays were
-checked, `"inferred from size"` for the other Cine LAX entries whose `_ks` file is under
-150 MB (every inspected LAX file below that size is split; the one inspected above it,
-`TrainingSet/P001` at 318 MB, is not). `query(; sources = CMRXRECON300, split_ky_frames = nothing)` leaves them out.
+**Cine LAX files that cannot be loaded.** In 38 of the 264 Cine LAX files the last axis holds 4
+or 5 consecutive phase-encode ranges of one k-space instead of frames. `load_raw` refuses them
+with an `ArgumentError`:
 
-**Subjects published twice.** 70 of the Test subjects are also Training or Validation subjects
-under another number, and the Demo subject is `TrainingSet/P001`. Keep the two copies on the
-same side of a train/test split.
+- `TrainingSet`: P003, P021, P022, P026, P027, P040, P044, P049, P051, P059, P073, P085,
+  P100, P103, P108, P111, P117
+- `ValidationSet`: P012, P023, P025, P030, P032, P034, P045, P054, P058
+- `TestSet`: P001, P011, P025, P035, P041, P048, P073, P075, P079, P081, P096, P100
 
-The pairs were found by size: every series the two subjects share has `_ks` and `_calib`
-files of the same byte sizes. One `t2map_calib.mat` file per pair was then compared by
-content. It is byte-identical in every pair except `ValidationSet/P002` and `TestSet/P039`,
-whose files hold equal arrays and differ only in the dates MATLAB wrote into them. The
-`_ks` files were compared for five pairs (`t2map` of `TrainingSet/P038`, `TrainingSet/P048`
-and `ValidationSet/P044`; `cine_lax` of `TrainingSet/P001`, including its Demo copy, and
-`TrainingSet/P003`) and are byte-identical. The remaining files match by size only.
-`entry.extra["possible_duplicate_of"]` names the matching entries of the other sets.
+**Subjects published twice.** 70 Test subjects are also Training or Validation subjects under
+another number, with the same data. Keep both copies on the same side of a train/test split.
 
 Training subjects in the Test set (`TrainingSet/P001` is also `DemoData/P001`):
 
@@ -361,7 +348,7 @@ the maintainer populates `data/fastmri_map.csv`, `list_datasets(FASTMRI)` is emp
 `(slices, kx, ky)` (knee singlecoil); prostate is 5-D `(slices, coils, kx, ky,
 averages)` and the averages (interleaved shots) are summed. A 1-D `mask` (0/1 over ky)
 is present for **test-split** data (prospectively undersampled for the challenge) and
-absent for fully-sampled train/val data; when absent, acquired lines are detected from
+absent for fully-sampled data (train/val and `multicoil_test_full/`); when absent, acquired lines are detected from
 non-zero k-space energy.
 
 ### Per-anatomy contents (committed map `data/fastmri_map.csv`)
@@ -373,15 +360,29 @@ type `T2`/`DIFF` for prostate (→ `entry.contrast`/`entry.sequence`).
 | Anatomy | Coil format | Trajectory | Field | Fully sampled | Notes |
 |---|---|---|---|---|---|
 | **knee** | singlecoil **and** multicoil; `entry.receiver_channels` unset (varies per file), `entry.coil_data == :derived` for the emulated singlecoil files | Cartesian | 3 T nominal (exact value in ISMRMRD header) | train/val yes, **test masked** | `entry.contrast == :proton_density`, `entry.orientation == :coronal`, `entry.sequence == "fast spin echo"`, `entry.vendor == :siemens` |
-| **brain** | multicoil | Cartesian | header | train/val yes, **test masked** | `entry.orientation == :axial`; `entry.contrast` from the file name (`AXT1`/`AXT1PRE` → `:t1` `contrast_agent=false`, `AXT1POST` → `:t1` `contrast_agent=true`, `AXT2` → `:t2`, `AXFLAIR` → `:fluid_attenuated`) |
+| **brain** | multicoil | Cartesian | header | train/val and `multicoil_test_full/` yes, **`multicoil_test/` masked** | `entry.orientation == :axial`; `entry.contrast` from the file name (`AXT1`/`AXT1PRE` → `:t1` `contrast_agent=false`, `AXT1POST` → `:t1` `contrast_agent=true`, `AXT2` → `:t2`, `AXFLAIR` → `:fluid_attenuated`) |
 | **prostate** | multicoil | Cartesian | 3 T | **no** (highly accelerated / aliased; `entry.fully_sampled == false` regardless of split) | `entry.contrast`/`entry.sequence`: T2 → `:t2`/`"turbo spin echo"`, DIFF → `:diffusion`/`"echo-planar imaging"` |
 | **breast** | multicoil, `entry.receiver_channels == 16` | **golden-angle radial** (`entry.trajectory == :goldenangle`, `entry.acceleration ≈ 2.8`) | 3 T, `entry.scanner_model == "Siemens MAGNETOM TimTrio"` | **no** | `entry.acquisition_dim == 3`; stored `(slices, coils, kx, ky, 2)` real/imag Float64; large (~4.5 GB per file); `entry.sequence == "radial VIBE (stack-of-stars)"`, `entry.partial_fourier == true` |
 
-**Test-split sampling (bug fix).** Knee and brain `test`-split files are prospectively
-undersampled for the challenge (they ship a `mask`); only train/val is genuinely fully
-sampled. `entry.fully_sampled` reflects this per-file (`split !== :test`), not just
-per-anatomy — a change from the pre-refactor catalog, which incorrectly marked every
-knee/brain `test` entry as fully sampled regardless of split.
+**Test-split sampling.** Knee and brain `test`-split files are prospectively undersampled for
+the challenge (they ship a `mask`), except the brain files of the `multicoil_test_full/`
+folder, which are fully sampled. `entry.fully_sampled` is set per file accordingly.
+
+**Scans and patients that appear more than once.** No file name occurs in more than one of the
+train, validation and test splits. Within a split, these files go together:
+
+- every `singlecoil_train/` and `singlecoil_val/` knee file is emulated from the multicoil
+  file of the same name (973 and 199 pairs);
+- every brain file of `multicoil_test/` is also in `multicoil_test_full/` (558 pairs).
+
+For prostate and breast, `entry.subject_id` identifies the patient: 54 prostate patients have
+both a T2 and a DIFF file, and each breast patient has two files. **For knee and brain it does
+not**: it is the file number (knee) or the file name (brain), and one patient can have several
+files under unrelated numbers. For example, `file1000026` and `file1000107` of the knee
+validation set are the fat-suppressed and the non-fat-suppressed scan of one patient. Files of
+one patient share the `patient_id` attribute stored inside the downloaded file. The
+`multicoil_test_full/` files examined (3) hold the file number there instead, so use the
+attribute of the `multicoil_test/` file with the same name.
 
 **File counts:**
 

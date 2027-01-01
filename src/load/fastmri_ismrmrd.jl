@@ -101,7 +101,7 @@ end
 
 function _fastmri_ismrmrd_path(e::DatasetEntry)
     dest = string(first(splitext(cache_path(e))), "__mrd.h5")
-    isfile(dest) && return dest
+    _conversion_is_current(dest, cache_path(e)) && return dest
 
     raw = _read_fastmri_layout(download_dataset(e))
     mask_raw = raw.mask

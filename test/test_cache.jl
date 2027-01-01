@@ -44,6 +44,77 @@
     end
 end
 
+@testitem "cached file stays valid after load_raw patches it (offline)" setup = [Fixtures] begin
+    using MRITestData
+    using MRITestData: CACHE_DIR, cache_path, _read_meta, _write_meta, _sha256_hex
+    const HDF5 = MRITestData.MRIFiles.HDF5
+
+    mktempdir() do tmp
+        old = CACHE_DIR[]
+        CACHE_DIR[] = tmp
+        try
+            e = first(list_datasets(OCMR_SOURCE; offline = true))
+            path = cache_path(e)
+            mkpath(dirname(path))
+            Fixtures.write_cartesian_fixture(path)
+            block = "<waveformInformation><waveformName>ECG</waveformName></waveformInformation>"
+            HDF5.h5open(path, "r+") do h
+                xml = read(h["/dataset/xml"])[1]
+                HDF5.delete_object(h, "/dataset/xml")
+                h["/dataset/xml"] = [replace(xml, "</ismrmrdHeader>" => block * "</ismrmrdHeader>")]
+            end
+            digest = _sha256_hex(path)
+            _write_meta(e, path, digest)
+            @test is_cached(e)
+            @test !isempty(load_raw(e).profiles)
+            @test _sha256_hex(path) != digest        # patched in place
+            @test is_cached(e)
+            @test _read_meta(e)["sha256"] == digest
+
+            # A file changed by something else is not made valid by the patch.
+            HDF5.h5open(path, "r+") do h
+                xml = read(h["/dataset/xml"])[1]
+                HDF5.delete_object(h, "/dataset/xml")
+                h["/dataset/xml"] = [replace(xml, "</ismrmrdHeader>" => block * "</ismrmrdHeader>")]
+            end
+            @test !is_cached(e)
+            load_raw(path)
+            @test !is_cached(e)
+        finally
+            CACHE_DIR[] = old
+        end
+    end
+end
+
+@testitem "download to an explicit path leaves the cache alone (offline)" begin
+    using MRITestData
+    using MRITestData: CACHE_DIR, cache_path, _meta_path
+
+    mktempdir() do tmp
+        old = CACHE_DIR[]
+        CACHE_DIR[] = joinpath(tmp, "cache")
+        try
+            src = joinpath(tmp, "source.bin")
+            write(src, "payload")
+            e = MRITestData.DatasetEntry(;
+                source = OCMR_SOURCE, id = "nested/file", name = "x", url = "file://" * src,
+            )
+            out = download_dataset(e; path = joinpath(tmp, "out"), progress = false)
+            @test read(out, String) == "payload"
+            @test !isfile(_meta_path(e))
+            @test !is_cached(e)
+
+            cached = download_dataset(e; progress = false)
+            @test cached == cache_path(e)
+            sidecar = read(_meta_path(e), String)
+            download_dataset(e; path = joinpath(tmp, "out"), force = true, progress = false)
+            @test read(_meta_path(e), String) == sidecar
+        finally
+            CACHE_DIR[] = old
+        end
+    end
+end
+
 @testitem "index cache fallback (offline)" begin
     using MRITestData
     using MRITestData: CACHE_DIR, index_path, ensure_index

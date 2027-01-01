@@ -280,7 +280,7 @@ fastMRI-layout sources are converted to a cached ISMRMRD file transparently.
 | `CMRXRECON300` | MATLAB v7.3 `.mat` (`Recon_ks` + `Calib`) | → cached ISMRMRD, marked **undersampled**, ACS lines included | **CG-SENSE** with the ACS |
 | `USC_SPEECH` | MRD/ISMRMRD `.h5` (spiral + trajectory + DCF) | direct, **non-Cartesian** | non-Cartesian (NUFFT + DCF) |
 | `M4RAW` | fastMRI HDF5 | → cached Cartesian ISMRMRD (all-true mask) | direct FFT |
-| `FASTMRI` | fastMRI HDF5 | → cached ISMRMRD; train/val fully sampled, test masked | direct FFT / CG-SENSE (test, prostate, breast) |
+| `FASTMRI` | fastMRI HDF5 | → cached ISMRMRD; train/val and `multicoil_test_full` fully sampled, other test files masked | direct FFT / CG-SENSE (test, prostate, breast) |
 
 - **CMRxRecon coils.** CMRxRecon2024 is SVD-compressed to 10 virtual channels
   (`entry.coil_data == :derived`; physical count in `entry.extra["multi_coil_elements"]`).

@@ -96,6 +96,24 @@ function _parse_header(h::AbstractVector{UInt8})
     return path, size, typeflag
 end
 
+"""
+    header_matches(h, size) -> Bool
+
+Whether the `BLOCK`-byte block `h` is a tar header with a valid checksum for a member of
+`size` bytes.
+"""
+function header_matches(h::AbstractVector{UInt8}, size::Integer)
+    # The checksum sums all header bytes, with its own field (8 bytes at offset 148) read as
+    # blanks.
+    checksum = sum(Int, h) - sum(Int, @view h[149:156]) + 8 * Int(UInt8(' '))
+    try
+        return _tarnum(@view h[149:156]) == checksum && _tarnum(@view h[125:136]) == size
+    catch err
+        err isa ArgumentError || rethrow()
+        return false    # a number field that holds no octal digits
+    end
+end
+
 # Pull "path=" from a PAX extended-header payload (records: "<len> key=value\n").
 function _pax_path(raw::AbstractVector{UInt8})
     s = String(copy(raw))
