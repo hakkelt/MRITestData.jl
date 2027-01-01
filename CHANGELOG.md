@@ -6,24 +6,31 @@ All notable changes to MRITestData.jl are documented here. The format follows
 
 ## [Unreleased]
 
-### Added
-
-- CMRxRecon-300 entries carry two new `extra` keys, available to `query`, free-text search and
-  the browser. `split_ky_frames` marks the Cine LAX files whose last axis splits one k-space
-  into phase-encode ranges, which `load_raw` refuses: `"inspected"` for 5 files whose arrays
-  were checked, `"inferred from size"` for 33 others. `split_ky_frames = nothing` leaves them
-  out of a query. `possible_duplicate_of` names the entries of other sets that have the same
-  file sizes.
-- The documentation lists the 70 CMRxRecon-300 Test subjects that are also Training or
-  Validation subjects.
-
 ### Changed
 
-- CMRxRecon-300 T1/T2 mapping conversions write the separate `Calib` scan once per slice, as
-  contrast 0, instead of repeating it for every weighting. Code that reads the
-  `ACQ_IS_PARALLEL_CALIBRATION` profiles of a later contrast no longer finds any. Converted
-  files are named `<id>__mrd_v4.h5`, so CMRxRecon2024 and CMRxRecon-300 files are converted
-  again on the next load; files of earlier versions are not deleted.
+- CMRxRecon-300 T1/T2 mapping conversions hold the calibration scan once per slice, as contrast
+  0, instead of once per weighting. All CMRxRecon files are converted again on the next load.
+
+### Fixed
+
+- **CMRxRecon-300 downloads are no longer silently corrupted.** The shipped archive indexes
+  held a wrong decompression dictionary for many files. 336 of the 2268 `.mat` files (142
+  Training, 56 Validation, 138 Test) were extracted with the right size but some wrong bytes.
+  `t1map_ks`, `t2map_ks` and `t2map_calib` files were affected most. The indexes are
+  corrected. **Files downloaded with an earlier version have to be downloaded again**: delete
+  them with `clear_cache(; source = CMRXRECON300)`, which also removes the conversions made
+  from them. (`download_dataset(entry; force = true)` does not replace the calibration file.)
+- The indexes of the fastMRI prostate and breast archives were built in the same way and have
+  not been checked yet.
+- Extraction from `.tar.gz` archives checks the tar header in front of the file and raises an
+  error if it is damaged.
+- A converted ISMRMRD file is made again when the download it came from has been replaced.
+- Cached OCMR files that `load_raw` patches stay valid instead of being downloaded again on
+  the next use.
+- `download_dataset(entry; path = dir)` no longer fails for ids that contain a directory, and
+  no longer overwrites the metadata of the cached copy.
+- fastMRI breast entries have the patient number as `subject_id`, not the number of the file
+  within the patient, and the 558 `multicoil_test_full` brain entries are marked fully sampled.
 
 ## [0.1.2]
 

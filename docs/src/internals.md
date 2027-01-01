@@ -112,7 +112,7 @@ member — a 32 KiB dictionary snapshot plus the sub-byte bit offset. `src/util/
 (`libz` `ccall` wrappers + `inflatePrime` for the bit offset) then seeds a raw-inflate
 decoder from the nearest checkpoint and decompresses only forward to the member.
 
-- CMRxRecon-300: checkpoints in `data/cmrxrecon300_zran/`, member maps
+- CMRxRecon-300: checkpoints in `data/cmrxrecon300_<set>_index.bin.gz`, member maps
   `data/cmrxrecon300_<set>_map.csv`.
 - fastMRI prostate/breast: checkpoints in `data/fastmri_zran/<archive_stem>.bin.gz`,
   members appended to `data/fastmri_map.csv`.
@@ -142,8 +142,8 @@ ISMRMRD file and caches it next to the raw download:
   separate reference scan) every ACS line is added flagged `ACQ_IS_PARALLEL_CALIBRATION`,
   shifted along the readout and placed on the phase-encode steps at which its readout and
   phase-encode energy profiles best match the imaging data's
-  (`_cmrxrecon_calib_alignment`), once per slice as contrast 0 when the scan is the same
-  in every frame (as it is for every weighting of a mapping file);
+  (`_cmrxrecon_calib_alignment`), once per slice as contrast 0 if the scan is the same in
+  every frame;
 - k-space whose frames hold consecutive phase-encode ranges of one k-space instead of
   repeating the sampled range (`_cmrxrecon_split_ky_ranges`; some CMRxRecon-300 Cine LAX
   files) is refused with an `ArgumentError`;

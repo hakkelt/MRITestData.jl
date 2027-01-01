@@ -18,7 +18,7 @@
             @test index_age_days(OCMR_SOURCE) !== nothing
 
             candidates = filter(
-                e -> e.fully_sampled === true && get(e.extra, "slices", 99) == 1,
+                e -> e.fully_sampled === true && e.num_slices == 1,
                 list_datasets(OCMR_SOURCE),
             )
             @test !isempty(candidates)

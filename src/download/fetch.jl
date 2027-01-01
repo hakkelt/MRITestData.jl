@@ -163,7 +163,7 @@ _download_desc(e::DatasetEntry) = "Downloading $(e.name) "
 # Move an already-written `<dest>.part` into place and record the sidecar meta.
 function _finalize_part(e::DatasetEntry, dest::AbstractString, tmp::AbstractString)
     mv(tmp, dest; force = true)
-    _write_meta(e, dest, _sha256_hex(dest))
+    _record_download(e, dest, _sha256_hex(dest))
     return dest
 end
 
@@ -288,28 +288,43 @@ function _fetch_zip_member(
     return _finalize_download(e, dest, payload)
 end
 
+const _ISSUES_URL = "https://github.com/hakkelt/MRITestData.jl/issues"
+
 # Drive a zran extraction to completion and return the member bytes. `read_block(pos)`
 # returns the next slice of the compressed stream starting at absolute offset `pos`, or an
 # empty vector at end of stream. Errors if the stream ends before `nbytes` are produced.
+#
+# A checkpoint with a wrong dictionary window decodes without an error from zlib, so the tar
+# header in front of the member is decoded too and has to be valid for `nbytes`. This detects
+# only damage that reaches the header, and a member closer than one tar block to its checkpoint
+# is not checked.
 function _zran_extract(
         e::DatasetEntry, ck::Zran.Checkpoint, skip::Int, nbytes::Int, read_block;
         progress::Bool,
     )::Vector{UInt8}
+    header = skip >= TarIO.BLOCK ? TarIO.BLOCK : 0
     out = _with_progress(nbytes, _download_desc(e); progress = progress) do update
-        ex = Zran.ExtractState(ck; skip = skip, nbytes = nbytes)
+        ex = Zran.ExtractState(ck; skip = skip - header, nbytes = header + nbytes)
         pos = ck.comp_off
         while !Zran.extract_done(ex)
             bytes = read_block(pos)
             isempty(bytes) && break
             Zran.extract_feed!(ex, bytes)
             pos += length(bytes)
-            update(length(ex.out))
+            update(max(length(ex.out) - header, 0))
         end
         return ex.out
     end
 
-    length(out) == nbytes ||
-        error("extracted $(length(out)) bytes for $(e.id), expected $nbytes — the index may be stale")
+    length(out) == header + nbytes ||
+        error("extracted $(max(length(out) - header, 0)) bytes for $(e.id), expected $nbytes — the index may be stale")
+    if header > 0
+        TarIO.header_matches(Base.view(out, 1:header), nbytes) || error(
+            "the archive index leads to corrupted data for $(e.id): no valid tar header in " *
+                "front of the file. Please report this at $(_ISSUES_URL)",
+        )
+        deleteat!(out, 1:header)
+    end
     return out
 end
 
@@ -432,7 +447,7 @@ function _fetch_dataset(::AbstractSource, e::DatasetEntry, dest::AbstractString;
         rm(dest; force = true)
         error("checksum mismatch for $(e.id):\n  expected $(e.sha256)\n  got      $(digest)")
     end
-    _write_meta(e, dest, digest)
+    _record_download(e, dest, digest)
     return dest
 end
 
