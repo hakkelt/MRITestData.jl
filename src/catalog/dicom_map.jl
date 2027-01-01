@@ -31,26 +31,20 @@ const DICOM_ATTRIBUTES = Dict{Symbol,Tuple{UInt16,UInt16,String}}(
     :acquisition_dim => (0x0018, 0x0023, "MRAcquisitionType"),
     :num_slices => (0x0028, 0x0008, "NumberOfFrames"),
     :num_frames => (0x0018, 0x1090, "CardiacNumberOfImages"),
-    :num_averages => (0x0018, 0x0083, "NumberOfAverages"),
     :fully_sampled => (0x0018, 0x0093, "PercentSampling"),
     :partial_fourier => (0x0018, 0x9081, "PartialFourier"),
     :has_acs => (0x0018, 0x9077, "ParallelAcquisition"),
     :cardiac_sync => (0x0018, 0x9037, "CardiacSynchronizationTechnique"),
     :phase_contrast => (0x0018, 0x9014, "PhaseContrast"),
     :blood_signal_nulling => (0x0018, 0x9022, "BloodSignalNulling"),
-    :fat_suppression => (0x0018, 0x9025, "SpectrallySelectedSuppression"),
     :contrast_agent => (0x0018, 0x0010, "ContrastBolusAgent"),
-    # DICOM-keyword-named `extra` keys (see docs/src/taxonomy.md)
     :repetition_time_ms => (0x0018, 0x0080, "RepetitionTime"),
     :echo_time_ms => (0x0018, 0x0081, "EchoTime"),
     :flip_angle_deg => (0x0018, 0x1314, "FlipAngle"),
-    :reconstruction_fov_mm => (0x0018, 0x9317, "ReconstructionFieldOfView"),
-    :acquisition_matrix => (0x0018, 0x1310, "AcquisitionMatrix"),
-    :multi_coil_elements => (0x0018, 0x9045, "MultiCoilDefinitionSequence"),
-    :acquisition_duration_class => (0x0018, 0x9073, "AcquisitionDuration"),
-    :partial_fourier_direction => (0x0018, 0x9036, "PartialFourierDirection"),
+    :fov_mm => (0x0018, 0x9317, "ReconstructionFieldOfView"),
+    :matrix_size => (0x0018, 0x1310, "AcquisitionMatrix"),
+    :slice_thickness_mm => (0x0018, 0x0050, "SliceThickness"),
     :protocol_name => (0x0018, 0x1030, "ProtocolName"),
-    :parallel_reduction_factor_in_plane => (0x0018, 0x9069, "ParallelReductionFactorInPlane"),
 )
 
 """
@@ -79,6 +73,7 @@ end
 justification. See `docs/src/taxonomy.md` for the full rationale.
 """
 const TAXONOMY_EXTENSIONS = Dict{Symbol,String}(
+    :measured_field_strength => "the value of Magnetic Field Strength (0018,0087) before rounding to the nominal one",
     :cohort => "no DICOM research-subject-class attribute",
     :split => "ML-corpus partition, not an imaging concept",
     :receiver_channels => "DICOM enumerates coil elements (0018,9045/0018,9048) but has no count attribute; anchored on the ISMRMRD receiverChannels field",

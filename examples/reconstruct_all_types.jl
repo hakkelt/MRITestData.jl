@@ -132,7 +132,7 @@ end
 
 # Reconstruct one entry, report a finite, non-trivial image and export representative PNGs.
 function try_recon(label, entry; max_bytes = 1_500_000_000)
-    sz = entry.approx_size_bytes
+    sz = entry.size_bytes
     if sz !== nothing && sz > max_bytes
         return println(@sprintf("%-34s SKIP  (%.0f MB > budget)", label, sz / 1.0e6))
     end
@@ -150,7 +150,7 @@ function try_recon(label, entry; max_bytes = 1_500_000_000)
 end
 
 # Smallest entry by known size (unknown sizes sort last).
-smallest(es) = isempty(es) ? nothing : first(sort(es; by = e -> something(e.approx_size_bytes, typemax(Int))))
+smallest(es) = isempty(es) ? nothing : first(sort(es; by = e -> something(e.size_bytes, typemax(Int))))
 
 # Gather every candidate (label, entry) up front, then reconstruct those matching the
 # optional CLI filter. Each `nothing` entry (modality absent from the offline catalog) is
@@ -165,7 +165,7 @@ let d3 = list_datasets(CMRXRECON300; offline = true)
             ("Cine SAX", "CMRxRecon300 Cine SAX"), ("Cine LAX", "CMRxRecon300 Cine LAX"),
             ("T1map", "CMRxRecon300 T1 map"), ("T2map", "CMRxRecon300 T2 map"),
         )
-        loadable(x) = mod != "Cine LAX" || x.approx_size_bytes > 150_000_000
+        loadable(x) = mod != "Cine LAX" || x.size_bytes > 150_000_000
         add!(lbl, smallest(filter(x -> startswith(x.name, "CMRxRecon-300 $mod ") && loadable(x), d3)))
     end
 end
@@ -181,7 +181,7 @@ end
 # The mridata.org entry is pinned (Stanford 2D FSE, ankle, 114 MB): the smallest ones are
 # degenerate calibration/spectroscopy scans, and some files store k-space lines twice, which
 # `AcquisitionInfo` refuses.
-add!("mridata.org (2-D FSE ankle)", dataset(MRIDATA, "0e0b0437-866c-4f0c-ac52-1e7592c159c6"; offline = true).entry)
+add!("mridata.org (2-D FSE ankle)", dataset(MRIDATA, "0e0b0437-866c-4f0c-ac52-1e7592c159c6"; offline = true))
 let ocs = filter(e -> e.fully_sampled === true, list_datasets(OCMR_SOURCE; offline = true))
     add!("OCMR (cardiac cine)", isempty(ocs) ? nothing : first(ocs))
 end
@@ -190,7 +190,7 @@ end
 # representative sub001 utterances (smallest first to keep the range-extract cheap).
 let usc = sort(
         filter(e -> e.subject_id == "sub001", list_datasets(USC_SPEECH; offline = true));
-        by = e -> something(e.approx_size_bytes, typemax(Int)),
+        by = e -> something(e.size_bytes, typemax(Int)),
     )
     for e in first(usc, min(2, length(usc)))
         add!("USC Speech $(last(split(e.id, '/')))", e)

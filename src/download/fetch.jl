@@ -44,10 +44,9 @@ function _fetch_file(loc::FileLocation, dest::AbstractString; progress::Bool, de
 end
 
 """
-    download_original(x; path=nothing, force=false, progress=true, max_bytes=nothing) -> String
+    download_original(entry; path=nothing, force=false, progress=true, max_bytes=nothing) -> String
 
-Download the file of `x` (a [`DatasetEntry`](@ref) or [`DatasetHandle`](@ref)) as the provider
-serves it, and return its path. It may be an ISMRMRD file, a MATLAB file or an HDF5 file with the
+Download the file of a dataset as the provider serves it, and return its path. It may be an ISMRMRD file, a MATLAB file or an HDF5 file with the
 layout of fastMRI, see `entry.file_format`; use [`ismrmrd_file`](@ref) to get an ISMRMRD file of any
 dataset. A file that is already there is not downloaded again.
 
@@ -74,18 +73,17 @@ function download_original(
     e.calibration === nothing || download_original(_calibration_entry(e); path, force, progress, max_bytes)
     dest = path === nothing ? cache_path(e) : joinpath(abspath(path), _cache_basename(e))
     isfile(dest) && !force && return dest
-    if max_bytes !== nothing && something(e.approx_size_bytes, 0) > max_bytes
+    if max_bytes !== nothing && something(e.size_bytes, 0) > max_bytes
         error(
-            "dataset $(e.id) is ~$(e.approx_size_bytes) bytes, exceeding max_bytes=$(max_bytes); " *
+            "dataset $(e.id) has $(e.size_bytes) bytes, exceeding max_bytes=$(max_bytes); " *
                 "raise max_bytes or set it to `nothing` to download anyway.",
         )
     end
     return _fetch_file(e.location, dest; progress, desc = "Downloading $(e.name) ")
 end
-download_original(h::DatasetHandle; kwargs...) = download_original(h.entry; kwargs...)
 
 # The separate calibration file of an entry, as an entry of its own to download.
 _calibration_entry(e::DatasetEntry) = _with(
     e; id = string(e.id, "_calib"), name = string(e.name, " (calibration)"),
-    location = e.calibration, calibration = nothing, approx_size_bytes = e.calibration.size,
+    location = e.calibration, calibration = nothing, size_bytes = e.calibration.size,
 )

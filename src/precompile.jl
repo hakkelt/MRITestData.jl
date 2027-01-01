@@ -80,7 +80,7 @@
             trajectory = :radial,
             receiver_channels = 8,
             fully_sampled = false,
-            approx_size_bytes = 1024,
+            size_bytes = 1024,
             location = FileLocation("https://example.com/pc2.h5"),
         ),
     ]

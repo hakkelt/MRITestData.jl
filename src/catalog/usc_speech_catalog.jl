@@ -48,15 +48,6 @@ function _usc_speech_entry(row, col)
     id = _usc_path_to_id(path)
     label = string("USC Speech ", isempty(subject) ? first(split(id, '/')) : subject, " — ", last(split(id, '/')))
 
-    extra = Dict{String,Any}()
-    _put_optional!(extra, "protocol_name", stimulus)
-    extra["repetition_time_ms"] = 6.004
-    extra["echo_time_ms"] = 0.8
-    extra["flip_angle_deg"] = 15.0
-    extra["reconstruction_fov_mm"] = (200.0, 200.0)
-    extra["acquisition_matrix"] = (84, 84)
-    extra["slice_thickness_mm"] = 6.0
-
     return DatasetEntry(;
         source=USC_SPEECH,
         id=id,
@@ -67,9 +58,19 @@ function _usc_speech_entry(row, col)
         anatomy=:pharynx_larynx,
         orientation=:sagittal,
         sequence="spoiled gradient echo (13-interleaf spiral-out)",
+        protocol_name=isempty(stimulus) ? nothing : stimulus,
         echo_type=:gradient,
+        quantitative=false,
+        repetition_time_ms=6.004,
+        echo_time_ms=0.8,
+        flip_angle_deg=15.0,
+        matrix_size=(84, 84),
+        fov_mm=(200.0, 200.0),
+        slice_thickness_mm=6.0,
+        cardiac_sync=:none,
+        coil_data=:original,
         vendor=:ge,
-        scanner_model="GE Signa Excite",
+        scanner_model="Signa Excite",
         field_strength=1.5,
         receiver_channels=8,
         trajectory=:spiral,
@@ -77,9 +78,7 @@ function _usc_speech_entry(row, col)
         # (Lim et al., Scientific Data 2021); the raw file holds all 13.
         fully_sampled=true,
         acquisition_dim=2,
-        approx_size_bytes=location.size,
         location=location,
-        extra=extra,
     )
 end
 
@@ -91,13 +90,3 @@ _usc_speech_entries(path::AbstractString) = _parse_offset_map(path, _usc_speech_
 function _catalog_entries(s::USCSpeech; offline::Bool=false)
     return _cached_index_entries(ensure_index(s; offline=offline), _usc_speech_entries)
 end
-
-extra_schema(::USCSpeech) = Dict(
-    "protocol_name" => "the speech stimulus/task name, from the archive path — Protocol Name (0018,1030)",
-    "repetition_time_ms" => "Repetition Time (0018,0080), ms — protocol constant",
-    "echo_time_ms" => "Echo Time (0018,0081), ms — protocol constant",
-    "flip_angle_deg" => "Flip Angle (0018,1314), degrees — protocol constant",
-    "reconstruction_fov_mm" => "(fov_x, fov_y) — Reconstruction FOV (0018,9317), mm — protocol constant",
-    "acquisition_matrix" => "(nx, ny) — Acquisition Matrix (0018,1310) — protocol constant",
-    "slice_thickness_mm" => "protocol constant",
-)

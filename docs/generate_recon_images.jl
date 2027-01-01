@@ -28,7 +28,7 @@ function recon_sense(acq)
     return abs.(unname(reconstruct(acq, IterativeReconstruction(; maxit = 15))))
 end
 
-smallest(es) = first(sort(es; by = e -> something(e.approx_size_bytes, typemax(Int))))
+smallest(es) = first(sort(es; by = e -> something(e.size_bytes, typemax(Int))))
 pick(src, pred) = smallest(filter(pred, list_datasets(src; offline = true)))
 
 using Statistics: quantile

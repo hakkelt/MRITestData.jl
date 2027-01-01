@@ -26,7 +26,7 @@
         @test all(e -> !endswith(e.id, "_calib"), es)
         @test all(e -> e.location.access === MRITestData.SYNAPSE_PARTS, es)
         @test all(e -> e.location.packing === MRITestData.TARGZ_MEMBER, es)
-        @test all(e -> e.approx_size_bytes == e.location.size, es)
+        @test all(e -> e.size_bytes == e.location.size, es)
         @test all(e -> e.calibration.address == e.location.address, es)
     end
 
@@ -56,9 +56,9 @@
     end
 
     @testset "synthesis of unknown file errors" begin
-        @test_throws ErrorException dataset(CMRXRECON300, "DemoData/Nope/x"; offline = true)
+        @test_throws "has no dataset with the id" dataset(CMRXRECON300, "DemoData/Nope/x"; offline = true)
         e = list_datasets(CMRXRECON300; offline = true)[1]
-        @test dataset(CMRXRECON300, e.id; offline = true).entry.id == e.id
+        @test dataset(CMRXRECON300, e.id; offline = true) === e
     end
 end
 
@@ -280,9 +280,9 @@ end
             try
                 es = list_datasets(CMRXRECON300; offline = true)
                 # the smallest Demo k-space member, fetched via the zran engine + HTTP range requests
-                ks = argmin(e -> e.approx_size_bytes, filter(e -> startswith(e.id, "DemoData/"), es))
+                ks = argmin(e -> e.size_bytes, filter(e -> startswith(e.id, "DemoData/"), es))
                 path = download_original(ks; progress = false)
-                @test filesize(path) == ks.approx_size_bytes
+                @test filesize(path) == ks.size_bytes
                 @test haskey(MRITestData.load_mat(path), "Recon_ks")
                 raw = load_ismrmrd(ks)
                 @test lowercase(get(raw.params, "trajectory", "")) == "cartesian"

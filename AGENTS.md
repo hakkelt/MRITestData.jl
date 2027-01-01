@@ -30,7 +30,7 @@ the `[workspace] projects = ["test"]` layout, never editing `Manifest.toml`,
 
 ## Architecture (read this first)
 
-- **Catalog** (`src/catalog/`): `DatasetEntry`/`DatasetHandle`, `list_datasets`,
+- **Catalog** (`src/catalog/`): `DatasetEntry`, `list_datasets`,
   `dataset`. Entries come from an **index** (`index_cache.jl`): tables in `data/` that ship
   with the package. Those of OCMR and mridata.org (`ocmr_attributes.csv`,
   `mridata_index.toml`) are also published between releases on the `catalog` branch, by
@@ -57,9 +57,7 @@ the `[workspace] projects = ["test"]` layout, never editing `Manifest.toml`,
   reports the path. Only OCMR and mridata.org define `_parse_index`, which checks a fetched table.
   A new map-backed source therefore needs only `_bundled_index_path`, `_is_static_index`,
   its row→entry parser, and a `_catalog_entries` that calls `_cached_index_entries` (which
-  memoises parsed entries per `(path, mtime, size)`). Sources that cannot serve an id
-  absent from their map leave `_can_synthesize` at its `false` default; `dataset` then
-  raises one shared error instead of a per-source one.
+  memoises parsed entries per `(path, mtime, size)`).
 - **Load** (`src/load/`): `ismrmrd_file` returns the path of an ISMRMRD file for any entry:
   the original if it is good, else one made by `_convert(source, …)` or `_repair` in
   `ismrmrd/v<_ISMRMRD_VERSION>/<source>/` (increase the version when their output changes).

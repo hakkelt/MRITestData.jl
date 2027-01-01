@@ -41,7 +41,7 @@ list_datasets(OCMR_SOURCE; field_strength = (1.5, 3.0))
 
 Field names, value vocabularies and units follow the **DICOM** standard wherever DICOM
 has an attribute for the concept (`anatomy` is Body Part Examined, `contrast` is
-Acquisition Contrast, …); seven fields with no DICOM equivalent are documented
+Acquisition Contrast, …); the fields with no DICOM equivalent are documented
 extensions. See [Taxonomy](@ref).
 
 Many fields are optional, and `nothing` is their honest value when a source records
@@ -67,7 +67,7 @@ query(; anatomy = :knee, fully_sampled = true)        # every source
 query(; sources = OCMR_SOURCE, field_strength = (1.5, 3.0))
 query(; text = "prisma")                              # free-text
 query(; cohort = :patient)                            # patients, not volunteers
-query(; sources = OCMR_SOURCE, scanner_model = "Siemens MAGNETOM Sola")   # an OCMR `extra` field
+query(; sources = OCMR_SOURCE, slice_mode = "stack")   # an OCMR `extra` field
 ```
 
 The `missing`/`nothing` distinction applies to `extra` keys too: a key the entry does
@@ -107,7 +107,7 @@ compare numerically and never match a non-numeric or missing field.
 `field` accepts any [`DatasetEntry`](@ref) field name, a friendly alias matching the
 browser's column headers (`dataset`/`source`, `r`/`accel` → `acceleration`, `b0` →
 `field_strength`, `channels` → `receiver_channels`, `frames` → `num_frames`, `size` →
-`approx_size_bytes`, `sampling` → the fully-sampled/pattern value the browser displays),
+`size_bytes`, `sampling` → the fully-sampled/pattern value the browser displays),
 or a per-source `extra` key — all case-insensitive. `strict = true` errors on an unknown
 field instead of `@warn`ing and matching nothing, same as the keyword form.
 
@@ -147,9 +147,8 @@ Inside the browser:
 - **`q` / Esc** — quit without downloading.
 
 Narrowing `run_browser(; sources = ...)` to a single source adds a couple of that
-source's most useful `extra` fields as real, sortable/filterable columns (e.g. OCMR
-gets a `scanner_model` column) — see [`run_browser`](@ref) for the full list; they're
-also toggleable from the column picker and queryable by their `extra_schema` key. After
+source's most useful fields as columns (e.g. OCMR gets a `scanner_model` column), see
+[`run_browser`](@ref). After
 selecting a dataset you confirm the download (`y`/`n`) and choose a destination path
 (default `<current directory>/<id>.h5`). The browser downloads to the path you give
 regardless of whether a default download path is configured.
@@ -249,7 +248,7 @@ clear_cache(; source = OCMR_SOURCE) # one source
 ## Loading the raw data
 
 [`load_ismrmrd`](@ref) accepts an ISMRMRD file **path** *or* a
-[`DatasetEntry`](@ref)/[`DatasetHandle`](@ref) directly (downloaded and cached on first
+[`DatasetEntry`](@ref) directly (downloaded and cached on first
 use) and always returns a
 [`RawAcquisitionData`](https://magneticresonanceimaging.github.io/MRIReco.jl/latest/acquisitionData/#Raw-Data):
 
@@ -276,7 +275,7 @@ fastMRI-layout sources are converted to a cached ISMRMRD file transparently.
 - **CMRxRecon coils.** CMRxRecon2024 is SVD-compressed to 10 virtual channels
   (`entry.coil_data == :derived`; physical count in `entry.extra["multi_coil_elements"]`).
   CMRxRecon-300 keeps its 30 physical channels.
-- **CMRxRecon FOV.** Not shipped upstream; a placeholder (matrix size in mm) is written
+- **CMRxRecon-300 FOV.** Not shipped upstream; a placeholder (matrix size in mm) is written
   while the encoding/recon matrix reflects the true dimensions.
 - **CMRxRecon raw arrays.** `MRITestData.load_mat(entry)` returns the `.mat` contents as
   a `Dict` (e.g. `d["kspace_full"]`) if you want to bypass the ISMRMRD conversion.

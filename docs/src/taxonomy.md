@@ -33,44 +33,30 @@ julia> dicom_keyword(:receiver_channels)  # an extension — no DICOM tag
 | `sequence` | Pulse Sequence Name | (0018,9005) |
 | `echo_type` | Echo Pulse Sequence | (0018,9008) |
 | `acquisition_dim` | MR Acquisition Type | (0018,0023) |
+| `protocol_name` | Protocol Name | (0018,1030) |
+| `repetition_time_ms` | Repetition Time | (0018,0080) |
+| `echo_time_ms` | Echo Time | (0018,0081) |
+| `flip_angle_deg` | Flip Angle | (0018,1314) |
+| `matrix_size` | Acquisition Matrix | (0018,1310) |
+| `fov_mm` | Reconstruction Field of View | (0018,9317) |
+| `slice_thickness_mm` | Slice Thickness | (0018,0050) |
 | `num_slices` | Number of Frames | (0028,0008) |
 | `num_frames` | Cardiac Number of Images | (0018,1090) |
-| `num_averages` | Number of Averages | (0018,0083) |
 | `fully_sampled` | Percent Sampling `== 100` | (0018,0093) |
 | `partial_fourier` | Partial Fourier | (0018,9081) |
 | `has_acs` | Parallel Acquisition | (0018,9077) |
 | `cardiac_sync` | Cardiac Synchronization Technique | (0018,9037) |
 | `phase_contrast` | Phase Contrast | (0018,9014) |
 | `blood_signal_nulling` | Blood Signal Nulling | (0018,9022) |
-| `fat_suppression` | Spectrally Selected Suppression | (0018,9025) |
 | `contrast_agent` | Contrast/Bolus Agent | (0018,0010) |
 
-`source`, `id`, `approx_size_bytes`, `location`, `calibration` and `extra` are transport
+`source`, `id`, `size_bytes`, `location`, `calibration` and `extra` are transport
 or identity fields, not imaging metadata, and are not DICOM-anchored.
 
-## `extra` keys → DICOM attributes
+A field is `nothing` when the source does not state its value. A fast spin echo (GE) and a turbo
+spin echo (Siemens) are the same sequence, and `sequence` has "turbo spin echo" for both.
 
-Populated per source (see [`extra_schema`](@ref) for what each source actually carries):
-
-| `extra` key | DICOM attribute | Tag |
-|---|---|---|
-| `repetition_time_ms` | Repetition Time | (0018,0080) |
-| `echo_time_ms` | Echo Time | (0018,0081) |
-| `flip_angle_deg` | Flip Angle | (0018,1314) |
-| `reconstruction_fov_mm` | Reconstruction Field of View | (0018,9317) |
-| `acquisition_matrix` | Acquisition Matrix | (0018,1310) |
-| `multi_coil_elements` | Multi-Coil Definition Sequence (item count) | (0018,9045) |
-| `acquisition_duration_class` | Acquisition Duration | (0018,9073) |
-| `partial_fourier_direction` | Partial Fourier Direction | (0018,9036) |
-| `protocol_name` | Protocol Name | (0018,1030) |
-| `parallel_reduction_factor_in_plane` | Parallel Reduction Factor In-plane | (0018,9069) |
-
-`Modality` (0008,0060) is `MR` for every entry in the package — a constant, stored
-nowhere. That is also why the old free-text `modality` key was retired: the name is taken
-by DICOM and means something else (see [`TAXONOMY_EXTENSIONS`](@ref) and the per-source
-decomposition into `contrast`/`cardiac_sync`/`orientation`/etc.).
-
-## The seven extensions
+## Extensions
 
 Each exists because DICOM has no attribute for the concept:
 
@@ -94,8 +80,9 @@ Each exists because DICOM has no attribute for the concept:
   the package's output format (crosswalk below).
 - **`acceleration`** — Parallel Reduction Factor In-plane (0018,9069) is in-plane and
   parallel-imaging-specific. `acceleration` is *net* R, defined at the source's native
-  frame binning; kept in `extra["parallel_reduction_factor_in_plane"]` when the DICOM
-  value is separately known.
+  frame binning.
+- **`measured_field_strength`** — the value of Magnetic Field Strength (0018,0087) as the
+  scanner states it, e.g. 2.89362 T; `field_strength` has the nominal 3 T.
 
 `fully_sampled` is **not** an extension: it is Percent Sampling (0018,0093) `== 100`. The
 boolean is kept for query ergonomics.
@@ -186,7 +173,6 @@ Notes on a few source-specific field values verified against those publications:
 - **CMRxRecon T1/T2 mapping** — SAX view for both `T1map` and `T2map`. T2 mapping is
   FLASH-based (spoiled gradient echo), not balanced SSFP.
 - **CMRxRecon BlackBlood** — the paper gives the sequence (turbo spin echo) and view
-  (SAX) but no T1/T2 weighting (no TE/TR), so `contrast = :unknown` reflects a genuine
-  gap in the source rather than a guess.
+  (SAX) but no T1/T2 weighting (no TE/TR), so `contrast` is `nothing`.
 - **M4Raw "T1 GRE"** — T1-weighted per the M4RawV1.5 dataset card, which post-dates the
   original *Scientific Data* paper.

@@ -41,14 +41,12 @@ end
 # scn (scanner) also encodes field strength + vendor; we derive both from it and
 # only fall back to the filename suffix when the column is missing.
 const _OCMR_SCANNER = Dict(
-    "0_55freemax" => (model="Siemens MAGNETOM Free.Max", vendor="siemens", field=0.55),
-    "15avan" => (model="Siemens MAGNETOM Avanto", vendor="siemens", field=1.5),
-    "15sola" => (model="Siemens MAGNETOM Sola", vendor="siemens", field=1.5),
-    "30pris" => (model="Siemens MAGNETOM Prisma", vendor="siemens", field=3.0),
-    "30vida" => (model="Siemens MAGNETOM Vida", vendor="siemens", field=3.0),
+    "0_55freemax" => (model="MAGNETOM Free.Max", vendor="siemens", field=0.55),
+    "15avan" => (model="MAGNETOM Avanto", vendor="siemens", field=1.5),
+    "15sola" => (model="MAGNETOM Sola", vendor="siemens", field=1.5),
+    "30pris" => (model="MAGNETOM Prisma", vendor="siemens", field=3.0),
+    "30vida" => (model="MAGNETOM Vida", vendor="siemens", field=3.0),
 )
-const _OCMR_SAMPLING = Dict("fs" => "fully sampled", "pse" => "pseudo-random undersampled")
-const _OCMR_ECHO = Dict("asy" => "asymmetric", "sym" => "symmetric")
 const _OCMR_DURATION = Dict("lng" => "long", "shr" => "short")
 const _OCMR_SLICEMODE = Dict("ind" => "individual", "mul" => "multiple", "stk" => "stack")
 const _OCMR_FOV = Dict("ali" => "with aliasing", "noa" => "no aliasing")
@@ -93,10 +91,7 @@ function _ocmr_entry(row, col)
     sub = _ocmr_cell(row, col, "sub")
     cohort = sub === nothing ? nothing : get(_OCMR_SUBJECT, sub, nothing)
 
-    extra = Dict{String,Any}("file_name" => fname)
-    _put_optional!(extra, "scanner_model", scanner === nothing ? nothing : scanner.model)
-    _put_optional!(extra, "sampling", _ocmr_decode(_OCMR_SAMPLING, smp))
-    _put_optional!(extra, "partial_fourier_direction", _ocmr_decode(_OCMR_ECHO, ech))
+    extra = Dict{String,String}()
     for (key, column, table) in (
         ("acquisition_duration_class", "dur", _OCMR_DURATION),
         ("slice_mode", "sli", _OCMR_SLICEMODE),
@@ -116,10 +111,14 @@ function _ocmr_entry(row, col)
         anatomy=:heart,
         orientation=orientation,
         partial_fourier=partial_fourier,
+        undersampling_pattern=smp == "pse" ? :pseudo_random : nothing,
+        coil_data=:original,
+        quantitative=false,
+        acquisition_dim=2,
         num_slices=slices,
         trajectory=:cartesian,
         fully_sampled=fully,
-        approx_size_bytes=_csv_cell_int(row, col, "size_bytes"),
+        size_bytes=_csv_cell_int(row, col, "size_bytes"),
         location=FileLocation(ocmr_url(fname)),
         extra=extra,
     )
@@ -134,30 +133,7 @@ _catalog_entries(s::OCMR; offline::Bool=false) =
     _cached_index_entries(ensure_index(s; offline=offline), _ocmr_entries)
 
 extra_schema(::OCMR) = Dict(
-    "file_name" => "the .h5 file name in the OCMR S3 bucket",
-    "scanner_model" => "scanner model name, decoded from the `scn` column",
-    "sampling" => "sampling scheme in prose, decoded from the `smp` column",
-    "partial_fourier_direction" => "asymmetric/symmetric echo, decoded from the `ech` column",
     "acquisition_duration_class" => "long/short, decoded from the `dur` column",
     "slice_mode" => "individual/multiple/stack, decoded from the `sli` column",
     "phase_wrap" => "with/no aliasing, decoded from the `fov` column",
 )
-
-# OCMR ids are file stems; an unknown id is assumed to be a valid bucket file.
-_can_synthesize(::OCMR) = true
-
-function _synthesize_entry(::OCMR, id::String)
-    fname = endswith(id, ".h5") ? id : id * ".h5"
-    stem = replace(fname, r"\.h5$" => "")
-    return DatasetEntry(;
-        source=OCMR_SOURCE,
-        id=stem,
-        name="OCMR $(stem)",
-        anatomy=:heart,
-        field_strength=_ocmr_field_strength(stem),
-        trajectory=:cartesian,
-        fully_sampled=_ocmr_fully_sampled(stem),
-        location=FileLocation(ocmr_url(fname)),
-        extra=Dict{String,Any}("file_name" => fname),
-    )
-end

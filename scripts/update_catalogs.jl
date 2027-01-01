@@ -122,13 +122,67 @@ function _yesno(s::AbstractString)
     return nothing
 end
 
-# Parse "512 x 512 x 240" -> (512, 512, 240). Returns an empty vector if unparseable.
-function _parse_matrix_size(s::AbstractString)
-    dims = Int[]
-    for m in eachmatch(r"\d+", s)
-        push!(dims, parse(Int, m.match))
+# The numbers in a text such as "270.0 mm x 270.0 mm x 4.5 mm" or "111 &deg;", of which there must
+# be `n`.
+function _numbers(s::AbstractString, n::Integer)
+    numbers = [parse(Float64, m.match) for m in eachmatch(r"\d+(?:\.\d+)?", s)]
+    length(numbers) == n || error("expected $(n) numbers in $(repr(s))")
+    return numbers
+end
+
+const _SCANNER_MODELS = Dict(
+    "Skyra" => "MAGNETOM Skyra", "Espree" => "MAGNETOM Espree",
+    "Prisma_fit" => "MAGNETOM Prisma", "MAGNETOM Vida fit" => "MAGNETOM Vida",
+    "Orchestra SDK" => nothing,      # the software that wrote the file
+)
+
+# Sequence and echo type. GE files state only the scanning sequence ("SE", "RM" for research
+# mode), which does not tell a fast spin echo from a spin echo, but their projects do.
+function _mridata_sequence(type::AbstractString, project::AbstractString)
+    (type == "TurboSpinEcho" || occursin("FSE", project)) && return ("turbo spin echo", "spin")
+    type == "Flash" && return ("spoiled gradient echo", "gradient")
+    return (nothing, type == "SE" ? "spin" : nothing)
+end
+
+# The row of the catalog table for a card: fields of `DatasetEntry`, and `extra` ones as text.
+function mridata_row(card::AbstractDict)
+    row = Dict{String, Any}()
+    put(key, value) = value === nothing || (row[key] = value)
+    for key in (
+            "id", "anatomy", "vendor", "fully_sampled", "receiver_channels", "trajectory", "institution",
+            "size_bytes", "project", "coil_name", "contrasts", "repetitions", "upload_date",
+        )
+        put(key, get(card, key, nothing))
     end
-    return dims
+    put("protocol_name", get(card, "protocol", nothing))
+    model = get(card, "model", nothing)
+    put("scanner_model", get(_SCANNER_MODELS, model, model))
+    strengths = MRITestData._field_strengths(get(card, "field_strength", nothing))
+    foreach(key -> put(String(key), strengths[key]), keys(strengths))
+    sequence, echo_type = _mridata_sequence(get(card, "sequence_type", ""), get(card, "project", ""))
+    put("sequence", sequence)
+    put("echo_type", echo_type)
+    for (key, label) in (("repetition_time_ms", "repetition_time"), ("echo_time_ms", "echo_time"), ("flip_angle_deg", "flip_angle"))
+        haskey(card, label) || continue
+        value = only(_numbers(card[label], 1))
+        value > 0 && put(key, value)
+    end
+
+    # Spectroscopy data has the matrix 2 x 2 x 1.
+    matrix = haskey(card, "matrix_size") ? Int.(_numbers(card["matrix_size"], 3)) : [0, 0, 0]
+    if maximum(matrix) > 2
+        x, y, z = _numbers(card["field_of_view"], 3)
+        slices = haskey(card, "slices") ? parse(Int, card["slices"]) : 0
+        put("matrix_size", matrix[1:2])
+        put("fov_mm", [x, y])
+        put("num_slices", max(matrix[3], slices))
+        # The third number is the slice thickness of a 2D scan, and the thickness of the whole
+        # slab of a 3D one. The matrix does not tell them apart: some 2D scans state the number of
+        # slices there, and some 3D scans have it as the number of slices.
+        put("acquisition_dim", z < 50 ? 2 : 3)
+        put("slice_thickness_mm", z < 50 ? z : z / row["num_slices"])
+    end
+    return row
 end
 
 # "trajectoryType.CARTESIAN" / "cartesian" -> "cartesian"; "...RADIAL" -> "radial".
@@ -177,21 +231,9 @@ function scrape_mridata_card(card::AbstractString)
     traj = _card_field(card, "Trajectory")
     traj === nothing || (d["trajectory"] = _normalize_trajectory(traj))
 
-    # Matrix size drives acquisition_dim and provides a useful size hint. Some cards carry
-    # a placeholder "2 x 2 x 1" (metadata not populated upstream) — treat a degenerate
-    # matrix as "unknown" rather than asserting 2D.
-    msz = _card_field(card, "Matrix Size")
-    if msz !== nothing
-        dims = _parse_matrix_size(msz)
-        if length(dims) >= 3 && maximum(dims) > 2
-            d["matrix_size"] = join(dims, "x")
-            d["acquisition_dim"] = dims[3] > 1 ? 3 : 2
-        end
-    end
-
-    # Everything else is preserved verbatim under `extra` for downstream filtering
-    # and display. These are optional and skipped when absent.
+    # Text of the site, converted by `mridata_row`.
     for (key, label) in (
+            "matrix_size" => "Matrix Size",
             "project" => "Project",
             "model" => "System Model",
             "coil_name" => "Coil Name",
@@ -243,14 +285,14 @@ add_sizes!(datasets) = add_sizes!(remote_sizes, datasets)
 function add_sizes!(sizes_of, datasets)
     ids = sort!(collect(keys(datasets)))
     for (id, size) in zip(ids, sizes_of(mridata_file_url.(ids)))
-        size === nothing || (datasets[id]["approx_size_bytes"] = size)
+        size === nothing || (datasets[id]["size_bytes"] = size)
     end
     return datasets
 end
 
 # Entries sorted by id and keys by name, so that two runs differ only where the data do.
 function mridata_table(datasets)
-    table = Dict("dataset" => [datasets[id] for id in sort!(collect(keys(datasets)))])
+    table = Dict("dataset" => [mridata_row(datasets[id]) for id in sort!(collect(keys(datasets)))])
     return sprint(io -> TOML.print(io, table; sorted = true))
 end
 
@@ -264,7 +306,7 @@ function check_table(parse_entries, table, n)
         parse_entries(path)
     end
     length(entries) == n || error("the package reads $(length(entries)) of $(n) entries")
-    sized = count(e -> e.approx_size_bytes !== nothing, entries)
+    sized = count(e -> e.size_bytes !== nothing, entries)
     sized >= 0.9n || error("only $(sized) of $(n) files have a size")
     @info "$(n) entries, $(n - sized) without a size"
     return entries

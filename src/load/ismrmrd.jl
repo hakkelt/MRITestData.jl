@@ -146,10 +146,9 @@ function _repair(original::AbstractString, dest::AbstractString)
 end
 
 """
-    ismrmrd_file(x; force=false, progress=true, max_bytes=nothing) -> String
+    ismrmrd_file(entry; force=false, progress=true, max_bytes=nothing) -> String
 
-Path of an ISMRMRD file with the data of `x` (a [`DatasetEntry`](@ref) or
-[`DatasetHandle`](@ref)). The original is downloaded first if needed, with the same keywords as in
+Path of an ISMRMRD file with the data of a dataset. The original is downloaded first if needed, with the same keywords as in
 [`download_original`](@ref).
 
 Files in another format (CMRxRecon2024, CMRxRecon-300, M4Raw, fastMRI) are converted. Two defects
@@ -169,16 +168,15 @@ function ismrmrd_file(
     e.file_format === :ismrmrd && return _repair(original, dest)
     return _convert(e.source, e, original, dest)
 end
-ismrmrd_file(h::DatasetHandle; kwargs...) = ismrmrd_file(h.entry; kwargs...)
 
 """
     load_ismrmrd(path; slice=nothing, repetition=nothing, contrast=nothing) -> RawAcquisitionData
-    load_ismrmrd(x; slice, repetition, contrast, kwargs...) -> RawAcquisitionData
+    load_ismrmrd(entry; slice, repetition, contrast, kwargs...) -> RawAcquisitionData
 
 Read an ISMRMRD file into an `MRIBase.RawAcquisitionData`: the profiles, and the parsed XML header
 in `params`. `slice`, `repetition` and `contrast` select which profiles are loaded.
 
-Given a [`DatasetEntry`](@ref) or [`DatasetHandle`](@ref), this loads its
+Given a [`DatasetEntry`](@ref), this loads its
 [`ismrmrd_file`](@ref), which also takes the other keywords. The file at `path` is not modified: if
 it has one of the defects described there, a temporary copy is repaired and read.
 
@@ -193,4 +191,3 @@ end
 
 load_ismrmrd(e::DatasetEntry; slice = nothing, repetition = nothing, contrast = nothing, kwargs...) =
     load_ismrmrd(ismrmrd_file(e; kwargs...); slice, repetition, contrast)
-load_ismrmrd(h::DatasetHandle; kwargs...) = load_ismrmrd(h.entry; kwargs...)

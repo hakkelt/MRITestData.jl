@@ -61,17 +61,17 @@ end
             @test !isempty(entries)
 
             entries_2d = filter(
-                e -> e.approx_size_bytes !== nothing && e.acquisition_dim == 2,
+                e -> e.size_bytes !== nothing && e.acquisition_dim == 2,
                 entries,
             )
             entries_3d = filter(
-                e -> e.approx_size_bytes !== nothing && e.acquisition_dim == 3,
+                e -> e.size_bytes !== nothing && e.acquisition_dim == 3,
                 entries,
             )
             # Try 2D first, then 3D, both sorted smallest-first.
             candidates = vcat(
-                sort(entries_2d; by = e -> e.approx_size_bytes),
-                sort(entries_3d; by = e -> e.approx_size_bytes),
+                sort(entries_2d; by = e -> e.size_bytes),
+                sort(entries_3d; by = e -> e.size_bytes),
             )
             @test !isempty(candidates)
 

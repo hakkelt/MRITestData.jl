@@ -44,32 +44,26 @@ const _INDEX_COL = findfirst(c -> c.name == "#", _COLUMNS)::Int
 # builds a BrowserModel before `__init__` has set `CACHE_DIR`.
 _fmt_cached(e::DatasetEntry) = isempty(CACHE_DIR[]) ? "" : (is_cached(e) ? "✓" : "")
 
-# Any `extra` value stringified for display; `nothing`/absent reads as "?" like every
+# Any value stringified for display; `nothing` reads as "?" like every
 # other cross-source cell.
 _fmt_extra_value(v) = v === nothing ? "?" : string(v)
 
 # ── Source-adaptive extra columns ──────────────────────────────────────────────
 #
-# When a browse session covers exactly one source, a couple of that source's most useful
-# `extra` keys (see `extra_schema`) are appended as real columns — sortable/filterable
-# like any other — instead of being reachable only through the details pane (`d`).
-# Sources whose useful metadata is already all in core fields (CMRxRecon300, M4Raw,
-# FastMRI) have nothing to add here and keep the base column set.
+# When a browse session covers exactly one source, fields that are of interest for it are
+# appended as columns.
 _browse_highlights(::AbstractSource) = String[]
 _browse_highlights(::OCMR) = ["scanner_model"]
 _browse_highlights(::CMRxRecon2024) = ["repetition_time_ms", "echo_time_ms"]
 _browse_highlights(::USCSpeech) = ["protocol_name"]
 _browse_highlights(::MridataOrg) = ["protocol_name"]
 
-# The columns and highlight `extra` keys for a set of entries: the base set, plus that
-# source's highlights when every entry comes from the same source (only the keys its
-# `extra_schema` actually documents, so a stale hard-coded key can't slip through).
+# The columns for a set of entries, and the names of the fields appended to the base set.
 function _source_columns(entries::Vector{DatasetEntry})
     isempty(entries) && return _COLUMNS, String[]
     src = entries[1].source
     all(e -> e.source === src, entries) || return _COLUMNS, String[]
-    schema = extra_schema(src)
-    keys = filter(k -> haskey(schema, k), _browse_highlights(src))
+    keys = _browse_highlights(src)
     isempty(keys) && return _COLUMNS, String[]
     extra_cols = [PagedColumn(k; col_type = :text) for k in keys]
     return vcat(_COLUMNS, extra_cols), keys
@@ -93,10 +87,10 @@ function _entry_row(i::Int, e::DatasetEntry, highlight_keys::Vector{String} = St
         e.num_frames,
         e.split,
         _fmt_cached(e),
-        e.approx_size_bytes,
+        e.size_bytes,
     ]
     for k in highlight_keys
-        push!(row, _fmt_extra_value(get(e.extra, k, nothing)))
+        push!(row, _fmt_extra_value(getfield(e, Symbol(k))))
     end
     return row
 end
@@ -223,25 +217,24 @@ function BrowserModel(
 end
 
 # Whether entry `e` carries a real (non-missing) value for the column named `name` — the
-# predicate behind the filter modal's `p` cycle. Unknown symbol vocab (`:unknown`) and
-# `nothing` both count as missing; identity columns are always present.
+# predicate behind the filter modal's `p` cycle. Identity columns are always present.
 function _column_present(e::DatasetEntry, name::AbstractString)
     name == "#" && return true
     name == "Source" && return true
     name == "ID" && return true
-    name == "Anatomy" && return e.anatomy !== :unknown
-    name == "Contrast" && return e.contrast !== :unknown
+    name == "Anatomy" && return e.anatomy !== nothing
+    name == "Contrast" && return e.contrast !== nothing
     name == "B₀ [T]" && return e.field_strength !== nothing
-    name == "Trajectory" && return e.trajectory !== :unknown
+    name == "Trajectory" && return e.trajectory !== nothing
     name == "Channels" && return e.receiver_channels !== nothing
     name == "Sampling" && return _sampling_value(e) !== nothing
     name == "R" && return e.acceleration !== nothing
     name == "Frames" && return e.num_frames !== nothing
     name == "Split" && return e.split !== nothing
     name == "Cached" && return true
-    name == "Size" && return e.approx_size_bytes !== nothing
-    # Any source-adaptive extra column: its name is the `extra` key.
-    return get(e.extra, name, nothing) !== nothing
+    name == "Size" && return e.size_bytes !== nothing
+    # A source-adaptive column has the name of its field.
+    return getfield(e, Symbol(name)) !== nothing
 end
 
 # Rebuild `m.pdt`'s provider from the current `active_query_indices` (nothing = every
@@ -601,7 +594,7 @@ end
 function _render_confirm!(m::BrowserModel, area::Rect, buf)
     e = m.selected
     e === nothing && return
-    size_str = e.approx_size_bytes === nothing ? "unknown" : _human_bytes(e.approx_size_bytes)
+    size_str = e.size_bytes === nothing ? "unknown" : _human_bytes(e.size_bytes)
     lines = [
         "Download this dataset?",
         "",
@@ -810,9 +803,7 @@ terminal, including from within the Julia REPL.
 - `q` / `Esc` quit without downloading
 
 When `sources` narrows the session to a single source, a couple of that source's most
-useful `extra` fields (e.g. OCMR's `scanner_model`) are added as real columns —
-sortable/filterable like any other — on top of the base column set; they're also
-toggleable from the column picker and queryable by their `extra_schema` key.
+useful fields (e.g. OCMR's `scanner_model`) are added as columns.
 
 **Search / expression queries (`s`)** use the same boolean language as the string form of
 [`query`](@ref) — `AND`/`OR` (AND binds tighter), parentheses, `=`/`!=`/`<`/`<=`/`>`/`>=`,

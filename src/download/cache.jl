@@ -20,25 +20,22 @@ end
 _cache_basename(e::DatasetEntry) = e.id * (e.file_format === :matlab_v73 ? ".mat" : ".h5")
 
 """
-    cache_path(x) -> String
+    cache_path(entry) -> String
 
-The path where the original file of `x` (a [`DatasetEntry`](@ref) or [`DatasetHandle`](@ref)) is
-or would be stored by [`download_original`](@ref). Does not check existence.
+The path where [`download_original`](@ref) stores the file of a dataset. The file may not exist.
 """
 cache_path(e::DatasetEntry) = joinpath(_download_root(), "original", source_name(e.source), _cache_basename(e))
-cache_path(h::DatasetHandle) = cache_path(h.entry)
 
 # Where the ISMRMRD file made from the original of `e` is stored.
 _ismrmrd_path(e::DatasetEntry) =
     joinpath(_download_root(), "ismrmrd", "v$(_ISMRMRD_VERSION)", source_name(e.source), e.id * ".h5")
 
 """
-    is_cached(x) -> Bool
+    is_cached(entry) -> Bool
 
-Whether the original file of `x` has been downloaded.
+Whether the original file of a dataset has been downloaded.
 """
 is_cached(e::DatasetEntry) = isfile(cache_path(e))
-is_cached(h::DatasetHandle) = is_cached(h.entry)
 
 """
     clear_cache(; source = nothing)

@@ -259,7 +259,7 @@ const _QUERY_FIELD_ALIASES = Dict{String, Symbol}(
     "b0" => :field_strength,
     "channels" => :receiver_channels,
     "frames" => :num_frames,
-    "size" => :approx_size_bytes,
+    "size" => :size_bytes,
     "sampling" => :__sampling,
 )
 
@@ -315,10 +315,9 @@ function _query_eq(v, lit::AbstractString)
     return occursin('*', lit) ? occursin(_glob_to_regex(lit), s) : lowercase(s) == lowercase(lit)
 end
 
-# A field value counts as "missing" when it is `nothing`, the `:unknown` vocab symbol, an
+# A field value counts as "missing" when it is `nothing`, an
 # empty string, or `NaN` (the sentinel the browser stores for an absent acceleration).
 _query_is_missing(::Nothing) = true
-_query_is_missing(v::Symbol) = v === :unknown
 _query_is_missing(v::AbstractString) = isempty(v)
 _query_is_missing(v::AbstractFloat) = isnan(v)
 _query_is_missing(@nospecialize(_)) = false
@@ -413,7 +412,7 @@ of characters, anchored); without `*` it's an exact case-insensitive compare.
 `field` accepts any [`DatasetEntry`](@ref) field name, a friendly alias matching the
 browser's column headers (`dataset`/`source`, `r`/`accel` → `acceleration`, `b0` →
 `field_strength`, `channels` → `receiver_channels`, `frames` → `num_frames`, `size` →
-`approx_size_bytes`, `sampling` → the same fully-sampled/pattern value the browser
+`size_bytes`, `sampling` → the same fully-sampled/pattern value the browser
 displays), or a per-source `extra` key (see [`extra_schema`](@ref)) — all case-insensitive.
 `strict = true` errors on an unknown field instead of `@warn`ing and matching nothing.
 

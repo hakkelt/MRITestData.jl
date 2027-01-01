@@ -38,7 +38,7 @@ end
 # top of what the map row itself carries (split, patient_id, brain contrast token).
 function _fastmri_series(anatomy::Union{Symbol,Nothing}, brain_token::AbstractString)
     anatomy === :knee && return (
-        contrast=:proton_density, orientation=:coronal, sequence="fast spin echo",
+        contrast=:proton_density, orientation=:coronal, sequence="turbo spin echo",
         vendor=:siemens, scanner_model=nothing, field_strength=nothing,
         receiver_channels=nothing, num_slices=nothing, trajectory=:cartesian,
         acquisition_dim=2, acceleration=nothing, partial_fourier=nothing,
@@ -54,7 +54,7 @@ function _fastmri_series(anatomy::Union{Symbol,Nothing}, brain_token::AbstractSt
         elseif brain_token == "AXFLAIR"
             :fluid_attenuated, nothing
         else
-            :unknown, nothing
+            nothing, nothing
         end
         return (
             contrast=contrast, orientation=:axial, sequence=nothing,
@@ -76,16 +76,16 @@ function _fastmri_series(anatomy::Union{Symbol,Nothing}, brain_token::AbstractSt
     end
     anatomy === :breast && return (
         contrast=:t1, orientation=nothing, sequence="radial VIBE (stack-of-stars)",
-        vendor=:siemens, scanner_model="Siemens MAGNETOM TimTrio", field_strength=3.0,
+        vendor=:siemens, scanner_model="MAGNETOM TimTrio", field_strength=3.0,
         receiver_channels=16, num_slices=192, trajectory=:goldenangle,
         acquisition_dim=3, acceleration=2.8, partial_fourier=true,
         contrast_agent=nothing,
     )
     return (
-        contrast=:unknown, orientation=nothing, sequence=nothing,
+        contrast=nothing, orientation=nothing, sequence=nothing,
         vendor=nothing, scanner_model=nothing, field_strength=nothing,
-        receiver_channels=nothing, num_slices=nothing, trajectory=:unknown,
-        acquisition_dim=2, acceleration=nothing, partial_fourier=nothing,
+        receiver_channels=nothing, num_slices=nothing, trajectory=nothing,
+        acquisition_dim=nothing, acceleration=nothing, partial_fourier=nothing,
         contrast_agent=nothing,
     )
 end
@@ -152,7 +152,7 @@ function _fastmri_entry(row, col)
         # explicitly, so it has to be inferred from `coil_data` rather than read off a row.
         receiver_channels=coil_data === :derived ? 1 : series.receiver_channels,
         coil_data=coil_data,
-        anatomy=something(anatomy, :unknown),
+        anatomy=anatomy,
         contrast=series.contrast,
         orientation=series.orientation,
         sequence=series.sequence,
@@ -164,7 +164,7 @@ function _fastmri_entry(row, col)
         partial_fourier=series.partial_fourier,
         contrast_agent=series.contrast_agent,
         file_format=:fastmri_h5,
-        approx_size_bytes=file_size,
+        quantitative=false,
         location=location,
     )
 end

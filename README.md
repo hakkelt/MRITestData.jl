@@ -118,7 +118,7 @@ next launch.
 
 ## Working with the raw data
 
-`load_ismrmrd` accepts an ISMRMRD path **or** a catalog entry/handle (downloaded and
+`load_ismrmrd` accepts an ISMRMRD path **or** a catalog entry (downloaded and
 cached on first use) and returns a
 [`RawAcquisitionData`](https://magneticresonanceimaging.github.io/MRIReco.jl/latest/acquisitionData/#Raw-Data):
 
@@ -132,7 +132,7 @@ raw   = load_ismrmrd(entry)      # RawAcquisitionData (profiles + XML header)
 For another program, `ismrmrd_file(entry)` gives the path of the ISMRMRD file, and
 `download_original(entry)` that of the file as the provider serves it, which is never modified.
 
-Any mridata.org UUID works even if it is not already in the catalog:
+`dataset` looks up an entry by its id, for mridata.org the UUID of the dataset:
 
 ```julia
 raw = load_ismrmrd(dataset(MRIDATA, "52c2fd53-d233-4444-8bfd-7c454240d314"))

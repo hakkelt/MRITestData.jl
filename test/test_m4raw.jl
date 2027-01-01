@@ -21,13 +21,13 @@
         @test all_of(e -> e.receiver_channels == 4, es)
         @test all_of(e -> e.fully_sampled === true, es)
         @test all_of(e -> e.acquisition_dim == 2, es)
-        @test all_of(e -> e.approx_size_bytes !== nothing, es)
+        @test all_of(e -> e.size_bytes !== nothing, es)
         # ids are <set>/<study>_<contrast><rep> with no .h5 extension.
         @test all_of(e -> !endswith(e.id, ".h5"), es)
         @test all_of(e -> occursin('/', e.id), es)
         @test all_of(e -> e.location.packing === MRITestData.ZIP_MEMBER, es)
         @test all_of(e -> occursin(r"^https://zenodo\.org/.*\.zip/content$", e.location.address), es)
-        @test all_of(e -> e.location.size == e.approx_size_bytes > 0, es)
+        @test all_of(e -> e.location.size == e.size_bytes > 0, es)
     end
 
     @testset "id derivation drops the .h5 suffix and prefixes the set" begin
@@ -54,10 +54,10 @@
 
     @testset "synthesis of unknown file errors" begin
         # ids absent from the bundled offset map cannot be extracted.
-        @test_throws ErrorException dataset(M4RAW, "multicoil_val/nope_T199"; offline = true)
+        @test_throws "has no dataset with the id" dataset(M4RAW, "multicoil_val/nope_T199"; offline = true)
         # A known id round-trips through `dataset`.
         e = list_datasets(M4RAW; offline = true)[1]
-        @test dataset(M4RAW, e.id; offline = true).entry.id == e.id
+        @test dataset(M4RAW, e.id; offline = true) === e
     end
 end
 

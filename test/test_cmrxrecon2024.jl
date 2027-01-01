@@ -17,12 +17,11 @@
         # All CMRxRecon2024 files are Siemens cardiac Cartesian, sizes known.
         @test all_of(e -> e.anatomy in (:heart, :aorta), es)
         @test all_of(e -> e.vendor === :siemens, es)
-        # Nominal value, with the exact one of the info CSVs in `extra`.
         @test all_of(e -> e.field_strength !== nothing, es)
         @test all_of(e -> e.field_strength == 3.0, es)
-        @test all_of(e -> e.extra["measured_field_strength_tesla"] == 2.89362, es)
+        @test all_of(e -> e.measured_field_strength == 2.89362, es)
         @test all_of(e -> e.trajectory === :cartesian, es)
-        @test all_of(e -> e.approx_size_bytes !== nothing, es)
+        @test all_of(e -> e.size_bytes !== nothing, es)
         # ids are modality-rooted paths with no .mat extension.
         @test all_of(e -> !endswith(e.id, ".mat"), es)
         @test all_of(e -> !startswith(e.id, "MultiCoil/"), es)
@@ -41,6 +40,14 @@
         @test fs.orientation === :short_axis
         @test fs.split === :train
         @test fs.subject_id == "P001"
+        # Subjects are numbered from P001 in every set.
+        lax(set) = only(filter(e -> e.id == "Cine/$(set)/P001/cine_lax", es))
+        @test lax("TrainingSet").matrix_size == (224, 204)
+        # Slices and images of the files, e.g. 512 x 144 x 10 x 5 x 9 for this T1 map.
+        t1 = only(filter(e -> e.id == "Mapping/TrainingSet/P040/T1map", es))
+        @test (t1.num_slices, t1.num_frames, t1.slice_thickness_mm) == (5, 9, 5.0)
+        tagging = only(filter(e -> e.id == "Tagging/TestSet/P032/tagging", es))
+        @test (tagging.num_slices, tagging.num_frames) == (3, 12)
         @test fs.fully_sampled === true
         @test fs.location.address == "cmrxrecon2024"
         # Spot-check a ValidationSet entry (from the AfterCompetition archive).
@@ -77,10 +84,10 @@
 
     @testset "synthesis of unknown file errors" begin
         # Files absent from the offset map cannot be extracted.
-        @test_throws ErrorException dataset(CMRXRECON2024, "Cine/Nope/x.mat"; offline = true)
+        @test_throws "has no dataset with the id" dataset(CMRXRECON2024, "Cine/Nope/x.mat"; offline = true)
         # A known id round-trips through `dataset`.
         e = list_datasets(CMRXRECON2024; offline = true)[1]
-        @test dataset(CMRXRECON2024, e.id; offline = true).entry.id == e.id
+        @test dataset(CMRXRECON2024, e.id; offline = true) === e
     end
 
     @testset "synapse token preference" begin
@@ -191,7 +198,7 @@ end
     es = list_datasets(CMRXRECON2024; offline = true)
     training = filter(e -> e.split === :train, es)
     @test !isempty(training)
-    fs = first(sort(training; by = e -> something(e.approx_size_bytes, typemax(Int))))
+    fs = first(sort(training; by = e -> something(e.size_bytes, typemax(Int))))
     raw = load_ismrmrd(fs)
     @test lowercase(get(raw.params, "trajectory", "")) == "cartesian"
     @test !isempty(raw.profiles)
@@ -204,7 +211,7 @@ end
     aftercomp = filter(e -> e.location.address == "cmrxrecon2024_aftercompetition", es)
     @test !isempty(aftercomp)
     # Smallest entry across ValidationSet and TestSet, fetched via Synapse range requests.
-    fs = first(sort(aftercomp; by = e -> something(e.approx_size_bytes, typemax(Int))))
+    fs = first(sort(aftercomp; by = e -> something(e.size_bytes, typemax(Int))))
     raw = load_ismrmrd(fs)
     @test lowercase(get(raw.params, "trajectory", "")) == "cartesian"
     @test !isempty(raw.profiles)

@@ -137,10 +137,10 @@ end
 
 export AbstractSource, MridataOrg, OCMR, CMRxRecon2024, CMRxRecon300, USCSpeech, M4Raw, FastMRI
 export MRIDATA, OCMR_SOURCE, CMRXRECON2024, CMRXRECON300, USC_SPEECH, M4RAW, FASTMRI
-export DatasetEntry, DatasetHandle
+export DatasetEntry
 export list_sources, list_datasets, dataset, query
 export dicom_tag, dicom_keyword, DICOM_ATTRIBUTES, TAXONOMY_EXTENSIONS
-export CONTRASTS, TRAJECTORIES, ANATOMIES, CARDIAC_SYNC, FAT_SUPPRESSION, ECHO_TYPES,
+export CONTRASTS, TRAJECTORIES, ANATOMIES, CARDIAC_SYNC, ECHO_TYPES,
     COIL_DATA, SPLITS, COHORTS, UNDERSAMPLING_PATTERNS, ORIENTATIONS
 export extra_schema
 export download_original, ismrmrd_file, cache_path, is_cached, clear_cache

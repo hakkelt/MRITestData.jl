@@ -2,15 +2,12 @@
 # MAT.jl auto-detects the format and reads v7.3 (HDF5-based) natively.
 
 """
-    load_mat(x) -> Dict{String,Any}
+    load_mat(path) -> Dict{String,Any}
+    load_mat(entry; kwargs...) -> Dict{String,Any}
 
-Load a MATLAB `.mat` file into a `Dict` mapping variable name to value. `x` may be:
-
-- a path to a `.mat` file;
-- a [`DatasetEntry`](@ref) or [`DatasetHandle`](@ref) — it is downloaded (cached)
-  first via [`download_original`](@ref), then loaded.
-
-Used primarily for CMRxRecon2024, whose k-space data ships as v7.3 `.mat` files.
+Read a MATLAB `.mat` file into a `Dict` of its variables. The file of an entry (CMRxRecon2024 and
+CMRxRecon-300 have `.mat` files) is downloaded first, with the keywords of
+[`download_original`](@ref).
 
 ```julia
 e = list_datasets(CMRXRECON2024; offline = true)[1]
@@ -20,4 +17,3 @@ keys(data)                    # e.g. "kspace_full", "kspace_sub", ...
 """
 load_mat(path::AbstractString) = MAT.matread(String(path))
 load_mat(e::DatasetEntry; kwargs...) = load_mat(download_original(e; kwargs...))
-load_mat(h::DatasetHandle; kwargs...) = load_mat(h.entry; kwargs...)

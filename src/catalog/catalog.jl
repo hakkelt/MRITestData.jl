@@ -1,209 +1,195 @@
+# Source-specific metadata of an entry. Immutable, because entries are shared between queries.
+const ExtraMetadata = Base.ImmutableDict{String, String}
+
 """
     DatasetEntry
 
-Metadata describing a single downloadable MRI dataset. Returned by
-[`list_datasets`](@ref) and used to drive downloading and loading.
+Description of one downloadable MRI dataset, as returned by [`query`](@ref) and
+[`dataset`](@ref). Pass it to [`load_ismrmrd`](@ref), [`ismrmrd_file`](@ref) or
+[`download_original`](@ref).
 
-Field names, vocabularies and units are anchored in the DICOM standard — see
-[`dicom_tag`](@ref) and `docs/src/taxonomy.md` for the full mapping. A handful of fields
-have no DICOM equivalent (`receiver_channels`, `split`, `cohort`, `undersampling_pattern`,
-`quantitative`, `trajectory`, `acceleration`); these are documented in
-[`TAXONOMY_EXTENSIONS`](@ref) with their justification.
+Every field except `source`, `id`, `name`, `file_format` and `location` is `nothing` if the source
+does not state the value. Names, values and units follow DICOM where it has the concept; the
+[Taxonomy](@ref) page has the details.
 
 # Fields
 ## Identity
-- `source::AbstractSource`: which repository hosts the file.
-- `id::String`: source-specific identifier (mridata UUID, OCMR file stem, ...).
-- `name::String`: human-readable label — Series Description (0008,103E).
+- `source::AbstractSource`: the repository that hosts the file.
+- `id::String`: identifier within the source (UUID of mridata.org, file name of OCMR, …).
+- `name::String`: label for people.
 
 ## Subject
-- `subject_id::Union{String,Nothing}`: Clinical Trial Subject ID (0012,0040).
-- `cohort::Union{Symbol,Nothing}`: `:volunteer`/`:patient`/`:phantom`. EXTENSION.
-- `split::Union{Symbol,Nothing}`: `:train`/`:val`/`:test`/`:demo`. EXTENSION.
-- `repetition::Union{Int,Nothing}`: Acquisition Number (0020,0012).
+- `subject_id::String`
+- `cohort::Symbol`: one of [`COHORTS`](@ref).
+- `split::Symbol`: one of [`SPLITS`](@ref).
+- `repetition::Int`: number of this scan among repeated scans.
 
 ## System
-- `vendor::Union{Symbol,Nothing}`: e.g. `:siemens`, `:ge` — Manufacturer (0008,0070).
-- `scanner_model::Union{String,Nothing}`: Manufacturer Model Name (0008,1090).
-- `institution::Union{String,Nothing}`: Institution Name (0008,0080).
-- `field_strength::Union{Float64,Nothing}`: tesla — Magnetic Field Strength (0018,0087).
-- `receiver_channels::Union{Int,Nothing}`: count of used receive channels. EXTENSION.
-- `coil_data::Symbol`: `:original`/`:derived` — Image Type value 1 (0008,0008).
+- `vendor::Symbol`: e.g. `:siemens`, `:ge`.
+- `scanner_model::String`: without the vendor, e.g. `"MAGNETOM Sola"`.
+- `institution::String`
+- `field_strength::Float64`: nominal value in tesla, e.g. 3.0.
+- `measured_field_strength::Float64`: value reported by the scanner, e.g. 2.89362, where it
+  differs from the nominal one.
+- `receiver_channels::Int`: number of channels in the file.
+- `coil_data::Symbol`: one of [`COIL_DATA`](@ref).
 
 ## What was imaged
-- `anatomy::Symbol`: e.g. `:knee`, `:brain`, `:heart` — Body Part Examined (0018,0015).
-- `contrast::Symbol`: T1/T2/T2*/proton-density/... — Acquisition Contrast (0008,9209).
-- `orientation::Union{Symbol,Nothing}`: e.g. `:short_axis` — View Code Sequence (0054,0220).
-- `sequence::Union{String,Nothing}`: spelled-out pulse sequence name, never abbreviated —
-  Pulse Sequence Name (0018,9005).
-- `echo_type::Union{Symbol,Nothing}`: `:spin`/`:gradient`/`:both` — Echo Pulse Sequence
-  (0018,9008).
-- `quantitative::Bool`: parametric-mapping acquisition (T1map/T2map/...). EXTENSION.
+- `anatomy::Symbol`: one of [`ANATOMIES`](@ref).
+- `contrast::Symbol`: one of [`CONTRASTS`](@ref).
+- `orientation::Symbol`: one of [`ORIENTATIONS`](@ref).
+- `protocol_name::String`: as named at the scanner, or the task of the subject.
+- `sequence::String`: spelled out, e.g. `"turbo spin echo"`.
+- `echo_type::Symbol`: one of [`ECHO_TYPES`](@ref).
+- `quantitative::Bool`: whether the scan is for a parameter map (T1, T2).
+- `repetition_time_ms::Float64`, `echo_time_ms::Float64` (the first echo), `flip_angle_deg::Float64`
 
-## Acquisition geometry
-- `acquisition_dim::Int`: `1`/`2`/`3` — MR Acquisition Type (0018,0023).
-- `num_slices::Union{Int,Nothing}`: Number of Frames (0028,0008).
-- `num_frames::Union{Int,Nothing}`: cardiac/temporal frames — Cardiac Number of Images
-  (0018,1090).
-- `num_averages::Union{Int,Nothing}`: Number of Averages (0018,0083).
+## Geometry
+- `acquisition_dim::Int`: 2 or 3 for 2D or 3D encoding, 1 for a line.
+- `num_slices::Int`: slices, or partitions of a 3D scan.
+- `num_frames::Int`: cardiac phases, or images of a parameter mapping series.
+- `matrix_size::NTuple{2, Int}`: readout and phase encoding size of the acquired matrix.
+- `fov_mm::NTuple{2, Float64}`: in-plane field of view.
+- `slice_thickness_mm::Float64`: of a slice or partition.
 
 ## Sampling
-- `trajectory::Symbol`: ISMRMRD `trajectoryType` — `:cartesian`, `:epi`, `:radial`,
-  `:goldenangle`, `:spiral`, `:other`, `:unknown`. EXTENSION (more expressive than DICOM).
-- `fully_sampled::Union{Bool,Nothing}`: Percent Sampling (0018,0093) `== 100`.
-- `acceleration::Union{Float64,Nothing}`: net R at the source's native frame binning.
-  EXTENSION.
-- `undersampling_pattern::Union{Symbol,Nothing}`: e.g. `:vista`, `:kt_gaussian`. EXTENSION.
-- `partial_fourier::Union{Bool,Nothing}`: Partial Fourier (0018,9081).
-- `has_acs::Bool`: Parallel Acquisition (0018,9077).
+- `trajectory::Symbol`: one of [`TRAJECTORIES`](@ref).
+- `fully_sampled::Bool`
+- `acceleration::Float64`: fully sampled lines over acquired lines.
+- `undersampling_pattern::Symbol`: one of [`UNDERSAMPLING_PATTERNS`](@ref).
+- `partial_fourier::Bool`: whether part of k-space is left out on one side.
+- `has_acs::Bool`: whether there are fully sampled lines for coil calibration.
 
-## Cardiac / contrast-agent flags
-- `cardiac_sync::Symbol`: `:none`/`:realtime`/`:prospective`/`:retrospective`/`:paced` —
-  Cardiac Synchronization Technique (0018,9037).
-- `phase_contrast::Bool`: Phase Contrast (0018,9014).
-- `blood_signal_nulling::Bool`: Blood Signal Nulling (0018,9022).
-- `fat_suppression::Union{Symbol,Nothing}`: Spectrally Selected Suppression (0018,9025).
-- `contrast_agent::Union{Bool,Nothing}`: Contrast/Bolus Agent present (0018,0010).
+## Preparation
+- `cardiac_sync::Symbol`: one of [`CARDIAC_SYNC`](@ref).
+- `phase_contrast::Bool`, `blood_signal_nulling::Bool`, `contrast_agent::Bool`
 
-## Transport (non-DICOM)
-- `file_format::Symbol`: `:ismrmrd`/`:fastmri_h5`/`:matlab_v73`.
-- `approx_size_bytes::Union{Int,Nothing}`: rough download size.
+## File
+- `file_format::Symbol`: `:ismrmrd`, `:fastmri_h5` or `:matlab_v73`.
+- `size_bytes::Int`: size of the file.
 - `location::FileLocation`: where the file can be downloaded from.
-- `calibration::Union{FileLocation,Nothing}`: a second file with separately acquired calibration
-  lines, if there is one.
-- `extra::Dict{String,Any}`: source-specific metadata, keyed by DICOM keyword where one
-  exists (see [`dicom_tag`](@ref) and `extra_schema`).
+- `calibration::FileLocation`: a second file with separately acquired calibration lines.
+
+## Other
+- `extra`: dictionary of strings with metadata that only this source has; see
+  [`extra_schema`](@ref).
 """
 struct DatasetEntry
-    # ── identity ────────────────────────────────────────────────────────────
     source::AbstractSource
     id::String
     name::String
 
-    # ── subject ─────────────────────────────────────────────────────────────
-    subject_id::Union{String,Nothing}
-    cohort::Union{Symbol,Nothing}
-    split::Union{Symbol,Nothing}
-    repetition::Union{Int,Nothing}
+    subject_id::Union{String, Nothing}
+    cohort::Union{Symbol, Nothing}
+    split::Union{Symbol, Nothing}
+    repetition::Union{Int, Nothing}
 
-    # ── system ──────────────────────────────────────────────────────────────
-    vendor::Union{Symbol,Nothing}
-    scanner_model::Union{String,Nothing}
-    institution::Union{String,Nothing}
-    field_strength::Union{Float64,Nothing}
-    receiver_channels::Union{Int,Nothing}
-    coil_data::Symbol
+    vendor::Union{Symbol, Nothing}
+    scanner_model::Union{String, Nothing}
+    institution::Union{String, Nothing}
+    field_strength::Union{Float64, Nothing}
+    measured_field_strength::Union{Float64, Nothing}
+    receiver_channels::Union{Int, Nothing}
+    coil_data::Union{Symbol, Nothing}
 
-    # ── what was imaged ─────────────────────────────────────────────────────
-    anatomy::Symbol
-    contrast::Symbol
-    orientation::Union{Symbol,Nothing}
-    sequence::Union{String,Nothing}
-    echo_type::Union{Symbol,Nothing}
-    quantitative::Bool
+    anatomy::Union{Symbol, Nothing}
+    contrast::Union{Symbol, Nothing}
+    orientation::Union{Symbol, Nothing}
+    protocol_name::Union{String, Nothing}
+    sequence::Union{String, Nothing}
+    echo_type::Union{Symbol, Nothing}
+    quantitative::Union{Bool, Nothing}
+    repetition_time_ms::Union{Float64, Nothing}
+    echo_time_ms::Union{Float64, Nothing}
+    flip_angle_deg::Union{Float64, Nothing}
 
-    # ── acquisition geometry ────────────────────────────────────────────────
-    acquisition_dim::Int
-    num_slices::Union{Int,Nothing}
-    num_frames::Union{Int,Nothing}
-    num_averages::Union{Int,Nothing}
+    acquisition_dim::Union{Int, Nothing}
+    num_slices::Union{Int, Nothing}
+    num_frames::Union{Int, Nothing}
+    matrix_size::Union{NTuple{2, Int}, Nothing}
+    fov_mm::Union{NTuple{2, Float64}, Nothing}
+    slice_thickness_mm::Union{Float64, Nothing}
 
-    # ── sampling ────────────────────────────────────────────────────────────
-    trajectory::Symbol
-    fully_sampled::Union{Bool,Nothing}
-    acceleration::Union{Float64,Nothing}
-    undersampling_pattern::Union{Symbol,Nothing}
-    partial_fourier::Union{Bool,Nothing}
-    has_acs::Bool
+    trajectory::Union{Symbol, Nothing}
+    fully_sampled::Union{Bool, Nothing}
+    acceleration::Union{Float64, Nothing}
+    undersampling_pattern::Union{Symbol, Nothing}
+    partial_fourier::Union{Bool, Nothing}
+    has_acs::Union{Bool, Nothing}
 
-    # ── cardiac / contrast-agent flags ──────────────────────────────────────
-    cardiac_sync::Symbol
-    phase_contrast::Bool
-    blood_signal_nulling::Bool
-    fat_suppression::Union{Symbol,Nothing}
-    contrast_agent::Union{Bool,Nothing}
+    cardiac_sync::Union{Symbol, Nothing}
+    phase_contrast::Union{Bool, Nothing}
+    blood_signal_nulling::Union{Bool, Nothing}
+    contrast_agent::Union{Bool, Nothing}
 
-    # ── transport (non-DICOM) ───────────────────────────────────────────────
     file_format::Symbol
-    approx_size_bytes::Union{Int,Nothing}
+    size_bytes::Union{Int, Nothing}
     location::FileLocation
-    calibration::Union{FileLocation,Nothing}
+    calibration::Union{FileLocation, Nothing}
 
-    extra::Dict{String,Any}
-end
+    extra::ExtraMetadata
 
-# Validate every controlled-vocabulary field so a typo in a committed map fails at parse
-# time instead of silently producing an entry no query can ever match.
-function _check_vocab(field::Symbol, value, vocab::Tuple)
-    value in vocab || error(
-        "DatasetEntry.$field = $(repr(value)) is not one of the controlled vocabulary " *
-            "$(vocab); see src/catalog/taxonomy.jl",
-    )
-    return nothing
-end
-
-function _validate_entry(e::DatasetEntry)
-    _check_vocab(:anatomy, e.anatomy, ANATOMIES)
-    _check_vocab(:contrast, e.contrast, CONTRASTS)
-    _check_vocab(:trajectory, e.trajectory, TRAJECTORIES)
-    _check_vocab(:coil_data, e.coil_data, COIL_DATA)
-    _check_vocab(:cardiac_sync, e.cardiac_sync, CARDIAC_SYNC)
-    e.echo_type === nothing || _check_vocab(:echo_type, e.echo_type, ECHO_TYPES)
-    e.fat_suppression === nothing || _check_vocab(:fat_suppression, e.fat_suppression, FAT_SUPPRESSION)
-    e.cohort === nothing || _check_vocab(:cohort, e.cohort, COHORTS)
-    e.split === nothing || _check_vocab(:split, e.split, SPLITS)
-    e.undersampling_pattern === nothing ||
-        _check_vocab(:undersampling_pattern, e.undersampling_pattern, UNDERSAMPLING_PATTERNS)
-    e.orientation === nothing || _check_vocab(:orientation, e.orientation, ORIENTATIONS)
-    e.acquisition_dim in (1, 2, 3) || error(
-        "DatasetEntry.acquisition_dim = $(e.acquisition_dim) must be 1, 2 or 3",
-    )
-    return nothing
-end
-
-function DatasetEntry(;
-    source, id, name, location,
-    subject_id=nothing, cohort=nothing, split=nothing, repetition=nothing,
-    vendor=nothing, scanner_model=nothing, institution=nothing,
-    field_strength=nothing, receiver_channels=nothing, coil_data=:original,
-    anatomy=:unknown, contrast=:unknown, orientation=nothing, sequence=nothing,
-    echo_type=nothing, quantitative=false,
-    acquisition_dim=2, num_slices=nothing, num_frames=nothing, num_averages=nothing,
-    trajectory=:unknown, fully_sampled=nothing, acceleration=nothing,
-    undersampling_pattern=nothing, partial_fourier=nothing, has_acs=false,
-    cardiac_sync=:none, phase_contrast=false, blood_signal_nulling=false,
-    fat_suppression=nothing, contrast_agent=nothing,
-    file_format=:ismrmrd, approx_size_bytes=nothing,
-    calibration=nothing, extra=Dict{String,Any}(),
-)
-    # Calls the positional constructor `@kwdef` derives from the struct's field order
-    # (a distinct method from this keyword-only one, so no infinite recursion).
-    e = DatasetEntry(
-        source, id, name,
-        subject_id, cohort, split, repetition,
-        vendor, scanner_model, institution, field_strength, receiver_channels, coil_data,
-        anatomy, contrast, orientation, sequence, echo_type, quantitative,
-        acquisition_dim, num_slices, num_frames, num_averages,
-        trajectory, fully_sampled, acceleration, undersampling_pattern, partial_fourier, has_acs,
-        cardiac_sync, phase_contrast, blood_signal_nulling, fat_suppression, contrast_agent,
-        file_format, approx_size_bytes, location, calibration, extra,
-    )
-    _validate_entry(e)
-    return e
+    function DatasetEntry(;
+            source, id, name, location,
+            subject_id = nothing, cohort = nothing, split = nothing, repetition = nothing,
+            vendor = nothing, scanner_model = nothing, institution = nothing, field_strength = nothing,
+            measured_field_strength = nothing, receiver_channels = nothing, coil_data = nothing,
+            anatomy = nothing, contrast = nothing, orientation = nothing, protocol_name = nothing,
+            sequence = nothing, echo_type = nothing, quantitative = nothing,
+            repetition_time_ms = nothing, echo_time_ms = nothing, flip_angle_deg = nothing,
+            acquisition_dim = nothing, num_slices = nothing, num_frames = nothing,
+            matrix_size = nothing, fov_mm = nothing, slice_thickness_mm = nothing,
+            trajectory = nothing, fully_sampled = nothing, acceleration = nothing,
+            undersampling_pattern = nothing, partial_fourier = nothing, has_acs = nothing,
+            cardiac_sync = nothing, phase_contrast = nothing, blood_signal_nulling = nothing,
+            contrast_agent = nothing,
+            file_format = :ismrmrd, size_bytes = location.size, calibration = nothing, extra = (),
+        )
+        for (field, value, vocabulary) in (
+                (:cohort, cohort, COHORTS), (:split, split, SPLITS), (:coil_data, coil_data, COIL_DATA),
+                (:anatomy, anatomy, ANATOMIES), (:contrast, contrast, CONTRASTS),
+                (:orientation, orientation, ORIENTATIONS), (:echo_type, echo_type, ECHO_TYPES),
+                (:acquisition_dim, acquisition_dim, (1, 2, 3)), (:trajectory, trajectory, TRAJECTORIES),
+                (:undersampling_pattern, undersampling_pattern, UNDERSAMPLING_PATTERNS),
+                (:cardiac_sync, cardiac_sync, CARDIAC_SYNC), (:file_format, file_format, FILE_FORMATS),
+            )
+            value === nothing || value in vocabulary ||
+                throw(ArgumentError("dataset $(id): $(field) = $(repr(value)) is not one of $(vocabulary)"))
+        end
+        location.size === nothing || size_bytes == location.size ||
+            throw(ArgumentError("dataset $(id): size_bytes = $(size_bytes), but the location says $(location.size)"))
+        return new(
+            source, id, name, subject_id, cohort, split, repetition,
+            vendor, scanner_model, institution, field_strength, measured_field_strength,
+            receiver_channels, coil_data,
+            anatomy, contrast, orientation, protocol_name, sequence, echo_type, quantitative,
+            repetition_time_ms, echo_time_ms, flip_angle_deg,
+            acquisition_dim, num_slices, num_frames, matrix_size, fov_mm, slice_thickness_mm,
+            trajectory, fully_sampled, acceleration, undersampling_pattern, partial_fourier, has_acs,
+            cardiac_sync, phase_contrast, blood_signal_nulling, contrast_agent,
+            file_format, size_bytes, location, calibration,
+            foldl(Base.ImmutableDict, extra; init = ExtraMetadata()),
+        )
+    end
 end
 
 function Base.show(io::IO, e::DatasetEntry)
     print(io, "DatasetEntry(", source_name(e.source), ":", e.id, ", ", repr(e.name))
-    e.anatomy === :unknown || print(io, ", ", e.anatomy)
-    e.contrast === :unknown || print(io, ", ", e.contrast)
-    e.trajectory === :unknown || print(io, ", ", e.trajectory)
+    for value in (e.anatomy, e.contrast, e.trajectory)
+        value === nothing || print(io, ", ", value)
+    end
     e.field_strength === nothing || print(io, ", ", e.field_strength, "T")
     return print(io, ")")
 end
 
+# A copy of `e` with some fields replaced.
+function _with(e::DatasetEntry; changes...)
+    fields = NamedTuple(f => getfield(e, f) for f in fieldnames(DatasetEntry))
+    return DatasetEntry(; fields..., changes...)
+end
+
 # Scanners report the exact field of the magnet (2.89362 T, 1.494 T), which a filter such as
-# `field_strength = 3.0` would miss. Entries hold the nominal value; the exact one goes to
-# `extra["measured_field_strength_tesla"]`.
+# `field_strength = 3.0` would miss.
 function _nominal_field_strength(tesla::Real)::Float64
     for nominal in (1.5, 3.0, 7.0)
         isapprox(tesla, nominal; rtol = 0.05) && return nominal
@@ -211,21 +197,11 @@ function _nominal_field_strength(tesla::Real)::Float64
     return Float64(tesla)
 end
 
-function _put_measured_field!(extra::Dict{String, Any}, tesla::Union{Real, Nothing})
-    tesla === nothing && return nothing
+# The fields `field_strength` and `measured_field_strength` for the value of a scanner.
+_field_strengths(::Nothing) = (; field_strength = nothing, measured_field_strength = nothing)
+function _field_strengths(tesla::Real)
     nominal = _nominal_field_strength(tesla)
-    nominal == tesla || (extra["measured_field_strength_tesla"] = Float64(tesla))
-    return nominal
-end
-
-"""
-    DatasetHandle(entry::DatasetEntry)
-
-A [`DatasetEntry`](@ref) bound for download/loading. Currently a thin wrapper that
-lets the API accept either an entry or a handle; created by [`dataset`](@ref).
-"""
-struct DatasetHandle
-    entry::DatasetEntry
+    return (; field_strength = nominal, measured_field_strength = nominal == tesla ? nothing : Float64(tesla))
 end
 
 """
@@ -293,12 +269,12 @@ whose field is unset, so `fully_sampled = nothing` finds the ones with unknown s
 ```julia
 list_datasets(MRIDATA; anatomy = :knee, fully_sampled = true)
 list_datasets(OCMR_SOURCE; field_strength = (1.5, 3.0))
-list_datasets(MRIDATA; coils = c -> c !== nothing && c >= 8)
-list_datasets(FASTMRI; coils = nothing)          # coil count not recorded
+list_datasets(MRIDATA; receiver_channels = c -> c !== nothing && c >= 8)
+list_datasets(FASTMRI; receiver_channels = nothing)          # coil count not recorded
 ```
 """
-function list_datasets(source::AbstractSource; offline::Bool=false, kwargs...)
-    all_entries = _catalog_entries(source; offline=offline)
+function list_datasets(source::AbstractSource; offline::Bool = false, kwargs...)
+    all_entries = _catalog_entries(source; offline = offline)
     # `_catalog_entries` may hand back a memoised vector shared with other callers, so an
     # unfiltered listing still needs its own copy — but not a per-entry predicate call.
     isempty(kwargs) && return copy(all_entries)
@@ -306,47 +282,20 @@ function list_datasets(source::AbstractSource; offline::Bool=false, kwargs...)
 end
 
 """
-    dataset(source::AbstractSource, id::AbstractString) -> DatasetHandle
+    dataset(source::AbstractSource, id::AbstractString; offline=false) -> DatasetEntry
 
-Look up a dataset by `id`. If `id` is in the curated catalog the full metadata is
-used; otherwise (where the source supports it, e.g. an arbitrary mridata UUID) a
-minimal entry is synthesised from `id`.
+The dataset of `source` with the given `id`. Throws if there is none.
 """
-function dataset(source::AbstractSource, id::AbstractString; offline::Bool=false)
-    for e in _catalog_entries(source; offline=offline)
-        e.id == id && return DatasetHandle(e)
-    end
-    _can_synthesize(source) || error(
-        "unknown $(source_name(source)) id $(repr(id)); it is not in the catalog, and this " *
-            "source can only serve files recorded in its committed map — the id must appear " *
-            "in $(basename(_bundled_index_path(source))).",
-    )
-    return DatasetHandle(_synthesize_entry(source, String(id)))
+function dataset(source::AbstractSource, id::AbstractString; offline::Bool = false)
+    entries = _catalog_entries(source; offline)
+    i = findfirst(e -> e.id == id, entries)
+    i === nothing || return entries[i]
+    hint = _is_static_index(source) ? "" : "; if it is new, `refresh_index()` fetches the latest list"
+    throw(ArgumentError("$(source_name(source)) has no dataset with the id $(repr(id))$(hint)"))
 end
 
-# Per-source hooks implemented in mridata_catalog.jl / ocmr_catalog.jl.
+# Entries of a source. Defined per source.
 function _catalog_entries end
-function _synthesize_entry end
-
-"""
-    _can_synthesize(source) -> Bool
-
-Whether `source` can build a usable entry for an id that is not in its catalog. True for
-mridata.org (any UUID resolves to a download URL) and OCMR (any bucket file name); false
-for the map-backed sources, whose files can only be fetched from byte coordinates recorded
-in a committed offset map. [`dataset`](@ref) raises a uniform error for the latter rather
-than each source spelling out its own.
-"""
-_can_synthesize(::AbstractSource) = false
-
-# Return a copy of `e` with the named fields replaced. `DatasetEntry` is immutable, so
-# any post-hoc patch (calibration-entry derivation) has to rebuild the
-# entry; building over `fieldnames` keeps a new field from being silently dropped by a
-# hand-transcribed call site.
-function _with(e::DatasetEntry; kwargs...)
-    vals = (f in keys(kwargs) ? kwargs[f] : getfield(e, f) for f in fieldnames(DatasetEntry))
-    return DatasetEntry(vals...)
-end
 
 # ── Shared offset-map CSV cell readers ────────────────────────────────────────────
 # The map-backed sources read `readdlm`-parsed rows whose cells arrive as Int, Float64 or
@@ -382,25 +331,15 @@ function _csv_cell_str(row, col, key)
     return strip(v isa AbstractString ? String(v) : string(v))
 end
 
-# Store `value` in `extra` under `key` only when it carries information, so `extra` never
-# holds empty strings or `nothing` placeholders that callers would have to filter out.
-_put_optional!(extra::AbstractDict, key::AbstractString, value) =
-    (value === nothing || value == "") ? extra : (extra[key]=value; extra)
-
-# Copy the columns named in `keys` from `row` into `extra`, reading each with `reader` and
-# skipping the ones the row leaves blank.
-function _put_columns!(extra::AbstractDict, row, col, reader, keys)
-    for k in keys
-        _put_optional!(extra, k, reader(row, col, k))
-    end
-    return extra
-end
+# Store `value` under `key` unless it is unknown.
+_put_optional!(dict::AbstractDict, key::AbstractString, value) =
+    (value === nothing || value == "") ? dict : (dict[key] = value; dict)
 
 # Parse an offset-map CSV into `(data, col)` where `col` maps header name → column index.
 # Returns `nothing` if the file is missing or lacks the mandatory `key_column`.
-function _read_offset_map(path::AbstractString; key_column::AbstractString="path")
+function _read_offset_map(path::AbstractString; key_column::AbstractString = "path")
     isfile(path) || return nothing
-    data, header = readdlm(path, ','; header=true)
+    data, header = readdlm(path, ','; header = true)
     col = Dict(strip(String(h)) => i for (i, h) in enumerate(vec(header)))
     haskey(col, key_column) || return nothing
     return data, col
@@ -410,7 +349,7 @@ end
 # missing. `start_off` to `end_off` covers the local file header of the member (`lfh_size` bytes)
 # and its data. In an archive that is stored in parts of `part_size` bytes, both are counted from
 # the start of the parts `start_frag` and `end_frag`.
-function _zip_location(row, col, access::Access, address::AbstractString; part_size::Int=0)
+function _zip_location(row, col, access::Access, address::AbstractString; part_size::Int = 0)
     cell(key) = _csv_cell_int(row, col, key)
     first_byte, last_byte, header = cell("start_off"), cell("end_off"), cell("lfh_size")
     size, method = cell("uncompressed_size"), cell("compression")
@@ -420,8 +359,8 @@ function _zip_location(row, col, access::Access, address::AbstractString; part_s
     last_byte += part_size * something(cell("end_frag"), 0)
     offset = first_byte + header
     return FileLocation(
-        address; access, packing=ZIP_MEMBER, offset, stored_bytes=last_byte + 1 - offset,
-        deflated=method == 8, size,
+        address; access, packing = ZIP_MEMBER, offset, stored_bytes = last_byte + 1 - offset,
+        deflated = method == 8, size,
     )
 end
 
@@ -429,7 +368,7 @@ end
 # large (fastMRI ships ~10k rows), so memoise the parsed entries. The key carries mtime and
 # size, so a refreshed or hand-edited index invalidates the memo on its own. Entries are
 # immutable, so handing the same vector to several callers is safe.
-const _INDEX_ENTRY_CACHE = Dict{Tuple{String,Float64,Int},Vector{DatasetEntry}}()
+const _INDEX_ENTRY_CACHE = Dict{Tuple{String, Float64, Int}, Vector{DatasetEntry}}()
 
 function _cached_index_entries(path::AbstractString, parse)::Vector{DatasetEntry}
     isfile(path) || return DatasetEntry[]
@@ -464,24 +403,24 @@ _normalize_split(::Nothing) = nothing
 # The per-series decoded fields a CMRxRecon(-300) file stem or `modality` string implies.
 # `nothing` in any slot means "leave the DatasetEntry field at its default" — this table
 # only ever asserts what the challenge protocol actually documents.
-const _CARDIAC_SERIES = Dict{String,NamedTuple}(
+const _CARDIAC_SERIES = Dict{String, NamedTuple}(
     "cine_lax" => (
-        contrast=:mixed, orientation=:long_axis,
-        sequence="balanced steady-state free precession",
-        quantitative=false, cardiac_sync=:retrospective,
-        phase_contrast=false, blood_signal_nulling=false, anatomy=:heart,
+        contrast = :mixed, orientation = :long_axis,
+        sequence = "balanced steady-state free precession",
+        quantitative = false, cardiac_sync = :retrospective,
+        phase_contrast = false, blood_signal_nulling = false, anatomy = :heart,
     ),
     "cine_sax" => (
-        contrast=:mixed, orientation=:short_axis,
-        sequence="balanced steady-state free precession",
-        quantitative=false, cardiac_sync=:retrospective,
-        phase_contrast=false, blood_signal_nulling=false, anatomy=:heart,
+        contrast = :mixed, orientation = :short_axis,
+        sequence = "balanced steady-state free precession",
+        quantitative = false, cardiac_sync = :retrospective,
+        phase_contrast = false, blood_signal_nulling = false, anatomy = :heart,
     ),
     "cine_lvot" => (
-        contrast=:mixed, orientation=:lvot,
-        sequence="balanced steady-state free precession",
-        quantitative=false, cardiac_sync=:retrospective,
-        phase_contrast=false, blood_signal_nulling=false, anatomy=:heart,
+        contrast = :mixed, orientation = :lvot,
+        sequence = "balanced steady-state free precession",
+        quantitative = false, cardiac_sync = :retrospective,
+        phase_contrast = false, blood_signal_nulling = false, anatomy = :heart,
     ),
     # T1/T2 mapping: SAX view and pulse sequences confirmed against the CMRxRecon2024
     # dataset paper (Wang et al., Radiology: AI 2025) — "the modified
@@ -490,46 +429,46 @@ const _CARDIAC_SERIES = Dict{String,NamedTuple}(
     # both "with SAX view". Fixes the pre-verification guess of "T2-prepared balanced
     # SSFP" (T2-prep is FLASH/spoiled-gradient-echo based here, not bSSFP).
     "t1map" => (
-        contrast=:t1, orientation=:short_axis,
-        sequence="modified Look-Locker inversion recovery (fast low angle shot readout)",
-        quantitative=true, cardiac_sync=:none,
-        phase_contrast=false, blood_signal_nulling=false, anatomy=:heart,
+        contrast = :t1, orientation = :short_axis,
+        sequence = "modified Look-Locker inversion recovery (fast low angle shot readout)",
+        quantitative = true, cardiac_sync = nothing,
+        phase_contrast = false, blood_signal_nulling = false, anatomy = :heart,
     ),
     "t2map" => (
-        contrast=:t2, orientation=:short_axis,
-        sequence="T2-prepared fast low angle shot",
-        quantitative=true, cardiac_sync=:none,
-        phase_contrast=false, blood_signal_nulling=false, anatomy=:heart,
+        contrast = :t2, orientation = :short_axis,
+        sequence = "T2-prepared fast low angle shot",
+        quantitative = true, cardiac_sync = nothing,
+        phase_contrast = false, blood_signal_nulling = false, anatomy = :heart,
     ),
     "tagging" => (
-        contrast=:tagging, orientation=:short_axis, sequence="tagged cine (SPAMM)",
-        quantitative=false, cardiac_sync=:retrospective,
-        phase_contrast=false, blood_signal_nulling=false, anatomy=:heart,
+        contrast = :tagging, orientation = :short_axis, sequence = "tagged cine (SPAMM)",
+        quantitative = false, cardiac_sync = :retrospective,
+        phase_contrast = false, blood_signal_nulling = false, anatomy = :heart,
     ),
     "flow2d" => (
-        contrast=:flow_encoded, orientation=nothing, sequence=nothing,
-        quantitative=false, cardiac_sync=:none,
-        phase_contrast=true, blood_signal_nulling=false, anatomy=:heart,
+        contrast = :flow_encoded, orientation = nothing, sequence = nothing,
+        quantitative = false, cardiac_sync = nothing,
+        phase_contrast = true, blood_signal_nulling = false, anatomy = :heart,
     ),
     "blackblood" => (
         # Sequence and SAX view confirmed against the dataset paper: "the turbo
         # spin-echo sequence was used for black-blood under breath hold" / "black-blood
         # with SAX view" (Wang et al. 2025). The paper does not state a T1 vs
         # T2 weighting for this sequence (no TE/TR given), so contrast genuinely stays
-        # :unknown — that is the source's own gap, not an unverified guess.
-        contrast=:unknown, orientation=:short_axis, sequence="turbo spin echo",
-        quantitative=false, cardiac_sync=:none,
-        phase_contrast=false, blood_signal_nulling=true, anatomy=:heart,
+        # unknown — that is the source's own gap, not an unverified guess.
+        contrast = nothing, orientation = :short_axis, sequence = "turbo spin echo",
+        quantitative = false, cardiac_sync = nothing,
+        phase_contrast = false, blood_signal_nulling = true, anatomy = :heart,
     ),
     "aorta_sag" => (
-        contrast=:mixed, orientation=:sagittal, sequence=nothing,
-        quantitative=false, cardiac_sync=:none,
-        phase_contrast=false, blood_signal_nulling=false, anatomy=:aorta,
+        contrast = :mixed, orientation = :sagittal, sequence = nothing,
+        quantitative = false, cardiac_sync = nothing,
+        phase_contrast = false, blood_signal_nulling = false, anatomy = :aorta,
     ),
     "aorta_tra" => (
-        contrast=:mixed, orientation=:axial, sequence=nothing,
-        quantitative=false, cardiac_sync=:none,
-        phase_contrast=false, blood_signal_nulling=false, anatomy=:aorta,
+        contrast = :mixed, orientation = :axial, sequence = nothing,
+        quantitative = false, cardiac_sync = nothing,
+        phase_contrast = false, blood_signal_nulling = false, anatomy = :aorta,
     ),
 )
 
@@ -539,16 +478,16 @@ const _CARDIAC_SERIES = Dict{String,NamedTuple}(
 Decode a CMRxRecon(-300) file stem or `modality` string (e.g. `"cine_sax"`, `"Cine SAX"`,
 `"T1map"`, `"aorta_tra"`) into `(contrast, orientation, sequence, quantitative,
 cardiac_sync, phase_contrast, blood_signal_nulling, anatomy)`. Unrecognised stems return
-all-`nothing`/default fields rather than guessing.
+`nothing` for everything but the anatomy.
 """
 function _cardiac_series(stem::AbstractString)
     key = lowercase(replace(strip(String(stem)), r"[\s\-]+" => "_"))
     return get(
         _CARDIAC_SERIES, key,
         (
-            contrast=:unknown, orientation=nothing, sequence=nothing,
-            quantitative=false, cardiac_sync=:none,
-            phase_contrast=false, blood_signal_nulling=false, anatomy=:heart,
+            contrast = nothing, orientation = nothing, sequence = nothing,
+            quantitative = nothing, cardiac_sync = nothing,
+            phase_contrast = nothing, blood_signal_nulling = nothing, anatomy = :heart,
         ),
     )
 end
@@ -556,9 +495,9 @@ end
 # Parse every row of an offset-map CSV with `row_to_entry(row, col)`, dropping rows it
 # rejects (`nothing`). Shared by every map-backed source.
 function _parse_offset_map(
-    path::AbstractString, row_to_entry; key_column::AbstractString="path",
-)::Vector{DatasetEntry}
-    parsed = _read_offset_map(path; key_column=key_column)
+        path::AbstractString, row_to_entry; key_column::AbstractString = "path",
+    )::Vector{DatasetEntry}
+    parsed = _read_offset_map(path; key_column = key_column)
     parsed === nothing && return DatasetEntry[]
     data, col = parsed
     entries = DatasetEntry[]

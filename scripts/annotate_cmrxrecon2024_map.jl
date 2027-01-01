@@ -29,8 +29,9 @@
 #     fov_y           FOV in phase direction (mm)
 #     nx              reconstruction matrix readout
 #     ny              reconstruction matrix phase
-#     nz              number of slices
-#     nt              number of temporal/weighted phases
+#     nz              number of slices (1 for the mapping series, whose slices are in nt)
+#     nt              number of cardiac phases, or of slices of a mapping series
+#     slice_thickness slice thickness in mm
 #     tr_ms           TR in ms
 #     te_ms           TE in ms
 #     flip_angle      flip angle in degrees
@@ -90,11 +91,11 @@ function _cmr_acquisition_stem(matfile)
 end
 
 # Load all *_info.csv files under info_dir into a lookup table keyed by
-# (modality, subject, stem). Each value is a Dict{String,String} of parameters.
+# (modality, set, subject, stem): subjects are numbered from P001 in every set. Each value is a Dict{String,String} of parameters.
 # The info CSVs live at:
-#   <info_dir>/.../<Modality>/TrainingSet/ImgSnapshot/<Subject>/<stem>_info.csv
+#   <info_dir>/.../<Modality>/<Set>/ImgSnapshot/<Subject>/<stem>_info.csv
 function _load_info_csvs(info_dir::AbstractString)
-    lookup = Dict{Tuple{String, String, String}, Dict{String, String}}()
+    lookup = Dict{NTuple{4, String}, Dict{String, String}}()
     for (root, _, files) in walkdir(info_dir)
         for file in files
             endswith(file, "_info.csv") || continue
@@ -110,7 +111,8 @@ function _load_info_csvs(info_dir::AbstractString)
                     break
                 end
             end
-            isempty(modality) && continue
+            set = _cmr_dataset_set(root)
+            (isempty(modality) || isempty(set)) && continue
             stem = file[1:(end - length("_info.csv"))]
             params = Dict{String, String}()
             for line in eachline(joinpath(root, file))
@@ -120,15 +122,15 @@ function _load_info_csvs(info_dir::AbstractString)
                 k == "Parameter" && continue
                 params[k] = strip(kv[2])
             end
-            lookup[(modality, subject, stem)] = params
+            lookup[(modality, set, subject, stem)] = params
         end
     end
     return lookup
 end
 
 # Retrieve one parameter value from the lookup, trying multiple candidate keys.
-function _info_val(lookup, modality, subject, stem, keys...)
-    params = get(lookup, (modality, subject, stem), nothing)
+function _info_val(lookup, modality, set, subject, stem, keys...)
+    params = get(lookup, (modality, set, subject, stem), nothing)
     params === nothing && return ""
     for k in keys
         haskey(params, k) && return params[k]
@@ -147,7 +149,7 @@ const ANNOTATION_COLS = [
     # acquisition parameters (populated when --info-dir is supplied)
     # hardware_coils = physical receiver coil elements (not the 10 virtual stored channels)
     "hardware_coils", "field_strength", "fov_x", "fov_y",
-    "nx", "ny", "nz", "nt", "tr_ms", "te_ms", "flip_angle",
+    "nx", "ny", "nz", "nt", "slice_thickness", "tr_ms", "te_ms", "flip_angle",
 ]
 
 # ── Core annotation ───────────────────────────────────────────────────────────
@@ -184,6 +186,7 @@ function annotate(inpath, outpath; info_dir = nothing)
         return _info_val(
             info_lookup,
             modalities[r],
+            _cmr_dataset_set(paths[r]),
             subjects[r],
             _cmr_acquisition_stem(matfiles[r]),
             keys...,
@@ -198,6 +201,7 @@ function annotate(inpath, outpath; info_dir = nothing)
             ("ny", ("ReconMatrix_Y",)),
             ("nz", ("SliceNum",)),
             ("nt", ("TemporalPhase", "WeightedNum")),
+            ("slice_thickness", ("SliceThickness",)),
             ("tr_ms", ("TR(ms)",)),
             ("te_ms", ("TE(ms)",)),
             ("flip_angle", ("FlipAngle(degree)",)),

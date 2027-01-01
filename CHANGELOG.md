@@ -27,9 +27,21 @@ All notable changes to MRITestData.jl are documented here. The format follows
 - The values that were entered by hand for three mridata.org datasets are gone: sizes are the real
   ones, and `name` is the id, as for every other dataset of the site. `extra["downloads"]` is no
   longer recorded.
+- **Breaking:** `dataset` returns a `DatasetEntry`; `DatasetHandle` is gone. An id that is not in the
+  catalog gives an `ArgumentError`, also for mridata.org and OCMR.
+- **Breaking:** unknown values are always `nothing`, and `:unknown` is no longer in `ANATOMIES`,
+  `CONTRASTS` and `TRAJECTORIES`. `cardiac_sync` is `:none` only for scans known to have none.
+- **Breaking:** `DatasetEntry` has the new fields `protocol_name`, `repetition_time_ms`,
+  `echo_time_ms`, `flip_angle_deg`, `matrix_size`, `fov_mm`, `slice_thickness_mm` and
+  `measured_field_strength`, which were in `extra` under different names and as text for some
+  sources. `approx_size_bytes` is `size_bytes`. The values of `extra` are strings.
+- **Breaking:** `scanner_model` does not repeat the vendor, and a fast spin echo is a
+  `"turbo spin echo"` for all sources.
 
 ### Removed
 
+- **Breaking:** the fields `num_averages` and `fat_suppression`, which no source had, and
+  `FAT_SUPPRESSION`.
 - **Breaking:** `fetch_sizes`, `sizes_path`, `read_sizes`, `write_sizes`, and the keywords
   `progress` and `fetch_sizes` of `refresh_index`. Every entry has its size from the start.
 
@@ -40,6 +52,11 @@ All notable changes to MRITestData.jl are documented here. The format follows
 
 ### Fixed
 
+- Scan parameters of CMRxRecon2024 (TR, TE, flip angle, FOV, matrix size) were those of a different
+  subject for some scans, because subjects are numbered from `P001` in each of the three sets.
+  `num_slices` and `num_frames` are those of the file. ISMRMRD files converted by earlier versions
+  can have a wrong FOV.
+- mridata.org datasets are told apart correctly as 2-D and 3-D scans.
 - A download from mridata.org counts as one download on the site, not as several.
 - Large downloads no longer hold the whole file in memory.
 - `run_browser(offline = true)` makes no network requests.

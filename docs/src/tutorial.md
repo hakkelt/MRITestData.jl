@@ -46,8 +46,8 @@ julia> entry.anatomy, entry.orientation, entry.field_strength
 julia> entry.receiver_channels        # nothing — OCMR doesn't publish coil counts;
 nothing                               #   it's inside the file, known after load_ismrmrd
 
-julia> entry.extra["scanner_model"]
-"Siemens MAGNETOM Avanto"
+julia> entry.scanner_model
+"MAGNETOM Avanto"
 ```
 
 Filters accept a scalar (`==`), a tuple/vector (membership) or a predicate:

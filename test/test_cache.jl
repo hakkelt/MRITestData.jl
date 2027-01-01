@@ -156,7 +156,7 @@ end
                 entries = list_datasets(source; offline = true)
                 @test length(entries) >= n
                 @test allunique(e.id for e in entries)
-                @test all(e -> something(e.approx_size_bytes, 0) > 0, entries)
+                @test all(e -> something(e.size_bytes, 0) > 0, entries)
             end
         finally
             CACHE_DIR[] = old
@@ -182,7 +182,7 @@ end
 
             write(published, header * "fs_9001_3T.h5,30pris,fs,asy,shr,lax,ind,noa,vol,,1,123\n")
             e = only(list_datasets(OCMR_SOURCE))
-            @test (e.id, e.approx_size_bytes) == ("fs_9001_3T", 123)
+            @test (e.id, e.size_bytes) == ("fs_9001_3T", 123)
             @test index_age_days(OCMR_SOURCE) < 1
 
             # An unusable table does not replace the one fetched before.

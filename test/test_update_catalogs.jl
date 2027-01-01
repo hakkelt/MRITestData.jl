@@ -12,6 +12,9 @@
       <tr><th>System Field Strength</th> <td>2.89362 T</td></tr>
       <tr><th>Number of Channels</th> <td>8</td></tr>
       <tr><th>Matrix Size</th> <td>$(matrix)</td></tr>
+      <tr><th>Field Of View</th> <td>160 mm x 160 mm x 126.0 mm</td></tr>
+      <tr><th>Flip Angle</th> <td>90 &deg;</td></tr>
+      <tr><th>Echo Time</th> <td>9.7 ms</td></tr>
       <tr><th>Trajectory</th> <td>trajectoryType.CARTESIAN</td></tr>
       <tr><th>Protocol Name</th> <td>say "hi" for \$5</td></tr>
       <tr><th>Downloads</th> <td>3415</td></tr></table></div>"""
@@ -35,12 +38,14 @@
     end
     @test [e.id for e in entries] == ids
     @test [e.anatomy for e in entries] == [:other, :knee, :knee]
-    @test [e.approx_size_bytes for e in entries] == [1000, 1000, nothing]
+    @test [e.size_bytes for e in entries] == [1000, 1000, nothing]
     e = entries[2]
     @test (e.vendor, e.field_strength, e.receiver_channels) == (:ge, 3.0, 8)
     @test (e.trajectory, e.fully_sampled, e.acquisition_dim) == (:cartesian, true, 3)
-    @test e.extra["protocol"] == "say \"hi\" for \$5"
-    @test !haskey(entries[3].extra, "matrix_size")
+    @test e.protocol_name == "say \"hi\" for \$5"
+    @test (e.echo_time_ms, e.flip_angle_deg, e.repetition_time_ms) == (9.7, 90.0, nothing)
+    @test (e.matrix_size, e.num_slices, e.slice_thickness_mm) == ((320, 288), 210, 0.6)
+    @test (entries[3].matrix_size, entries[3].acquisition_dim) == (nothing, nothing)
     # Names of uploaders and the ever-changing download count are not published.
     @test !any(k -> occursin(r"uploader|downloads"i, k), keys(e.extra))
 
@@ -69,7 +74,7 @@ end
         parse_entries(path)
     end
     @test [e.id for e in entries] == ["fs_0001_1_5T", "us_0014_3T"]
-    @test [e.approx_size_bytes for e in entries] == [42, nothing]
+    @test [e.size_bytes for e in entries] == [42, nothing]
     @test [e.num_slices for e in entries] == [1, 8]
 
     @test_throws "only 1 of 2 files have a size" check_table(parse_entries, table, 2)

@@ -88,7 +88,7 @@ end
 @testitem "FastMRI: brain contrast is read from the file name" tags = [] begin
     using MRITestData
     brain = filter(e -> e.anatomy === :brain, list_datasets(FASTMRI; offline = true))
-    @test !any(e -> e.contrast === :unknown, brain)
+    @test !any(e -> e.contrast === nothing, brain)
     for (token, contrast, agent) in (
             ("AXT1POST", :t1, true), ("AXT1PRE", :t1, false), ("AXT1", :t1, false),
             ("AXT2", :t2, nothing), ("AXFLAIR", :fluid_attenuated, nothing),

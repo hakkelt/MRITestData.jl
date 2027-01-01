@@ -58,8 +58,8 @@ the acquisition protocol for the entire source, not per-row data).
 
 A `pub`-sourced value that isn't fully settled (ambiguous in the paper, or inferred
 rather than stated) gets a footnote in the parser comment saying so — don't present an
-inference as a documented fact. `contrast = :unknown` is a legitimate value when the
-source genuinely doesn't say; it is not a placeholder to fill in later.
+inference as a documented fact. A field is `nothing` when the source
+does not say.
 
 ### Adding a new dataset source
 

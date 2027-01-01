@@ -46,19 +46,13 @@
         @test all_of(e -> e.field_strength in (1.5, 3.0), list_datasets(OCMR_SOURCE; offline = true, field_strength = (1.5, 3.0)))
     end
 
-    @testset "dataset lookup + synthesis" begin
+    @testset "dataset lookup" begin
         e = list_datasets(MRIDATA; offline = true)[1]
-        @test dataset(MRIDATA, e.id; offline = true).entry.id == e.id
-
-        # arbitrary UUID not in the index -> synthesised entry
-        h = dataset(MRIDATA, "00000000-1111-2222-3333-444444444444"; offline = true)
-        @test endswith(h.entry.location.address, "mridata.org/download/00000000-1111-2222-3333-444444444444")
-
-        # OCMR synthesis derives field strength / fully-sampled from the stem
-        ho = dataset(OCMR_SOURCE, "fs_9999_3T"; offline = true)
-        @test endswith(ho.entry.location.address, "fs_9999_3T.h5")
-        @test ho.entry.field_strength == 3.0
-        @test ho.entry.fully_sampled === true
+        @test dataset(MRIDATA, e.id; offline = true) === e
+        for s in list_sources()
+            @test_throws "has no dataset with the id" dataset(s, "not/an/id"; offline = true)
+        end
+        @test_throws "refresh_index" dataset(OCMR_SOURCE, "fs_9999_3T"; offline = true)
     end
 end
 
@@ -87,26 +81,18 @@ end
         ids(list_datasets(CMRXRECON300; offline = true))
 end
 
-@testitem "catalog: map-backed sources reject unknown ids uniformly" begin
+@testitem "catalog: mridata.org scans in two and three dimensions" begin
     using MRITestData
-    using MRITestData: _can_synthesize
-
-    # Only mridata (any UUID) and OCMR (any bucket file name) can build an entry for an id
-    # that is not in the catalog; the map-backed sources need byte coordinates they do not
-    # have, and `dataset` raises one shared error for all of them.
-    @test _can_synthesize(MRIDATA)
-    @test _can_synthesize(OCMR_SOURCE)
-    for s in (CMRXRECON2024, CMRXRECON300, USC_SPEECH, M4RAW, FASTMRI)
-        @test !_can_synthesize(s)
-        err = try
-            dataset(s, "__definitely/not/in/the/map__"; offline = true)
-            nothing
-        catch e
-            sprint(showerror, e)
-        end
-        @test err !== nothing
-        @test occursin("not in the catalog", err)
-    end
+    scan(id) = only(filter(e -> startswith(e.id, id), list_datasets(MRIDATA; offline = true)))
+    geometry(e) = (e.acquisition_dim, e.num_slices, e.matrix_size, e.fov_mm, e.slice_thickness_mm)
+    # Slices in the third number of the matrix, slices stated separately, partitions in the
+    # matrix, and partitions stated as slices.
+    @test geometry(scan("0e0b0437")) == (2, 15, (288, 202), (220.0, 220.0), 6.0)
+    @test geometry(scan("e3573a0f")) == (2, 31, (768, 672), (280.0, 245.1), 4.5)
+    @test geometry(scan("24777e9a")) == (3, 192, (320, 288), (160.0, 160.0), 0.6)
+    @test geometry(scan("52c2fd53")) == (3, 256, (320, 320), (160.0, 160.0), 0.6)
+    spectroscopy = scan("a133799b")
+    @test geometry(spectroscopy) == ntuple(_ -> nothing, 5)
 end
 
 @testitem "catalog: static-index sources bypass the fetch/cache layer" begin

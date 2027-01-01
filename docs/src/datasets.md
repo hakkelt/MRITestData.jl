@@ -27,11 +27,11 @@ noted.
 
 | | |
 |---|---|
-| Anatomy | mostly **3-D Cartesian knee**, plus brain/body volumes |
-| Sampling | **fully sampled** raw k-space |
-| Trajectory | Cartesian (3-D and 2-D) |
-| Vendors | GE / Siemens / Philips |
-| Field strength | 1.5 T / 3 T |
+| Anatomy | mostly **knee** (2-D and 3-D), plus other joints, brain and breast |
+| Sampling | **fully sampled** (209 datasets) and undersampled (46) |
+| Trajectory | Cartesian (189 datasets 2-D, 64 3-D) |
+| Vendors | GE / Siemens |
+| Field strength | 1.5 T / 3 T / 7 T |
 | File format | **ISMRMRD `.h5`** — loads directly, no conversion |
 | Access | direct HTTP download (`http://mridata.org/download/<uuid>`), per-dataset terms |
 
@@ -41,14 +41,12 @@ channel count, …). The 3-D FSE knee volumes are the workhorse: a single fully-
 Cartesian volume, typically 8–15 coils, tens of phase-encode partitions.
 
 **Metadata.** The table is collected from `mridata.org/list` and has vendor,
-field strength, channel count (→ `entry.receiver_channels`), matrix size
-(→ `entry.acquisition_dim`) and file size, plus TE/TR, institution and protocol under
-`entry.extra`. mridata.org's own anatomy labels go well beyond this package's curated
+field strength, channel count, TE/TR, flip angle, institution, protocol and file size. The site
+does not say whether a scan is 2-D or 3-D. `entry.acquisition_dim` is derived from the third
+number of the field of view, which is the slice thickness of a 2-D scan and the thickness of the
+whole slab of a 3-D one. Three spectroscopy scans have no matrix size, and `nothing` there. mridata.org's own anatomy labels go well beyond this package's curated
 DICOM Body Part Examined subset (hip, shoulder, spine, phantom scans, …); anything not
 recognised becomes `entry.anatomy == :other`.
-
-Any mridata UUID can also be passed to [`dataset`](@ref) directly — a minimal entry is
-synthesised from the UUID.
 
 ---
 
@@ -79,10 +77,9 @@ named — see [`extra_schema`](@ref)`(OCMR_SOURCE)`):
 | `entry.partial_fourier` | `true`/`false` | `ech` (`asy`=asymmetric/`sym`=symmetric) |
 | `entry.cohort` | `:volunteer`, `:patient` | `sub` |
 | `entry.num_slices` | slice count | `slices` |
-| `entry.scanner_model` | e.g. `Siemens MAGNETOM Prisma` | `scn` |
-| `extra["sampling"]` | `fully sampled`, `pseudo-random undersampled` | `smp` |
+| `entry.scanner_model` | e.g. `MAGNETOM Prisma` | `scn` |
+| `entry.undersampling_pattern` | `:pseudo_random` for undersampled files | `smp` |
 | `extra["slice_mode"]` | `individual`, `multiple`, `stack` | `sli` |
-| `extra["partial_fourier_direction"]` | `symmetric`, `asymmetric` | `ech` |
 | `extra["acquisition_duration_class"]` | `short`, `long` | `dur` |
 | `extra["phase_wrap"]` | `no aliasing`, `with aliasing` | `fov` |
 
@@ -98,7 +95,7 @@ Field strength and fully/under-sampled status are also encoded in the file name
 | Anatomy | **heart** (`aorta_*` series: **aorta**), multi-coil, Cartesian |
 | Sampling | **fully sampled** ground truth (the challenge's undersampling masks are applied by you, not shipped) |
 | Trajectory | Cartesian (the `Uniform`/`ktGaussian`/`ktRadial` labels are *sampling masks*, not trajectories) |
-| Vendor / field | Siemens, `entry.field_strength == 3.0`; the measured value (2.89 T) is in `entry.extra["measured_field_strength_tesla"]` |
+| Vendor / field | Siemens, `entry.field_strength == 3.0`; the measured value (2.89 T) is in `entry.measured_field_strength` |
 | Coils | **10 virtual channels** (`entry.receiver_channels`, SVD-compressed by the organisers, `entry.coil_data == :derived`); physical element count 30–38 in `entry.extra["multi_coil_elements"]` |
 | File format | MATLAB **v7.3 `.mat`** k-space → converted to cached Cartesian ISMRMRD on first load |
 | Access | **Synapse token + completed challenge registration**; individual `.mat` files fetched by HTTP range from a ~1.2 TB split ZIP |
@@ -115,11 +112,11 @@ series (e.g. `cine_sax`, `t1map`, `aorta_tra`):
 | Series | Files | `contrast` | `orientation` | `sequence` | `quantitative` | `cardiac_sync` / other flags |
 |---|---|---|---|---|---|---|
 | **Cine** | `cine_sax`, `cine_lax`, `cine_lvot` | `:mixed` | `:short_axis`/`:long_axis`/`:lvot` | `"balanced steady-state free precession"` (TrueFISP) | `false` | `:retrospective` |
-| **Mapping** | `T1map`, `T2map` | `:t1`/`:t2` | `:short_axis` | MOLLI-FLASH / T2-prepared FLASH ¹ | `true` | `:none` |
+| **Mapping** | `T1map`, `T2map` | `:t1`/`:t2` | `:short_axis` | MOLLI-FLASH / T2-prepared FLASH ¹ | `true` | — |
 | **Tagging** | `tagging` | `:tagging` | `:short_axis` | `"tagged cine (SPAMM)"` | `false` | `:retrospective` |
-| **Aorta** | `aorta_sag`, `aorta_tra` | `:mixed` | `:sagittal`/`:axial` | — | `false` | `:none` — `anatomy == :aorta` |
+| **Aorta** | `aorta_sag`, `aorta_tra` | `:mixed` | `:sagittal`/`:axial` | — | `false` | `anatomy == :aorta` |
 | **Flow2d** | `flow2d` | `:flow_encoded` | — | — | `false` | `phase_contrast == true` |
-| **BlackBlood** | `blackblood` | `:unknown` ² | `:short_axis` | `"turbo spin echo"` | `false` | `blood_signal_nulling == true` |
+| **BlackBlood** | `blackblood` | `nothing` ² | `:short_axis` | `"turbo spin echo"` | `false` | `blood_signal_nulling == true` |
 
 ¹ `entry.sequence`: `"modified Look-Locker inversion recovery (fast low angle shot
 readout)"` for T1map, `"T2-prepared fast low angle shot"` for T2map — confirmed against
@@ -130,8 +127,7 @@ FLASH-based (spoiled gradient echo), not balanced SSFP.
 
 ² Sequence and view are confirmed the same way ("the turbo spin-echo sequence was used
 for black-blood under breath hold", "black-blood with SAX view"); the paper does not
-state a T1 vs T2 weighting for it (no TE/TR given), so `contrast` stays genuinely
-`:unknown` — that is a gap in the source, not an unverified guess.
+state a T1 vs T2 weighting for it (no TE/TR given), so `contrast` is `nothing`.
 
 **Views.** **SAX** (short-axis) — a stack of parallel slices across the left ventricle
 (base → apex on the slice axis). **LAX** (long-axis) — the slice axis instead holds the
@@ -149,10 +145,11 @@ state a T1 vs T2 weighting for it (no TE/TR given), so `contrast` stays genuinel
 | Flow2d | — | 58 | 67 |
 | BlackBlood | — | 57 | 67 |
 
-(Validation/Test acquisition parameters — FOV, TR/TE, flip angle, matrix — are not
-published upstream, so `entry.extra["reconstruction_fov_mm"]`, `["acquisition_matrix"]`,
-`["repetition_time_ms"]`, `["echo_time_ms"]` and `["flip_angle_deg"]` are populated only
-for the Training subjects.)
+**Scan parameters.** FOV, matrix size, slice thickness, TR/TE and flip angle come from the
+`*_info.csv` file that the archives have for every scan. `entry.matrix_size` is that of the
+reconstructed image; the files have twice as many readout samples. `entry.num_slices` and
+`entry.num_frames` describe the file: 12 cardiac phases, 9 images for `T1map` and 3 for `T2map`,
+even if the scan had more.
 
 ---
 
@@ -274,7 +271,7 @@ k-space. Each entry is one *subject × stimulus × repetition* (`entry.subject_i
 `entry.repetition`); ids look like `sub001/2drt/01_vcv1_r1`. Committed map:
 `data/usc_speech_map.csv`, **75 subjects**, 2371 files.
 
-**Stimuli** (`entry.extra["protocol_name"]`) — 21 per subject:
+**Stimuli** (`entry.protocol_name`) — 21 per subject:
 
 | Stimulus | Content |
 |---|---|
@@ -382,10 +379,10 @@ type `T2`/`DIFF` for prostate (→ `entry.contrast`/`entry.sequence`).
 
 | Anatomy | Coil format | Trajectory | Field | Fully sampled | Notes |
 |---|---|---|---|---|---|
-| **knee** | singlecoil **and** multicoil; `entry.receiver_channels` unset (varies per file), `entry.coil_data == :derived` for the emulated singlecoil files | Cartesian | 1.5 T or 3 T, in the ISMRMRD header (`entry.field_strength` unset) | train/val yes, **test masked** | `entry.contrast == :proton_density`, `entry.orientation == :coronal`, `entry.sequence == "fast spin echo"`, `entry.vendor == :siemens` |
+| **knee** | singlecoil **and** multicoil; `entry.receiver_channels` unset (varies per file), `entry.coil_data == :derived` for the emulated singlecoil files | Cartesian | 1.5 T or 3 T, in the ISMRMRD header (`entry.field_strength` unset) | train/val yes, **test masked** | `entry.contrast == :proton_density`, `entry.orientation == :coronal`, `entry.sequence == "turbo spin echo"`, `entry.vendor == :siemens` |
 | **brain** | multicoil | Cartesian | header | train/val and `multicoil_test_full/` yes, **`multicoil_test/` masked** | `entry.orientation == :axial`; `entry.contrast` from the file name (`AXT1`/`AXT1PRE` → `:t1` `contrast_agent=false`, `AXT1POST` → `:t1` `contrast_agent=true`, `AXT2` → `:t2`, `AXFLAIR` → `:fluid_attenuated`) |
 | **prostate** | multicoil | Cartesian | 3 T | **no** (highly accelerated / aliased; `entry.fully_sampled == false` regardless of split) | `entry.contrast`/`entry.sequence`: T2 → `:t2`/`"turbo spin echo"`, DIFF → `:diffusion`/`"echo-planar imaging"` |
-| **breast** | multicoil, `entry.receiver_channels == 16` | **golden-angle radial** (`entry.trajectory == :goldenangle`, `entry.acceleration ≈ 2.8`) | 3 T, `entry.scanner_model == "Siemens MAGNETOM TimTrio"` | **no** | `entry.acquisition_dim == 3`; stored `(partitions, coils, kx, ky, 2)` real/imag Float64; large (~4.5 GB per file); `entry.sequence == "radial VIBE (stack-of-stars)"`, `entry.partial_fourier == true` |
+| **breast** | multicoil, `entry.receiver_channels == 16` | **golden-angle radial** (`entry.trajectory == :goldenangle`, `entry.acceleration ≈ 2.8`) | 3 T, `entry.scanner_model == "MAGNETOM TimTrio"` | **no** | `entry.acquisition_dim == 3`; stored `(partitions, coils, kx, ky, 2)` real/imag Float64; large (~4.5 GB per file); `entry.sequence == "radial VIBE (stack-of-stars)"`, `entry.partial_fourier == true` |
 
 **Test-split sampling.** Knee and brain `test`-split files are prospectively undersampled for
 the challenge (they ship a `mask`), except the brain files of the `multicoil_test_full/`

@@ -56,27 +56,19 @@ function _cmrxrecon_entry(row, col)
     stem = isempty(matfile) ? String(last(split(path, '/'))) : matfile
     series = _cardiac_series(replace(stem, r"\.mat$"i => ""))
 
-    extra = Dict{String, Any}()
-    tr_ms = _csv_cell_float(row, col, "tr_ms")
-    te_ms = _csv_cell_float(row, col, "te_ms")
-    flip_angle = _csv_cell_float(row, col, "flip_angle")
-    fov_x = _csv_cell_float(row, col, "fov_x")
-    fov_y = _csv_cell_float(row, col, "fov_y")
-    nx = _csv_cell_int(row, col, "nx")
-    ny = _csv_cell_int(row, col, "ny")
+    fov = (_csv_cell_float(row, col, "fov_x"), _csv_cell_float(row, col, "fov_y"))
+    matrix = (_csv_cell_int(row, col, "nx"), _csv_cell_int(row, col, "ny"))
     hardware_coils = _csv_cell_int(row, col, "hardware_coils")
-    _put_optional!(extra, "repetition_time_ms", tr_ms)
-    _put_optional!(extra, "echo_time_ms", te_ms)
-    _put_optional!(extra, "flip_angle_deg", flip_angle)
-    (fov_x === nothing || fov_y === nothing) || (extra["reconstruction_fov_mm"] = (fov_x, fov_y))
-    (nx === nothing || ny === nothing) || (extra["acquisition_matrix"] = (nx, ny))
-    _put_optional!(extra, "multi_coil_elements", hardware_coils)
+    # Parameters of the scan, except for the number of images in a series: the files hold 12
+    # cardiac phases whatever the scan had, and the CSVs state the slices of the mapping series as
+    # `nt`.
+    num_frames = get(Dict("T1map" => 9, "T2map" => 3, "blackblood" => 1), first(splitext(stem)), 12)
+    slices = modality == "Mapping" ? "nt" : "nz"
 
     # Stored channel count: 10 virtual channels for MultiCoil (SVD-compressed by the
     # challenge organisers), 1 for SingleCoil. hardware_coils is the physical element
     # count (30–38) and is informational only, kept above under extra.
     receiver_channels = coil_type == "multi" ? 10 : (coil_type == "single" ? 1 : nothing)
-    field_strength = something(_put_measured_field!(extra, _csv_cell_float(row, col, "field_strength")), 3.0)
 
     return DatasetEntry(;
         source = CMRXRECON2024,
@@ -85,7 +77,7 @@ function _cmrxrecon_entry(row, col)
         subject_id = isempty(subject) ? nothing : subject,
         split = _normalize_split(dataset_set),
         vendor = :siemens,
-        field_strength = field_strength,
+        _field_strengths(something(_csv_cell_float(row, col, "field_strength"), 3.0))...,
         receiver_channels = receiver_channels,
         coil_data = :derived,
         anatomy = series.anatomy,
@@ -93,17 +85,23 @@ function _cmrxrecon_entry(row, col)
         orientation = series.orientation,
         sequence = series.sequence,
         quantitative = series.quantitative,
-        num_slices = _csv_cell_int(row, col, "nz"),
-        num_frames = _csv_cell_int(row, col, "nt"),
+        repetition_time_ms = _csv_cell_float(row, col, "tr_ms"),
+        echo_time_ms = _csv_cell_float(row, col, "te_ms"),
+        flip_angle_deg = _csv_cell_float(row, col, "flip_angle"),
+        acquisition_dim = 2,
+        num_slices = _csv_cell_int(row, col, slices),
+        num_frames = num_frames,
+        matrix_size = nothing in matrix ? nothing : matrix,
+        fov_mm = nothing in fov ? nothing : fov,
+        slice_thickness_mm = _csv_cell_float(row, col, "slice_thickness"),
         trajectory = :cartesian,
         fully_sampled = true,
         cardiac_sync = series.cardiac_sync,
         phase_contrast = series.phase_contrast,
         blood_signal_nulling = series.blood_signal_nulling,
         file_format = :matlab_v73,
-        approx_size_bytes = location.size,
         location = location,
-        extra = extra,
+        extra = hardware_coils === nothing ? () : ("multi_coil_elements" => string(hardware_coils),),
     )
 end
 
@@ -117,11 +115,5 @@ function _catalog_entries(s::CMRxRecon2024; offline::Bool = false)
 end
 
 extra_schema(::CMRxRecon2024) = Dict(
-    "measured_field_strength_tesla" => "exact field strength reported by the scanner; `field_strength` is the nominal value",
-    "repetition_time_ms" => "Repetition Time (0018,0080), ms",
-    "echo_time_ms" => "Echo Time (0018,0081), ms",
-    "flip_angle_deg" => "Flip Angle (0018,1314), degrees",
-    "reconstruction_fov_mm" => "(fov_x, fov_y) — Reconstruction FOV (0018,9317), mm",
-    "acquisition_matrix" => "(nx, ny) — Acquisition Matrix (0018,1310)",
     "multi_coil_elements" => "physical receiver element count (30–38); the stored k-space is SVD-compressed to `receiver_channels`",
 )

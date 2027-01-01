@@ -45,7 +45,7 @@ function _m4raw_series(contrast_str::AbstractString)
         echo_type=:spin,
     )
     contrast_str == "GRE" && return (contrast=:t1, sequence="spoiled gradient echo", echo_type=:gradient)
-    return (contrast=:unknown, sequence=nothing, echo_type=nothing)
+    return (contrast=nothing, sequence=nothing, echo_type=nothing)
 end
 
 # Zenodo record of the dataset.
@@ -86,12 +86,14 @@ function _m4raw_entry(row, col)
         orientation=:axial,
         sequence=series.sequence,
         echo_type=series.echo_type,
+        quantitative=false,
+        acquisition_dim=2,
         num_slices=18,
+        coil_data=:original,
         trajectory=:cartesian,
         # Each member holds one fully-sampled multi-slice Cartesian acquisition.
         fully_sampled=true,
         file_format=:fastmri_h5,
-        approx_size_bytes=location.size,
         location=location,
     )
 end

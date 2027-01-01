@@ -21,14 +21,14 @@
         @test all_of(e -> e.trajectory === :spiral, es)
         @test all_of(e -> e.receiver_channels == 8, es)
         @test all_of(e -> e.acquisition_dim == 2, es)
-        @test all_of(e -> e.approx_size_bytes !== nothing, es)
+        @test all_of(e -> e.size_bytes !== nothing, es)
         # ids are subject/2drt/<stimulus>_r<rep> paths with no .h5 extension or raw/ folder.
         @test all_of(e -> !endswith(e.id, ".h5"), es)
         @test all_of(e -> !occursin("/raw/", e.id), es)
         @test all_of(e -> startswith(e.id, "sub"), es)
         @test all_of(e -> e.location.packing === MRITestData.ZIP_MEMBER, es)
         @test all_of(e -> e.location.address == "https://ndownloader.figshare.com/files/26378810", es)
-        @test all_of(e -> e.location.size == e.approx_size_bytes > 0, es)
+        @test all_of(e -> e.location.size == e.size_bytes > 0, es)
     end
 
     @testset "id derivation drops raw/ folder + filename prefix + suffix" begin
@@ -42,7 +42,7 @@
         es = list_datasets(USC_SPEECH; offline = true)
         e = first(filter(e -> e.id == "sub001/2drt/01_vcv1_r1", es))
         @test e.subject_id == "sub001"
-        @test get(e.extra, "protocol_name", "") == "01_vcv1"
+        @test e.protocol_name == "01_vcv1"
         @test e.repetition == 1
     end
 
@@ -61,13 +61,6 @@
         @test occursin("usc_speech", cache_path(e))
     end
 
-    @testset "synthesis of unknown file errors" begin
-        # ids absent from the bundled offset map cannot be extracted.
-        @test_throws ErrorException dataset(USC_SPEECH, "sub999/2drt/nope_r1"; offline = true)
-        # A known id round-trips through `dataset`.
-        e = list_datasets(USC_SPEECH; offline = true)[1]
-        @test dataset(USC_SPEECH, e.id; offline = true).entry.id == e.id
-    end
 end
 
 @testitem "USC Speech transparent load (network)" tags = [:network] begin

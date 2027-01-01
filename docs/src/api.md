@@ -35,7 +35,6 @@ terms_notice
 
 ```@docs
 DatasetEntry
-DatasetHandle
 list_datasets
 query
 dataset
@@ -57,7 +56,6 @@ CONTRASTS
 TRAJECTORIES
 ANATOMIES
 CARDIAC_SYNC
-FAT_SUPPRESSION
 ECHO_TYPES
 COIL_DATA
 SPLITS

@@ -344,10 +344,10 @@ function _convert(source::Union{CMRxRecon2024, CMRxRecon300}, e::DatasetEntry, o
     # CMRxRecon2024 entries are fully sampled. CMRxRecon-300 k-space is undersampled and filled
     # with zeros to the full matrix, so the acquired lines are read from the data.
     mask = source isa CMRxRecon300 ? _cmrxrecon_sampling_mask(k) : trues(size(k, 1), size(k, 2))
-    fov_x, fov_y = get(e.extra, "reconstruction_fov_mm", (nothing, nothing))
+    fov_x, fov_y = something(e.fov_mm, (nothing, nothing))
     return _cmrxrecon_to_ismrmrd(
         k, mask, dest;
         fov_x, fov_y, calib_data, vendor = _vendor_name(e),
-        field_strength_T = get(e.extra, "measured_field_strength_tesla", e.field_strength),
+        field_strength_T = something(e.measured_field_strength, e.field_strength),
     )
 end
