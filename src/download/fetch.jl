@@ -265,7 +265,7 @@ function _zip_member_payload(
         error("fetched $(length(bytes)) bytes for $(id), fewer than the $(lfh_size)-byte local header")
     payload = bytes[(lfh_size + 1):end]
     compression == 0 && return payload
-    compression == 8 && return CodecZlib.transcode(CodecZlib.DeflateDecompressor, payload)
+    compression == 8 && return transcode(CodecZlib.DeflateDecompressor, payload)
     return error("unsupported ZIP compression method $(compression) for $(id)")
 end
 
@@ -319,7 +319,7 @@ function _zran_extract(
     length(out) == header + nbytes ||
         error("extracted $(max(length(out) - header, 0)) bytes for $(e.id), expected $nbytes — the index may be stale")
     if header > 0
-        TarIO.header_matches(Base.view(out, 1:header), nbytes) || error(
+        TarIO.header_matches(view(out, 1:header), nbytes) || error(
             "the archive index leads to corrupted data for $(e.id): no valid tar header in " *
                 "front of the file. Please report this at $(_ISSUES_URL)",
         )

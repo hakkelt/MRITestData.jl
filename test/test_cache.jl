@@ -47,7 +47,7 @@ end
 @testitem "cached file stays valid after load_raw patches it (offline)" setup = [Fixtures] begin
     using MRITestData
     using MRITestData: CACHE_DIR, cache_path, _read_meta, _write_meta, _sha256_hex
-    const HDF5 = MRITestData.MRIFiles.HDF5
+    const HDF5 = MRITestData.HDF5
 
     mktempdir() do tmp
         old = CACHE_DIR[]

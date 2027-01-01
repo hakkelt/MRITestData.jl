@@ -140,10 +140,10 @@ function _cmrxrecon_profiles_with_calib(k, mb, c, offset::Int, nx, ny, nc, nz, n
         for z in 1:nz, ky in steps
             if ky in imaging
                 line = @view k[:, ky, :, z, t]
-                flags = ky in acs ? MRIFiles.ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING : UInt64(0)
+                flags = ky in acs ? MRIBase.ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING : UInt64(0)
             else
                 line = @view c[:, ky - offset, :, z, t]
-                flags = MRIFiles.ACQ_IS_PARALLEL_CALIBRATION
+                flags = MRIBase.ACQ_IS_PARALLEL_CALIBRATION
             end
             counter += UInt32(1)
             head = _acquisition_header(;
@@ -296,7 +296,7 @@ function _cmrxrecon_to_ismrmrd(
         rows = max(1, 1 - dx):min(nx, nx - dx)
         c_aligned[rows .+ dx, :, :, :, :] .= @view c5[rows, :, :, :, :]
         calib_mb = _cmrxrecon_mask3(trues(ncx, ncalib), ncx, ncalib)
-        c_profiles, _ = _cmrxrecon_cartesian_profiles(c_aligned, calib_mb, ncx, ny, ncc, ncz, nct, 1; ky_offset = dy, flags = MRIFiles.ACQ_IS_PARALLEL_CALIBRATION, start_counter = counter)
+        c_profiles, _ = _cmrxrecon_cartesian_profiles(c_aligned, calib_mb, ncx, ny, ncc, ncz, nct, 1; ky_offset = dy, flags = MRIBase.ACQ_IS_PARALLEL_CALIBRATION, start_counter = counter)
         append!(profiles, c_profiles)
     end
 

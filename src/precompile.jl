@@ -48,7 +48,7 @@
     # Exercise the libz-backed scan + extract + index (de)serialise and the tar parser
     # so the first real fetch doesn't pay their compile cost.
     let
-        _pc_gz = CodecZlib.transcode(CodecZlib.GzipCompressor, rand(UInt8, 60_000))
+        _pc_gz = transcode(CodecZlib.GzipCompressor, rand(UInt8, 60_000))
         _pc_scan = Zran.ScanState(; on_output = (b, n) -> Zran.scan_capture!(_pc_scan))
         Zran.scan_feed!(_pc_scan, _pc_gz)
         _pc_cps = Zran.scan_finish!(_pc_scan)
@@ -123,66 +123,66 @@
     # Buffer/Rect machinery for the full browse layout.
     _pc_buf = Buffer(Rect(1, 1, 120, 40))
     _pc_frame = Frame(_pc_buf, Rect(1, 1, 120, 40), GraphicsRegion[], PixelSnapshot[])
-    view(_pc_model, _pc_frame)
+    Tachikoma.view(_pc_model, _pc_frame)
 
     # update! — :browse stage key events (delegates to PagedDataTable).
     # :enter is intentionally excluded — it calls cache_path which needs CACHE_DIR
     # initialised by __init__ and is not safe to invoke at precompile time.
     for _pc_key in [:up, :down, :pageup, :pagedown, :home, :end_key, :escape]
-        update!(_pc_model, KeyEvent(_pc_key))
+        Tachikoma.update!(_pc_model, KeyEvent(_pc_key))
     end
-    update!(_pc_model, KeyEvent('q'))
-    update!(_pc_model, KeyEvent('/'))
-    update!(_pc_model, KeyEvent('f'))
+    Tachikoma.update!(_pc_model, KeyEvent('q'))
+    Tachikoma.update!(_pc_model, KeyEvent('/'))
+    Tachikoma.update!(_pc_model, KeyEvent('f'))
 
     # mouse event dispatch (:browse stage)
-    update!(_pc_model, MouseEvent(10, 5, mouse_left, mouse_press, false, false, false))
+    Tachikoma.update!(_pc_model, MouseEvent(10, 5, mouse_left, mouse_press, false, false, false))
 
     # :confirm stage — set selected and render the confirmation overlay.
     _pc_model.selected = _pc_entries[1]
     _pc_model.stage = :confirm
-    view(_pc_model, _pc_frame)
+    Tachikoma.view(_pc_model, _pc_frame)
     for _pc_ch in ['y', 'n', 'Y', 'N', 'q']
-        update!(_pc_model, KeyEvent(_pc_ch))
+        Tachikoma.update!(_pc_model, KeyEvent(_pc_ch))
         _pc_model.quit = false
         _pc_model.stage = :confirm
     end
-    update!(_pc_model, KeyEvent(:escape))
+    Tachikoma.update!(_pc_model, KeyEvent(:escape))
 
     # :token stage — render the Synapse PAT overlay and exercise typing + escape.
     # :enter is excluded — it calls set_synapse_token! which writes a preference file.
     _pc_model.stage = :token
     _pc_model.selected = _pc_entries[1]
-    view(_pc_model, _pc_frame)
-    update!(_pc_model, KeyEvent('x'))
-    update!(_pc_model, KeyEvent(:escape))
+    Tachikoma.view(_pc_model, _pc_frame)
+    Tachikoma.update!(_pc_model, KeyEvent('x'))
+    Tachikoma.update!(_pc_model, KeyEvent(:escape))
 
     # :path stage — render path input overlay and test escape.
     # :enter is excluded — with an empty path input it falls back to cache_path
     # which needs CACHE_DIR initialised by __init__.
     _pc_model.stage = :path
     _pc_model.selected = _pc_entries[1]
-    view(_pc_model, _pc_frame)
-    update!(_pc_model, KeyEvent(:escape))
+    Tachikoma.view(_pc_model, _pc_frame)
+    Tachikoma.update!(_pc_model, KeyEvent(:escape))
 
     # :details stage — the extra-key pane, both the 'd' entry point from :browse and the
     # render/escape/quit paths.
     _pc_model.stage = :browse
-    update!(_pc_model, KeyEvent('d'))
-    view(_pc_model, _pc_frame)
-    update!(_pc_model, KeyEvent(:escape))
+    Tachikoma.update!(_pc_model, KeyEvent('d'))
+    Tachikoma.view(_pc_model, _pc_frame)
+    Tachikoma.update!(_pc_model, KeyEvent(:escape))
     _pc_model.stage = :details
     _pc_model.selected = _pc_entries[1]
-    update!(_pc_model, KeyEvent('q'))
+    Tachikoma.update!(_pc_model, KeyEvent('q'))
     _pc_model.quit = false
 
     # TaskEvent fallback handler (no-op path).
     _pc_model.quit = false
     _pc_model.stage = :browse
-    update!(_pc_model, TaskEvent(:other, nothing))
+    Tachikoma.update!(_pc_model, TaskEvent(:other, nothing))
 
     # Size-prefetch TaskEvent (the typed path used by _fire_prefetch!).
-    update!(
+    Tachikoma.update!(
         _pc_model,
         TaskEvent(:size_prefetch, (0, Int[1], Dict{String, Int}("pc_entry_1" => 512))),
     )

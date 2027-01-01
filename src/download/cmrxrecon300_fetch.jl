@@ -76,7 +76,7 @@ function _load_index300!(set::AbstractString)
         "missing zran checkpoint index $(spec.index_path); generate it with " *
             "scripts/index_cmrxrecon300.jl (see scripts/README.md)",
     )
-    raw = CodecZlib.transcode(CodecZlib.GzipDecompressor, read(spec.index_path))
+    raw = transcode(CodecZlib.GzipDecompressor, read(spec.index_path))
     interval, cps = Zran.read_index(IOBuffer(raw))
     _CMRX300_INDEX[set] = (interval, cps)
     return interval, cps
