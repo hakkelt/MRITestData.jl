@@ -88,10 +88,13 @@ end
 # Derive patient_id from an archive member path. Common fastMRI patterns:
 #   knee_singlecoil_train/file1000000.h5 → "1000000"
 #   <dir>/file0001.h5                    → "0001"
+#   <dir>/fastMRI_breast_006_2.h5        → "006" (the second of this patient's files)
 #   <dir>/<name_with_trailing_number>.h5 → the trailing number, else the basename stem
 function _patient_id(member_path::AbstractString)::String
     base = first(splitext(basename(member_path)))
     m = match(r"^file(\d+)$", base)
+    m !== nothing && return m.captures[1]
+    m = match(r"^fastMRI_breast_(\d+)_\d+$", base)
     m !== nothing && return m.captures[1]
     m = match(r"(\d+)$", base)
     m !== nothing && return m.captures[1]

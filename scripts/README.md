@@ -220,6 +220,16 @@ index holds ~one 32 KiB window per file (≈ a few MB per set). The token is res
 as for the CMRxRecon2024 scripts (`--token`, `$SYNAPSE_AUTH_TOKEN`, or the stored
 `synapse_token` preference); a free Synapse account suffices (no challenge registration).
 
+## `repair_zran_index.jl` — check a checkpoint index
+
+Checks the dictionary window of every checkpoint of a committed index and, with `--write`,
+replaces the wrong ones. It reads about 1 MiB of compressed data per checkpoint instead of the
+whole archive. It also takes fastMRI `.tar.gz` archive keys.
+
+```sh
+julia -t 8 --project=. scripts/repair_zran_index.jl --report report.csv demo training validation test
+```
+
 ---
 
 # USC Speech Maintainer Scripts

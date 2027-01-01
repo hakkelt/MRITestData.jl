@@ -26,7 +26,7 @@ end
 # so it is distinct from the source — which is itself `.h5`).
 function _m4raw_ismrmrd_path(e::DatasetEntry)
     dest = string(first(splitext(cache_path(e))), "__mrd.h5")
-    isfile(dest) && return dest
+    _conversion_is_current(dest, cache_path(e)) && return dest
 
     src = download_dataset(e)
     k = _m4raw_canonical_kspace(_read_fastmri_layout(src).kspace)

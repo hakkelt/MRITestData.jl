@@ -245,6 +245,17 @@ end
             raw = load_raw(e)
             @test count(p -> p.head.flags & ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING != 0, raw.profiles) == 2 * nt
             @test filesize(stem * ".h5") == 0
+
+            # Reused while the download stays the same, made again once it is replaced.
+            first_mtime = mtime(converted)
+            @test MRITestData._ismrmrd_path(e.source, e) == converted
+            @test mtime(converted) == first_mtime
+            k[:, 2, :, :, :] .= full[:, 2, :, :, :]
+            sleep(0.05)
+            matwrite(path, Dict("Recon_ks" => k, "Calib" => full[:, 5:8, :, :, :]))
+            _write_meta(e, path, _sha256_hex(path))
+            nprofiles = length(raw.profiles)
+            @test length(load_raw(e).profiles) > nprofiles
         finally
             CACHE_DIR[] = old
         end
@@ -337,6 +348,84 @@ end
     end
 end
 
+@testitem "zran checkpoint captured late in a DEFLATE block (offline)" begin
+    using MRITestData
+    using MRITestData: Zran
+    import CodecZlib
+
+    # Back-references reach almost a full window back, and each block expands to far more
+    # output than one small piece of input yields, so most captures fall inside a block.
+    tile = rand(UInt8, 30_000)
+    data = reduce(
+        vcat, (
+            begin
+                t = copy(tile)
+                t[rand(1:length(t), 300)] .= rand(UInt8, 300)
+                t
+            end for _ in 1:100
+        )
+    )
+    gz = CodecZlib.transcode(CodecZlib.GzipCompressor, data)
+
+    for delay in (1, 2, 5)    # the output chunk after a new boundary that captures it
+        st = Zran.ScanState()
+        boundary, chunk = Ref(-1), Ref(0)
+        st.on_output = function (buf, n)
+            chunk[] = st.cb_unc_off == boundary[] ? chunk[] + 1 : 1
+            boundary[] = st.cb_unc_off
+            chunk[] == delay && Zran.scan_capture!(st)
+        end
+        for i in 1:2_000:length(gz)
+            Zran.scan_feed!(st, gz[i:min(i + 1_999, end)])
+        end
+        cps = filter(c -> c.unc_off > 0, Zran.scan_finish!(st))
+        @test length(cps) >= 3
+        for c in cps
+            @test c.window == data[max(1, c.unc_off - Zran.WINDOW_SIZE + 1):c.unc_off]
+            n = min(200_000, length(data) - c.unc_off)
+            ex = Zran.ExtractState(c; skip = 0, nbytes = n)
+            Zran.extract_feed!(ex, gz[(c.comp_off + 1):end])
+            @test ex.out == data[(c.unc_off + 1):(c.unc_off + n)]
+        end
+    end
+end
+
+@testitem "zran extraction checks the tar header (offline)" begin
+    using MRITestData
+    using MRITestData: TarIO, Zran, _zran_extract
+    import CodecZlib
+
+    function tar_member(name, data)
+        h = zeros(UInt8, 512)
+        put!(s, at) = copyto!(h, at, codeunits(s), 1, ncodeunits(s))
+        put!(name, 1)
+        put!(string(length(data); base = 8, pad = 11), 125)
+        h[157] = UInt8('0')
+        put!(" "^8, 149)
+        put!(string(sum(Int, h); base = 8, pad = 6) * "\0", 149)
+        return [h; data; zeros(UInt8, mod(-length(data), 512))]
+    end
+    a, b = rand(UInt8, 3_000), rand(0x00:0x0f, 50_000)
+    tar = [tar_member("a.mat", a); tar_member("b.mat", b); zeros(UInt8, 1024)]
+    @test TarIO.header_matches(tar[1:512], 3_000)
+    @test !TarIO.header_matches(tar[1:512], 3_001)
+    @test !TarIO.header_matches(fill(0xff, 512), 3_000)
+    @test !TarIO.header_matches(fill(UInt8('x'), 512), 3_000)
+
+    gz = CodecZlib.transcode(CodecZlib.GzipCompressor, tar)
+    st = Zran.ScanState(; on_output = (_, _) -> nothing)
+    st.on_output = (_, _) -> Zran.scan_capture!(st)
+    Zran.scan_feed!(st, gz)
+    ck = first(Zran.scan_finish!(st))
+    read_block(pos) = gz[(pos + 1):min(pos + 1_000, end)]
+    e = first(list_datasets(CMRXRECON300; offline = true))
+    offset = 512 + 3_072 + 512
+    @test _zran_extract(e, ck, offset, length(b), read_block; progress = false) == b
+    @test _zran_extract(e, ck, 0, 512, read_block; progress = false) == tar[1:512]
+    @test_throws "corrupted data" _zran_extract(e, ck, offset + 1, length(b) - 1, read_block; progress = false)
+    @test_throws "expected" _zran_extract(e, ck, offset, 10^6, read_block; progress = false)
+end
+
 @testitem "CMRxRecon-300 tar parsing (offline)" begin
     using MRITestData
     using MRITestData: TarIO
@@ -426,8 +515,8 @@ end
             MRITestData.CACHE_DIR[] = tmp
             try
                 es = list_datasets(CMRXRECON300; offline = true)
-                # smallest k-space member, fetched via the zran engine + HTTP range requests
-                ks = first(sort(filter(e -> endswith(e.id, "_ks"), es); by = e -> e.approx_size_bytes))
+                # the smallest Demo k-space member, fetched via the zran engine + HTTP range requests
+                ks = argmin(e -> e.approx_size_bytes, filter(e -> startswith(e.id, "DemoData/"), es))
                 path = download_dataset(ks; progress = false)
                 @test filesize(path) == ks.approx_size_bytes
                 @test haskey(MRITestData.load_mat(path), "Recon_ks")

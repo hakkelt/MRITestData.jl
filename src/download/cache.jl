@@ -87,6 +87,34 @@ function _write_meta(e::DatasetEntry, path::AbstractString, digest::AbstractStri
     return meta
 end
 
+# The sidecar describes the cached copy, so a download to another directory (the `path`
+# keyword of `download_dataset`) leaves it alone.
+function _record_download(e::DatasetEntry, dest::AbstractString, digest::AbstractString)
+    dest == cache_path(e) && _write_meta(e, dest, digest)
+    return nothing
+end
+
+# Run `f()`, which modifies the cached file at `path` in place, and keep the file valid for
+# `is_cached`: if the sidecar's `mtime` was current before, it is current afterwards. `sha256`
+# keeps describing the download, since `is_cached` compares it with the entry's checksum.
+function _modify_cached(f, path::AbstractString)
+    meta_path = path * ".meta.toml"
+    meta = isfile(meta_path) ? TOML.parsefile(meta_path) : Dict{String, Any}()
+    current = get(meta, "mtime", nothing) == string(mtime(path))
+    f()
+    if current
+        meta["mtime"] = string(mtime(path))
+        meta["size_bytes"] = filesize(path)
+        open(io -> TOML.print(io, meta), meta_path, "w")
+    end
+    return nothing
+end
+
+# Whether the converted file `dest` can be reused: it exists and none of the downloads it was
+# made from has been replaced since. Downloads that are no longer cached do not count.
+_conversion_is_current(dest::AbstractString, downloads::AbstractString...) =
+    isfile(dest) && all(d -> !isfile(d) || mtime(d) <= mtime(dest), downloads)
+
 """
     copy_dataset(x, dest; force=false, verify=true, progress=true, max_bytes=nothing) -> String
 
