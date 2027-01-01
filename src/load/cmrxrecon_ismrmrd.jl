@@ -334,31 +334,11 @@ function _cmrxrecon_sampling_mask(k::AbstractArray)
     return mask
 end
 
-# The paired `_calib.mat` of a CMRxRecon-300 entry, as an entry of its own to download.
-function _cmrxrecon300_calib_entry(e::DatasetEntry)
-    return DatasetEntry(;
-        source = e.source,
-        id = string(e.id, "_calib"),
-        name = string(e.name, " (calibration)"),
-        anatomy = e.anatomy,
-        vendor = e.vendor,
-        field_strength = e.field_strength,
-        trajectory = e.trajectory,
-        receiver_channels = e.receiver_channels,
-        coil_data = e.coil_data,
-        fully_sampled = true,
-        acquisition_dim = e.acquisition_dim,
-        approx_size_bytes = e.locator["calib_size"],
-        url = e.url,
-        locator = Dict{String, Any}(
-            "path" => e.locator["calib_path"],
-            "set" => get(e.locator, "set", nothing),
-            "data_offset" => e.locator["calib_data_offset"],
-            "size" => e.locator["calib_size"],
-            "mat_file" => replace(e.locator["mat_file"], r"_ks\.mat$" => "_calib.mat"),
-        ),
-    )
-end
+# The separate calibration file of an entry, as an entry of its own to download.
+_calibration_entry(e::DatasetEntry) = _with(
+    e; id = string(e.id, "_calib"), name = string(e.name, " (calibration)"),
+    location = e.calibration, calibration = nothing, approx_size_bytes = e.calibration.size,
+)
 
 # Resolve (building + caching if needed) the ISMRMRD `.h5` for a CMRxRecon entry. The
 # converted file lives next to the cached `.mat` (same name, `__mrd_v<version>.h5`
@@ -367,7 +347,7 @@ end
 # (CMRxRecon2024 FullSample, which is genuinely fully sampled).
 function _cmrxrecon_ismrmrd_path(e::DatasetEntry; derive_mask::Bool = false)
     dest = _converted_path(e)
-    calib_e = haskey(e.locator, "calib_data_offset") ? _cmrxrecon300_calib_entry(e) : nothing
+    calib_e = e.calibration === nothing ? nothing : _calibration_entry(e)
     downloads = calib_e === nothing ? (cache_path(e),) : (cache_path(e), cache_path(calib_e))
     _conversion_is_current(dest, downloads...) && return dest
 

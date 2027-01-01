@@ -12,6 +12,10 @@ All notable changes to MRITestData.jl are documented here. The format follows
   with file sizes), so `offline = true` finds the same datasets as with a network. Newer tables
   are published weekly on the `catalog` branch of the repository, and the package fetches them
   from there. It no longer collects metadata from the two providers on the user's machine.
+- **Breaking:** where a file is downloaded from is in `entry.location`, and for CMRxRecon-300 also in
+  `entry.calibration`. They replace `entry.url` and the dictionary `entry.locator`.
+- All sources follow the same rule for repeating failed requests. An expired fastMRI link gives an
+  error that says so.
 - The values that were entered by hand for three mridata.org datasets are gone: sizes are the real
   ones, and `name` is the id, as for every other dataset of the site. `extra["downloads"]` is no
   longer recorded.
@@ -21,8 +25,13 @@ All notable changes to MRITestData.jl are documented here. The format follows
 - **Breaking:** `fetch_sizes`, `sizes_path`, `read_sizes`, `write_sizes`, and the keywords
   `progress` and `fetch_sizes` of `refresh_index`. Every entry has its size from the start.
 
+- **Breaking:** `set_chunk_size!`, `get_chunk_size`, `set_min_file_size!`, `get_min_file_size`,
+  `PARALLEL_CHUNKS` and `PARALLEL_MIN_BYTES`.
+
 ### Fixed
 
+- A download from mridata.org counts as one download on the site, not as several.
+- Large downloads no longer hold the whole file in memory.
 - `run_browser(offline = true)` makes no network requests.
 - Browsing no longer raises the public download counters of mridata.org, which count size requests.
 

@@ -45,7 +45,7 @@ julia> dicom_keyword(:receiver_channels)  # an extension — no DICOM tag
 | `fat_suppression` | Spectrally Selected Suppression | (0018,9025) |
 | `contrast_agent` | Contrast/Bolus Agent | (0018,0010) |
 
-`source`, `id`, `approx_size_bytes`, `sha256`, `url`, `extra` and `locator` are transport
+`source`, `id`, `approx_size_bytes`, `sha256`, `location`, `calibration` and `extra` are transport
 or identity fields, not imaging metadata, and are not DICOM-anchored.
 
 ## `extra` keys → DICOM attributes

@@ -24,14 +24,14 @@
             # Pinned-but-mismatched checksum must invalidate the cache.
             e_bad = MRITestData.DatasetEntry(;
                 source = e.source, id = e.id,
-                name = e.name, url = e.url, sha256 = "deadbeef"
+                name = e.name, location = e.location, sha256 = "deadbeef"
             )
             @test !is_cached(e_bad)
 
             # Pinned-and-matching checksum is cached.
             e_ok = MRITestData.DatasetEntry(;
                 source = e.source, id = e.id,
-                name = e.name, url = e.url, sha256 = digest
+                name = e.name, location = e.location, sha256 = digest
             )
             @test is_cached(e_ok)
 
@@ -97,7 +97,8 @@ end
             src = joinpath(tmp, "source.bin")
             write(src, "payload")
             e = MRITestData.DatasetEntry(;
-                source = OCMR_SOURCE, id = "nested/file", name = "x", url = "file://" * src,
+                source = OCMR_SOURCE, id = "nested/file", name = "x",
+                location = MRITestData.FileLocation("file://" * src),
             )
             out = download_dataset(e; path = joinpath(tmp, "out"), progress = false)
             @test read(out, String) == "payload"
@@ -170,48 +171,16 @@ end
     end
 end
 
-@testitem "PARALLEL_CHUNKS and PARALLEL_MIN_BYTES are configurable" begin
+@testitem "settings: set_refresh_period! round-trip" begin
     using MRITestData
 
-    old_chunks = MRITestData.PARALLEL_CHUNKS[]
-    old_min = MRITestData.PARALLEL_MIN_BYTES[]
-    try
-        MRITestData.PARALLEL_CHUNKS[] = 1
-        @test MRITestData.PARALLEL_CHUNKS[] == 1
-        MRITestData.PARALLEL_MIN_BYTES[] = 1024
-        @test MRITestData.PARALLEL_MIN_BYTES[] == 1024
-    finally
-        MRITestData.PARALLEL_CHUNKS[] = old_chunks
-        MRITestData.PARALLEL_MIN_BYTES[] = old_min
-    end
-end
-
-@testitem "settings: set_chunk_size! / set_min_file_size! / set_refresh_period! round-trip" begin
-    using MRITestData
-
-    # Save originals so we can restore them after the test.
-    orig_chunks = get_chunk_size()
-    orig_min = get_min_file_size()
     orig_period = get_refresh_period()
     try
-        set_chunk_size!(2)
-        @test get_chunk_size() == 2
-        @test MRITestData.PARALLEL_CHUNKS[] == 2
-
-        set_min_file_size!(1024)
-        @test get_min_file_size() == 1024
-        @test MRITestData.PARALLEL_MIN_BYTES[] == 1024
-
         set_refresh_period!(14)
         @test get_refresh_period() == 14
         @test MRITestData.INDEX_TTL_DAYS[] == 14
-
-        @test_throws ArgumentError set_chunk_size!(0)
-        @test_throws ArgumentError set_min_file_size!(-1)
         @test_throws ArgumentError set_refresh_period!(-1)
     finally
-        set_chunk_size!(orig_chunks)
-        set_min_file_size!(orig_min)
         set_refresh_period!(orig_period)
     end
 end

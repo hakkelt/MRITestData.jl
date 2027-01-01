@@ -25,16 +25,9 @@
         # ids are <set>/<study>_<contrast><rep> with no .h5 extension.
         @test all_of(e -> !endswith(e.id, ".h5"), es)
         @test all_of(e -> occursin('/', e.id), es)
-        @test all_of(e -> e.url == "", es)
-        # ZIP range-extraction coordinates carried in locator.
-        for k in ("archive", "start_off", "end_off", "lfh_size", "compressed_size", "compression")
-            @test all_of(e -> haskey(e.locator, k), es)
-        end
-        # byte spans are well-formed (end after start, header smaller than the span).
-        @test all_of(e -> e.locator["end_off"] > e.locator["start_off"], es)
-        @test all_of(e -> e.locator["lfh_size"] < (e.locator["end_off"] - e.locator["start_off"]), es)
-        # every archive name points at the Zenodo record's ZIPs.
-        @test all_of(e -> endswith(e.locator["archive"], ".zip"), es)
+        @test all_of(e -> e.location.packing === MRITestData.ZIP_MEMBER, es)
+        @test all_of(e -> occursin(r"^https://zenodo\.org/.*\.zip/content$", e.location.address), es)
+        @test all_of(e -> e.location.size == e.approx_size_bytes > 0, es)
     end
 
     @testset "id derivation drops the .h5 suffix and prefixes the set" begin
@@ -54,7 +47,7 @@
     @testset "cache file restores the .h5 extension on the id" begin
         e = list_datasets(M4RAW; offline = true)[1]
         @test !endswith(e.id, ".h5")
-        @test _cache_basename(M4RAW, e) == string(e.id, ".h5")
+        @test _cache_basename(e) == string(e.id, ".h5")
         @test endswith(cache_path(e), string(e.id, ".h5"))
         @test occursin("m4raw", cache_path(e))
     end
@@ -76,7 +69,7 @@ end
     @test !isempty(es)
     # Smallest member, pulled via Zenodo ZIP range-extraction + DEFLATE inflate, then
     # converted from fastMRI layout to a cached Cartesian ISMRMRD on first load.
-    sm = first(sort(es; by = e -> something(e.locator["compressed_size"], typemax(Int))))
+    sm = first(sort(es; by = e -> e.location.stored_bytes))
     raw = load_raw(sm)
     @test !isempty(raw.profiles)
     # M4Raw is fully-sampled Cartesian with a 4-channel head coil.

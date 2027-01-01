@@ -37,57 +37,6 @@ function enable_terms_notice!()
     return nothing
 end
 
-# ── Chunk count ────────────────────────────────────────────────────────────────
-
-"""
-    get_chunk_size() -> Int
-
-Return the number of parallel download chunks (see [`MRITestData.PARALLEL_CHUNKS`](@ref)).
-Reads the persistent preference; defaults to `4` if not set.
-"""
-function get_chunk_size()::Int
-    return load_preference(MRITestData, "chunk_size", 4)
-end
-
-"""
-    set_chunk_size!(n::Int)
-
-Persistently set the number of parallel byte-range chunks used during download.
-Also updates [`MRITestData.PARALLEL_CHUNKS`](@ref) for the current session.
-Set to `1` to disable parallel chunking.
-"""
-function set_chunk_size!(n::Int)
-    n >= 1 || throw(ArgumentError("chunk_size must be >= 1"))
-    set_preferences!(MRITestData, "chunk_size" => n; export_prefs = false, force = true)
-    PARALLEL_CHUNKS[] = n
-    return nothing
-end
-
-# ── Minimum file size for parallel chunking ────────────────────────────────────
-
-"""
-    get_min_file_size() -> Int
-
-Return the minimum file size in bytes below which parallel chunking is skipped
-(see [`MRITestData.PARALLEL_MIN_BYTES`](@ref)). Defaults to `8_388_608` (8 MiB).
-"""
-function get_min_file_size()::Int
-    return load_preference(MRITestData, "min_file_size", 8 * 1024 * 1024)
-end
-
-"""
-    set_min_file_size!(n::Int)
-
-Persistently set the minimum file size (bytes) threshold for parallel chunking.
-Also updates [`MRITestData.PARALLEL_MIN_BYTES`](@ref) for the current session.
-"""
-function set_min_file_size!(n::Int)
-    n >= 0 || throw(ArgumentError("min_file_size must be >= 0"))
-    set_preferences!(MRITestData, "min_file_size" => n; export_prefs = false, force = true)
-    PARALLEL_MIN_BYTES[] = n
-    return nothing
-end
-
 # ── Index refresh period ───────────────────────────────────────────────────────
 
 """

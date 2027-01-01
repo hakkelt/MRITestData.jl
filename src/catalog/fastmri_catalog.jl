@@ -127,11 +127,9 @@ function _fastmri_entry(row, col)
     variant_label = isempty(brain_token) ? "" : string(" ", brain_token)
     label = string("fastMRI ", anat_label, variant_label, " — ", basename(id))
 
-    locator = Dict{String,Any}(
-        "path" => path,
-        "archive" => archive,
-        "tar_data_offset" => tar_data_offset,
-        "file_size" => file_size,
+    location = FileLocation(
+        archive; access=SIGNED_URL, packing=endswith(archive, ".tar.xz") ? TARXZ_MEMBER : TARGZ_MEMBER,
+        offset=tar_data_offset, stored_bytes=file_size, size=file_size,
     )
 
     # Test-split knee/brain files are prospectively undersampled and ship a `mask`, except
@@ -167,10 +165,7 @@ function _fastmri_entry(row, col)
         contrast_agent=series.contrast_agent,
         file_format=:fastmri_h5,
         approx_size_bytes=file_size,
-        # The URL is resolved at download time from stored Preferences; leave it empty.
-        url="",
-        extra=Dict{String,Any}(),
-        locator=locator,
+        location=location,
     )
 end
 

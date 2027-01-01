@@ -26,16 +26,16 @@ end
     using MRITestData
 
     @test_throws ErrorException DatasetEntry(;
-        source = OCMR_SOURCE, id = "x", name = "x", url = "", anatomy = :not_a_real_anatomy,
+        source = OCMR_SOURCE, id = "x", name = "x", location = MRITestData.FileLocation(""), anatomy = :not_a_real_anatomy,
     )
     @test_throws ErrorException DatasetEntry(;
-        source = OCMR_SOURCE, id = "x", name = "x", url = "", contrast = :not_a_real_contrast,
+        source = OCMR_SOURCE, id = "x", name = "x", location = MRITestData.FileLocation(""), contrast = :not_a_real_contrast,
     )
     @test_throws ErrorException DatasetEntry(;
-        source = OCMR_SOURCE, id = "x", name = "x", url = "", acquisition_dim = 4,
+        source = OCMR_SOURCE, id = "x", name = "x", location = MRITestData.FileLocation(""), acquisition_dim = 4,
     )
     # A valid entry construts fine.
-    @test DatasetEntry(; source = OCMR_SOURCE, id = "x", name = "x", url = "") isa DatasetEntry
+    @test DatasetEntry(; source = OCMR_SOURCE, id = "x", name = "x", location = MRITestData.FileLocation("")) isa DatasetEntry
 end
 
 @testitem "taxonomy: dicom_tag coverage — every core field is anchored or a documented extension" begin
@@ -44,7 +44,7 @@ end
     # Fields that are transport/identity, not imaging metadata, and so are neither DICOM-
     # anchored nor a documented "extension" (that list is only for imaging concepts DICOM
     # could plausibly cover but doesn't).
-    non_imaging = Set([:source, :id, :approx_size_bytes, :sha256, :url, :extra, :locator])
+    non_imaging = Set([:source, :id, :approx_size_bytes, :sha256, :location, :calibration, :extra])
     for f in fieldnames(DatasetEntry)
         f in non_imaging && continue
         has_tag = dicom_tag(f) !== nothing

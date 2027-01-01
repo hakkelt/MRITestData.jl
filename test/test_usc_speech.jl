@@ -26,14 +26,9 @@
         @test all_of(e -> !endswith(e.id, ".h5"), es)
         @test all_of(e -> !occursin("/raw/", e.id), es)
         @test all_of(e -> startswith(e.id, "sub"), es)
-        @test all_of(e -> e.url == "", es)
-        # ZIP range-extraction coordinates carried in locator.
-        for k in ("file_id", "start_off", "end_off", "lfh_size", "compressed_size", "compression")
-            @test all_of(e -> haskey(e.locator, k), es)
-        end
-        # byte spans are well-formed (end after start, header smaller than the span).
-        @test all_of(e -> e.locator["end_off"] > e.locator["start_off"], es)
-        @test all_of(e -> e.locator["lfh_size"] < (e.locator["end_off"] - e.locator["start_off"]), es)
+        @test all_of(e -> e.location.packing === MRITestData.ZIP_MEMBER, es)
+        @test all_of(e -> e.location.address == "https://ndownloader.figshare.com/files/26378810", es)
+        @test all_of(e -> e.location.size == e.approx_size_bytes > 0, es)
     end
 
     @testset "id derivation drops raw/ folder + filename prefix + suffix" begin
@@ -61,7 +56,7 @@
     @testset "cache file restores the .h5 extension on the id" begin
         e = list_datasets(USC_SPEECH; offline = true)[1]
         @test !endswith(e.id, ".h5")
-        @test _cache_basename(USC_SPEECH, e) == string(e.id, ".h5")
+        @test _cache_basename(e) == string(e.id, ".h5")
         @test endswith(cache_path(e), string(e.id, ".h5"))
         @test occursin("usc_speech", cache_path(e))
     end
@@ -82,7 +77,7 @@ end
     es = list_datasets(USC_SPEECH; offline = true)
     @test !isempty(es)
     # Smallest member, pulled via figshare ZIP range-extraction + DEFLATE inflate.
-    fs = first(sort(es; by = e -> something(e.locator["compressed_size"], typemax(Int))))
+    fs = first(sort(es; by = e -> e.location.stored_bytes))
     raw = load_raw(fs)
     @test !isempty(raw.profiles)
     # USC 2drt is a 13-interleaf spiral acquisition — not Cartesian.

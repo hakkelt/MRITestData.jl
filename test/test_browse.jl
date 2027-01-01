@@ -147,13 +147,13 @@ end
     using Tachikoma: KeyEvent
 
     @testset "sampling column renders the same concept the same way" begin
-        fully = DatasetEntry(; source = OCMR_SOURCE, id = "x", name = "x", fully_sampled = true, url = "")
+        fully = DatasetEntry(; source = OCMR_SOURCE, id = "x", name = "x", fully_sampled = true, location = MRITestData.FileLocation(""))
         under = DatasetEntry(;
             source = OCMR_SOURCE, id = "y", name = "y", fully_sampled = false,
-            undersampling_pattern = :pseudo_random, url = "",
+            undersampling_pattern = :pseudo_random, location = MRITestData.FileLocation(""),
         )
-        ubool = DatasetEntry(; source = MRIDATA, id = "z", name = "z", fully_sampled = false, url = "")
-        unkwn = DatasetEntry(; source = MRIDATA, id = "w", name = "w", url = "")
+        ubool = DatasetEntry(; source = MRIDATA, id = "z", name = "z", fully_sampled = false, location = MRITestData.FileLocation(""))
+        unkwn = DatasetEntry(; source = MRIDATA, id = "w", name = "w", location = MRITestData.FileLocation(""))
         @test _fmt_sampling(_sampling_value(fully)) == "fully sampled"   # explicit, no glyphs
         @test _fmt_sampling(_sampling_value(under)) == "pseudo_random"
         @test _fmt_sampling(_sampling_value(ubool)) == "undersampled"
@@ -167,7 +167,7 @@ end
 
     @testset "Synapse-token-needed predicate" begin
         @test _needs_synapse_token(nothing) === false
-        ocmr_e = DatasetEntry(; source = OCMR_SOURCE, id = "a", name = "a", url = "")
+        ocmr_e = DatasetEntry(; source = OCMR_SOURCE, id = "a", name = "a", location = MRITestData.FileLocation(""))
         @test _needs_synapse_token(ocmr_e) === false
         cmr_e = first(list_datasets(CMRXRECON2024; offline = true))
         # Only CMRxRecon needs a token, and only when none is configured.
@@ -189,7 +189,7 @@ end
     using MRITestData
     using MRITestData: BrowserModel, DownloadRequest, _quit!, DatasetEntry
 
-    entries = [DatasetEntry(; source = OCMR_SOURCE, id = "x", name = "X", url = "")]
+    entries = [DatasetEntry(; source = OCMR_SOURCE, id = "x", name = "X", location = MRITestData.FileLocation(""))]
 
     m = BrowserModel(entries)
     @test m.request === nothing
@@ -225,7 +225,7 @@ end
     using Tachikoma.Paged: fetch_page, PageRequest, sort_none, ColumnFilter
 
     entries = [
-        DatasetEntry(; source = OCMR_SOURCE, id = "e$i", name = "Entry $i", anatomy = :heart, url = "")
+        DatasetEntry(; source = OCMR_SOURCE, id = "e$i", name = "Entry $i", anatomy = :heart, location = MRITestData.FileLocation(""))
             for i in 1:10
     ]
 

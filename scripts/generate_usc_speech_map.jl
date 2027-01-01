@@ -7,7 +7,7 @@
 # (`<subject>/2drt/raw/<subject>_2drt_<stem>_raw.h5`), records its byte span inside the
 # archive, the ZIP local-file-header length, the compressed/uncompressed sizes and the
 # compression method, plus the subject/stimulus/repetition parsed from the path. The
-# runtime (src/download/usc_speech_fetch.jl) uses this to pull and (if Deflated) inflate
+# runtime (src/download/extract.jl) uses this to pull and (if Deflated) inflate
 # a single `.h5` with an HTTP range request instead of downloading the whole archive.
 #
 # The whole corpus is the single ~570 GB `dataset.zip` (figshare file id 26378810). The

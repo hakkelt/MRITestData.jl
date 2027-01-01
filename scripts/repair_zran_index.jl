@@ -243,45 +243,17 @@ end
 # `len` compressed bytes.
 function open_archive(name::AbstractString)
     data = normpath(joinpath(@__DIR__, "..", "data"))
-    if name in ("demo", "training", "validation", "test")
-        rows = split.(readlines(joinpath(data, "cmrxrecon300_$(name)_map.csv"))[2:end], ',')
-        members = [Member(r[1], parse(Int, r[6]), parse(Int, r[7])) for r in rows]
-        ordered, chunk = MRITestData._load_parts300!(name)
-        token = MRITestData.get_synapse_token()
-        urls = Dict{Int, String}()
-        lk = ReentrantLock()
-        presign_with_retry = retry(
-            MRITestData._synapse_presigned_url;
-            delays = ExponentialBackOff(; n = 8, first_delay = 2, max_delay = 60),
-        )
-        # Synapse limits the request rate (HTTP 429), so concurrent readers share one URL per
-        # fragment. `stale` is the URL that failed.
-        presign!(frag, stale) = lock(lk) do
-            url = get(urls, frag, nothing)
-            url === nothing || url == stale || return url
-            return urls[frag] = presign_with_retry(ordered[frag + 1], token)
-        end
-        function read_at(pos, len)
-            out = UInt8[]
-            while length(out) < len
-                frag, within = divrem(pos + length(out), chunk)
-                frag < length(ordered) || break
-                url = presign!(frag, nothing)
-                stop = min(within + len - length(out), chunk) - 1
-                part = MRITestData._download_range_retrying(url, () -> presign!(frag, url), within, stop)
-                append!(out, part)
-                length(part) == stop - within + 1 || break
-            end
-            return out
-        end
-        return joinpath(data, "cmrxrecon300_$(name)_index.bin.gz"), members, read_at
-    end
-    rows = split.(readlines(joinpath(data, "fastmri_map.csv"))[2:end], ',')
-    members = [Member(r[1], parse(Int, r[3]), parse(Int, r[4])) for r in rows if r[2] == name]
+    cmrxrecon300 = name in ("demo", "training", "validation", "test")
+    map, columns = cmrxrecon300 ? ("cmrxrecon300_$(name)_map.csv", (6, 7)) : ("fastmri_map.csv", (3, 4))
+    rows = split.(readlines(joinpath(data, map))[2:end], ',')
+    members = [Member(r[1], parse.(Int, r[[columns...]])...) for r in rows if cmrxrecon300 || r[2] == name]
     isempty(members) && error("unknown archive $(repr(name))")
-    url = MRITestData.get_fastmri_url(name)
-    read_fastmri(pos, len) = MRITestData._download_range(url, pos, pos + len - 1)
-    return MRITestData._fastmri_gz_index_path(name), members, read_fastmri
+    location = cmrxrecon300 ?
+        MRITestData.FileLocation("cmrxrecon300_$(name)"; access = MRITestData.SYNAPSE_PARTS) :
+        MRITestData.FileLocation(name; access = MRITestData.SIGNED_URL)
+    reader = MRITestData.ArchiveReader(location)
+    read_at(pos, len) = MRITestData._read_range(reader, pos, pos + len - 1)
+    return MRITestData._checkpoint_path(location), members, read_at
 end
 
 function main(args)

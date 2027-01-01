@@ -112,10 +112,6 @@ run_browser
 ```@docs
 dismiss_terms_notice!
 enable_terms_notice!
-set_chunk_size!
-get_chunk_size
-set_min_file_size!
-get_min_file_size
 set_refresh_period!
 get_refresh_period
 set_synapse_token!
@@ -134,9 +130,3 @@ get_fastmri_url
 fastmri_url_expires
 ```
 
-The parallel-download tuning Refs read by the settings above:
-
-```@docs
-MRITestData.PARALLEL_CHUNKS
-MRITestData.PARALLEL_MIN_BYTES
-```

@@ -4,6 +4,8 @@
 """Base URL pattern for mridata.org downloads (ISMRMRD `.h5` by UUID)."""
 mridata_url(uuid::AbstractString) = "http://mridata.org/download/$(uuid)"
 
+_mridata_location(uuid) = FileLocation(mridata_url(uuid); access = REDIRECTING_URL)
+
 const _BUNDLED_MRIDATA_INDEX = normpath(joinpath(@__DIR__, "..", "..", "data", "mridata_index.toml"))
 _bundled_index_path(::MridataOrg) = _BUNDLED_MRIDATA_INDEX
 
@@ -41,7 +43,7 @@ function _mridata_entry(d::AbstractDict)
         acquisition_dim = haskey(d, "acquisition_dim") ? Int(d["acquisition_dim"]) : 2,
         approx_size_bytes = haskey(d, "approx_size_bytes") ? Int(d["approx_size_bytes"]) : nothing,
         sha256 = get(d, "sha256", nothing),
-        url = mridata_url(uuid),
+        location = _mridata_location(uuid),
         extra = extra,
     )
 end
@@ -60,7 +62,7 @@ _catalog_entries(s::MridataOrg; offline::Bool = false) =
 _can_synthesize(::MridataOrg) = true
 
 function _synthesize_entry(::MridataOrg, uuid::String)
-    return DatasetEntry(; source = MRIDATA, id = uuid, name = uuid, url = mridata_url(uuid))
+    return DatasetEntry(; source = MRIDATA, id = uuid, name = uuid, location = _mridata_location(uuid))
 end
 
 # The scraped card carries per-dataset prose keys (matrix size, scanner model, protocol,

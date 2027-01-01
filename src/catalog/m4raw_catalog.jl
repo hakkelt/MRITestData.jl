@@ -48,14 +48,17 @@ function _m4raw_series(contrast_str::AbstractString)
     return (contrast=:unknown, sequence=nothing, echo_type=nothing)
 end
 
+# Zenodo record of the dataset.
+const _M4RAW_FILES_URL = "https://zenodo.org/api/records/8056074/files/"
+
 function _m4raw_entry(row, col)
     path = _csv_cell_str(row, col, "path")
     isempty(path) && return nothing
 
     # A usable entry must carry the full coordinate tuple needed to fetch it.
-    span = _zip_span_from_row(row, col)
     archive = _csv_cell_str(row, col, "archive")
-    (span === nothing || isempty(archive)) && return nothing
+    location = _zip_location(row, col, REDIRECTING_URL, string(_M4RAW_FILES_URL, archive, "/content"))
+    (location === nothing || isempty(archive)) && return nothing
 
     contrast_str = _csv_cell_str(row, col, "contrast")
     set = _csv_cell_str(row, col, "set")
@@ -65,10 +68,6 @@ function _m4raw_entry(row, col)
 
     id = _m4raw_path_to_id(path, set)
     label = string("M4Raw ", isempty(contrast_str) ? last(split(id, '/')) : contrast_str, " — ", last(split(id, '/')))
-
-    locator = _zip_span_locator(span)
-    locator["path"] = path    # full archive path, for reference
-    locator["archive"] = archive
 
     return DatasetEntry(;
         source=M4RAW,
@@ -92,10 +91,8 @@ function _m4raw_entry(row, col)
         # Each member holds one fully-sampled multi-slice Cartesian acquisition.
         fully_sampled=true,
         file_format=:fastmri_h5,
-        approx_size_bytes=span.uncompressed_size,
-        url="",
-        extra=Dict{String,Any}(),
-        locator=locator,
+        approx_size_bytes=location.size,
+        location=location,
     )
 end
 

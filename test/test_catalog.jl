@@ -14,7 +14,7 @@
         all = list_datasets(MRIDATA; offline = true)
         @test !isempty(all)
         @test all isa Vector{DatasetEntry}
-        @test endswith(all[1].url, "mridata.org/download/$(all[1].id)")
+        @test endswith(all[1].location.address, "mridata.org/download/$(all[1].id)")
 
         knees = list_datasets(MRIDATA; offline = true, anatomy = :knee)
         @test all_of(e -> e.anatomy === :knee, knees)
@@ -31,7 +31,7 @@
         all = list_datasets(OCMR_SOURCE; offline = true)
         @test !isempty(all)
         @test all_of(e -> e.anatomy === :heart, all)
-        @test all_of(e -> startswith(e.url, "https://ocmr.s3.amazonaws.com/data/"), all)
+        @test all_of(e -> startswith(e.location.address, "https://ocmr.s3.amazonaws.com/data/"), all)
 
         fs = list_datasets(OCMR_SOURCE; offline = true, fully_sampled = true)
         @test !isempty(fs)
@@ -52,11 +52,11 @@
 
         # arbitrary UUID not in the index -> synthesised entry
         h = dataset(MRIDATA, "00000000-1111-2222-3333-444444444444"; offline = true)
-        @test endswith(h.entry.url, "mridata.org/download/00000000-1111-2222-3333-444444444444")
+        @test endswith(h.entry.location.address, "mridata.org/download/00000000-1111-2222-3333-444444444444")
 
         # OCMR synthesis derives field strength / fully-sampled from the stem
         ho = dataset(OCMR_SOURCE, "fs_9999_3T"; offline = true)
-        @test endswith(ho.entry.url, "fs_9999_3T.h5")
+        @test endswith(ho.entry.location.address, "fs_9999_3T.h5")
         @test ho.entry.field_strength == 3.0
         @test ho.entry.fully_sampled === true
     end
@@ -158,26 +158,24 @@ end
     @test collect(keys(extra)) == ["c"]                # only "" and nothing are dropped
 end
 
-@testitem "catalog: ZipSpan round-trips through locator" begin
-    using MRITestData: ZipSpan, _zip_span_from_row, _zip_span_locator, _zip_span, DatasetEntry
+@testitem "catalog: location of a ZIP member" begin
+    using MRITestData: PUBLIC_URL, SYNAPSE_PARTS, ZIP_MEMBER, _zip_location
 
-    col = Dict(
-        "start_off" => 1, "end_off" => 2, "lfh_size" => 3,
-        "compressed_size" => 4, "uncompressed_size" => 5, "compression" => 6,
-    )
-    span = _zip_span_from_row([100, 199, 30, 70, 512, 8], col)
-    @test span == ZipSpan(100, 199, 30, 70, 512, 8)
+    keys = ("start_off", "end_off", "lfh_size", "uncompressed_size", "compression", "start_frag", "end_frag")
+    col = Dict(k => i for (i, k) in enumerate(keys))
+    l = _zip_location([100, 199, 30, 512, 8, "", ""], col, PUBLIC_URL, "a.zip")
+    @test (l.address, l.access, l.packing) == ("a.zip", PUBLIC_URL, ZIP_MEMBER)
+    @test (l.offset, l.stored_bytes, l.deflated, l.size) == (130, 70, true, 512)
+    @test !_zip_location([100, 199, 30, 70, 0, "", ""], col, PUBLIC_URL, "a.zip").deflated
 
-    # A row missing any fetch coordinate is unusable; a missing uncompressed_size is not.
-    @test _zip_span_from_row([100, 199, 30, 70, 512, ""], col) === nothing
-    @test _zip_span_from_row([100, 199, 30, 70, "", 8], col) == ZipSpan(100, 199, 30, 70, nothing, 8)
+    # Archive in parts of 1000 bytes.
+    l = _zip_location([990, 109, 30, 512, 8, 2, 3], col, SYNAPSE_PARTS, "a"; part_size = 1000)
+    @test (l.offset, l.stored_bytes) == (3020, 90)
 
-    e = DatasetEntry(; source = M4RAW, id = "x", name = "x", url = "", locator = _zip_span_locator(span))
-    got = _zip_span(e)
-    @test (got.start_off, got.end_off, got.lfh_size, got.compressed_size, got.compression) ==
-        (100, 199, 30, 70, 8)
+    # A row without all coordinates is unusable.
+    @test _zip_location([100, 199, 30, "", 8, "", ""], col, PUBLIC_URL, "a.zip") === nothing
+    @test_throws "unsupported ZIP compression" _zip_location([100, 199, 30, 512, 9, "", ""], col, PUBLIC_URL, "a.zip")
 end
-
 @testitem "catalog: missing means no filter and nothing means unset" begin
     using MRITestData
     using MRITestData: _filter_hit, _matches

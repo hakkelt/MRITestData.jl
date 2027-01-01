@@ -89,6 +89,7 @@ using .TarIO: TarIO
 include("util/xz.jl")
 using .XzIO: XzIO
 include("catalog/sources.jl")
+include("download/location.jl")
 include("catalog/taxonomy.jl")
 include("catalog/dicom_map.jl")
 include("catalog/catalog.jl")
@@ -96,6 +97,8 @@ include("catalog/query.jl")
 include("catalog/query_expr.jl")
 include("catalog/index_cache.jl")
 include("download/cache.jl")
+include("download/reader.jl")
+include("download/extract.jl")
 include("download/fetch.jl")
 include("catalog/mridata_catalog.jl")
 include("catalog/ocmr_catalog.jl")
@@ -104,11 +107,6 @@ include("catalog/cmrxrecon300_catalog.jl")
 include("catalog/usc_speech_catalog.jl")
 include("catalog/m4raw_catalog.jl")
 include("catalog/fastmri_catalog.jl")
-include("download/cmrxrecon2024_fetch.jl")
-include("download/cmrxrecon300_fetch.jl")
-include("download/usc_speech_fetch.jl")
-include("download/m4raw_fetch.jl")
-include("download/fastmri_fetch.jl")
 include("catalog/display.jl")
 include("browse.jl")
 include("load/ismrmrd.jl")
@@ -127,8 +125,6 @@ function __init__()
     # Apply persisted preferences to the runtime Refs.
     _apply_download_path_preference()
     INDEX_TTL_DAYS[] = get_refresh_period()
-    PARALLEL_CHUNKS[] = get_chunk_size()
-    PARALLEL_MIN_BYTES[] = get_min_file_size()
     if !_terms_accepted()
         @warn """
         MRITestData downloads data from external sources that have their own terms of use.
@@ -154,8 +150,6 @@ export refresh_index, index_path, index_age_days
 export load_raw
 export run_browser
 export dismiss_terms_notice!, enable_terms_notice!
-export set_chunk_size!, get_chunk_size
-export set_min_file_size!, get_min_file_size
 export set_refresh_period!, get_refresh_period
 export set_download_path!, get_download_path, unset_download_path!
 export set_synapse_token!, get_synapse_token

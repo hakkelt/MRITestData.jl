@@ -37,9 +37,9 @@ function _usc_speech_entry(row, col)
     isempty(path) && return nothing
 
     # A usable entry must carry the full coordinate tuple needed to fetch it.
-    span = _zip_span_from_row(row, col)
     file_id = _csv_cell_str(row, col, "file_id")
-    (span === nothing || isempty(file_id)) && return nothing
+    location = _zip_location(row, col, REDIRECTING_URL, "https://ndownloader.figshare.com/files/$(file_id)")
+    (location === nothing || isempty(file_id)) && return nothing
 
     subject = _csv_cell_str(row, col, "subject")
     stimulus = _csv_cell_str(row, col, "stimulus")
@@ -47,10 +47,6 @@ function _usc_speech_entry(row, col)
 
     id = _usc_path_to_id(path)
     label = string("USC Speech ", isempty(subject) ? first(split(id, '/')) : subject, " — ", last(split(id, '/')))
-
-    locator = _zip_span_locator(span)
-    locator["path"] = path    # full archive path, for reference
-    locator["file_id"] = file_id
 
     extra = Dict{String,Any}()
     _put_optional!(extra, "protocol_name", stimulus)
@@ -81,10 +77,9 @@ function _usc_speech_entry(row, col)
         # (Lim et al., Scientific Data 2021); the raw file holds all 13.
         fully_sampled=true,
         acquisition_dim=2,
-        approx_size_bytes=span.uncompressed_size,
-        url="",
+        approx_size_bytes=location.size,
+        location=location,
         extra=extra,
-        locator=locator,
     )
 end
 

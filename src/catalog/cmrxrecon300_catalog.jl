@@ -24,31 +24,36 @@ _cmrx300_matfile(row, col, path) =
 
 _nonempty(s::AbstractString) = isempty(s) ? nothing : String(s)
 
-function _cmrx300_entry(row, col; base_id::String)
+# Archive of every value of the `set` column.
+const _CMRX300_ARCHIVES = Dict(
+    "DemoData" => "cmrxrecon300_demo", "TrainingSet" => "cmrxrecon300_training",
+    "ValidationSet" => "cmrxrecon300_validation", "TestSet" => "cmrxrecon300_test",
+)
+
+function _cmrx300_location(row, col)
+    offset, size = _csv_cell_int(row, col, "data_offset"), _csv_cell_int(row, col, "size")
+    (offset === nothing || size === nothing) && return nothing
+    return FileLocation(
+        _CMRX300_ARCHIVES[_csv_cell_str(row, col, "set")];
+        access = SYNAPSE_PARTS, packing = TARGZ_MEMBER, offset, stored_bytes = size, size,
+    )
+end
+
+function _cmrx300_entry(row, col; base_id::String, calibration::Union{FileLocation, Nothing})
     path = _csv_cell_str(row, col, "path")
     isempty(path) && return nothing
-    data_offset = _csv_cell_int(row, col, "data_offset")
-    size = _csv_cell_int(row, col, "size")
-    (data_offset === nothing || size === nothing) && return nothing
+    location = _cmrx300_location(row, col)
+    location === nothing && return nothing
 
     subject = _csv_cell_str(row, col, "subject")
     modality = _csv_cell_str(row, col, "modality")
     set = _csv_cell_str(row, col, "set")
-    matfile = _cmrx300_matfile(row, col, path)
 
     label = "CMRxRecon-300"
     isempty(modality) || (label = string(label, " ", modality))
     isempty(subject) || (label = string(label, " ", subject))
 
     series = _cardiac_series(replace(modality, r"\.mat$"i => ""))
-
-    locator = Dict{String, Any}(
-        "path" => path,
-        "data_offset" => data_offset,
-        "size" => size,
-        "mat_file" => matfile,
-    )
-    _put_optional!(locator, "set", set)
 
     return DatasetEntry(;
         source = CMRXRECON300,
@@ -75,16 +80,15 @@ function _cmrx300_entry(row, col; base_id::String)
         undersampling_pattern = :uniform,
         has_acs = true,
         file_format = :matlab_v73,
-        approx_size_bytes = size,
-        url = "",
-        extra = Dict{String, Any}(),
-        locator = locator,
+        approx_size_bytes = location.size,
+        location = location,
+        calibration = calibration,
     )
 end
 
 # Each acquisition is one or two rows — the undersampled `_ks` member and its fully-sampled
-# `_calib` ACS companion — which share a base id and become a single entry carrying the
-# calibration member's coordinates in `locator`. Entries are sorted by base id so the
+# `_calib` ACS companion — which share a base id and become a single entry with the
+# location of the calibration member in `calibration`. Entries are sorted by base id so the
 # catalog order does not depend on Dict iteration order.
 function _cmrx300_entries(path::AbstractString)
     parsed = _read_offset_map(path)
@@ -105,15 +109,9 @@ function _cmrx300_entries(path::AbstractString)
         rows = groups[base_id]
         main_row = get(rows, "ks", get(rows, "calib", nothing))
         main_row === nothing && continue
-        e = _cmrx300_entry(main_row, col; base_id = base_id)
-        e === nothing && continue
-        if haskey(rows, "calib") && haskey(rows, "ks")
-            calib_row = rows["calib"]
-            e.locator["calib_path"] = _csv_cell_str(calib_row, col, "path")
-            e.locator["calib_data_offset"] = _csv_cell_int(calib_row, col, "data_offset")
-            e.locator["calib_size"] = _csv_cell_int(calib_row, col, "size")
-        end
-        push!(entries, e)
+        calibration = length(rows) == 2 ? _cmrx300_location(rows["calib"], col) : nothing
+        e = _cmrx300_entry(main_row, col; base_id, calibration)
+        e === nothing || push!(entries, e)
     end
     return entries
 end

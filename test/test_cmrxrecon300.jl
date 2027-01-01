@@ -20,31 +20,24 @@
         @test all(e -> e.fully_sampled === false, es)
         @test all(e -> e.acceleration == 3.0, es)
         @test all(e -> e.cohort === :volunteer, es)
-        @test all(e -> haskey(e.locator, "calib_path"), es)
+        @test all(e -> e.calibration !== nothing, es)
         @test all(e -> !endswith(e.id, ".mat"), es)   # ids drop the .mat extension
         @test all(e -> !endswith(e.id, "_ks"), es)
         @test all(e -> !endswith(e.id, "_calib"), es)
-        @test all(e -> e.url == "", es)
-        # every entry carries the coordinates the zran engine needs
-        @test all(e -> haskey(e.locator, "set"), es)
-        @test all(e -> haskey(e.locator, "data_offset"), es)
-        @test all(e -> haskey(e.locator, "size"), es)
-        @test all(e -> e.approx_size_bytes == e.locator["size"], es)
+        @test all(e -> e.location.access === MRITestData.SYNAPSE_PARTS, es)
+        @test all(e -> e.location.packing === MRITestData.TARGZ_MEMBER, es)
+        @test all(e -> e.approx_size_bytes == e.location.size, es)
+        @test all(e -> e.calibration.address == e.location.address, es)
     end
 
     @testset "DemoData members + metadata" begin
         es = list_datasets(CMRXRECON300; offline = true)
         ks = first(filter(e -> endswith(e.id, "t2map"), es))
-        @test get(ks.locator, "set", "") == "DemoData"
+        @test ks.location.address == "cmrxrecon300_demo"
         @test ks.subject_id == "P001"
         @test ks.contrast === :t2
         @test ks.quantitative === true
-        @test ks.locator["data_offset"] isa Int && ks.locator["size"] isa Int
-        @test get(ks.locator, "mat_file", "") == "t2map_ks.mat"   # original filename retained
-        # calibration members are merged
-        @test haskey(ks.locator, "calib_path")
-        @test haskey(ks.locator, "calib_data_offset")
-        @test haskey(ks.locator, "calib_size")
+        @test ks.calibration.size < ks.location.size
     end
 
     @testset "filtering + query" begin
@@ -57,7 +50,7 @@
     @testset "cache file restores the .mat extension on the id" begin
         e = list_datasets(CMRXRECON300; offline = true)[1]
         @test !endswith(e.id, ".mat")
-        @test _cache_basename(CMRXRECON300, e) == string(e.id, ".mat")
+        @test _cache_basename(e) == string(e.id, ".mat")
         @test endswith(cache_path(e), string(e.id, ".mat"))
         @test occursin("cmrxrecon300", cache_path(e))
     end

@@ -41,9 +41,15 @@ end
         @test e.source === FASTMRI
         @test e.trajectory === :cartesian
         @test !isempty(e.id)
-        @test haskey(e.locator, "tar_data_offset")
-        @test haskey(e.locator, "file_size")
-        @test haskey(e.locator, "archive")
+        @test all(e -> e.location.access === MRITestData.SIGNED_URL, entries)
+        @test all(entries) do e
+            xz = e.anatomy in (:knee, :brain)
+            e.location.packing === (xz ? MRITestData.TARXZ_MEMBER : MRITestData.TARGZ_MEMBER)
+        end
+        # Every gzip archive has an index.
+        gz = unique(e.location.address for e in entries if e.location.packing === MRITestData.TARGZ_MEMBER)
+        locations = (MRITestData.FileLocation(a; access = MRITestData.SIGNED_URL) for a in gz)
+        @test all(isfile ∘ MRITestData._checkpoint_path, locations)
     end
 end
 

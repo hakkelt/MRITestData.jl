@@ -491,10 +491,6 @@ MRITestData.get_download_path()
 MRITestData.dismiss_terms_notice!()   # suppress startup warning (after reviewing terms)
 MRITestData.enable_terms_notice!()
 
-# Parallel download chunks (default 4; 1 disables) and the minimum size for chunking
-MRITestData.set_chunk_size!(8)
-MRITestData.set_min_file_size!(4 * 1024 * 1024)
-
 # Dataset-index TTL in days (default 30)
 MRITestData.set_refresh_period!(7)
 

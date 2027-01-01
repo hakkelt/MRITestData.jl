@@ -24,11 +24,8 @@ function _source_dir(source::AbstractSource)
     return dir
 end
 
-# OCMR ids may contain no extension; mridata ids are bare UUIDs. We store these
-# with a .h5 extension since both sources serve ISMRMRD HDF5. Sources whose ids are
-# already full filenames (e.g. CMRxRecon2024 paths ending in .mat) override this.
-_cache_basename(e::DatasetEntry) = _cache_basename(e.source, e)
-_cache_basename(::AbstractSource, e::DatasetEntry) = string(e.id, ".h5")
+# Path of the file below the directory of its source. Slashes in the id make subdirectories.
+_cache_basename(e::DatasetEntry) = e.id * (e.file_format === :matlab_v73 ? ".mat" : ".h5")
 
 """
     cache_path(x) -> String
@@ -75,7 +72,7 @@ end
 function _write_meta(e::DatasetEntry, path::AbstractString, digest::AbstractString)
     meta = Dict{String, Any}(
         "id" => e.id,
-        "url" => e.url,
+        "url" => e.location.address,
         "sha256" => digest,
         "mtime" => string(mtime(path)),
         "size_bytes" => filesize(path),

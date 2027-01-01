@@ -120,7 +120,7 @@ function _ocmr_entry(row, col)
         trajectory=:cartesian,
         fully_sampled=fully,
         approx_size_bytes=_csv_cell_int(row, col, "size_bytes"),
-        url=ocmr_url(fname),
+        location=FileLocation(ocmr_url(fname)),
         extra=extra,
     )
 end
@@ -157,7 +157,7 @@ function _synthesize_entry(::OCMR, id::String)
         field_strength=_ocmr_field_strength(stem),
         trajectory=:cartesian,
         fully_sampled=_ocmr_fully_sampled(stem),
-        url=ocmr_url(fname),
+        location=FileLocation(ocmr_url(fname)),
         extra=Dict{String,Any}("file_name" => fname),
     )
 end

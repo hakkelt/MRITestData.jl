@@ -5,7 +5,7 @@
 # Parses the ZIP central directory of the CMRxRecon2024 ChallengeData archive and,
 # for every `.mat` file, records which 4 GB fragment(s) hold it and at what byte
 # offsets, plus the ZIP local-file-header length and compressed size. The runtime
-# (src/download/cmrxrecon2024_fetch.jl) uses this to pull and inflate single files
+# (src/download/extract.jl) uses this to pull and inflate single files
 # with HTTP range requests instead of downloading the full ~835 GB.
 #
 # Usage:

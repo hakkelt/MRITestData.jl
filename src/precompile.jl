@@ -10,8 +10,6 @@
     _ = terms_url(MRIDATA)
 
     # Settings getters — these only read Preferences, no file I/O at precompile time.
-    _ = get_chunk_size()
-    _ = get_min_file_size()
     _ = get_refresh_period()
     _ = _terms_accepted()
 
@@ -44,12 +42,12 @@
         end
     end
 
-    # ── CMRxRecon-300 zran random-access path (synthetic; no network) ────────────
+    # ── Extraction from a gzip stream (synthetic; no network) ─────────────────────
     # A gzip stream starts with a 10-byte header, followed by the first DEFLATE block.
     let
         _pc_gz = transcode(CodecZlib.GzipCompressor, rand(UInt8, 60_000))
-        _pc_ex = Zran.ExtractState(Zran.Checkpoint(10, 0, 0, 0x00, UInt8[]); skip = 0, nbytes = 16)
-        Zran.extract_feed!(_pc_ex, _pc_gz[11:end])
+        _pc_read = (first_byte, last_byte) -> _pc_gz[(first_byte + 1):min(last_byte + 1, end)]
+        _inflate_member(Zran.Checkpoint(10, 0, 0, 0x00, UInt8[]), 0, 16, _pc_read)
         Zran.read_index(IOBuffer([Zran._INDEX_MAGIC; zeros(UInt8, 16)]))
         TarIO.header_matches(zeros(UInt8, TarIO.BLOCK), 0)
     end
@@ -71,7 +69,7 @@
             trajectory = :cartesian,
             receiver_channels = 18,
             fully_sampled = true,
-            url = "https://example.com/pc1.h5",
+            location = FileLocation("https://example.com/pc1.h5"),
         ),
         DatasetEntry(;
             source = MRIDATA,
@@ -83,7 +81,7 @@
             receiver_channels = 8,
             fully_sampled = false,
             approx_size_bytes = 1024,
-            url = "https://example.com/pc2.h5",
+            location = FileLocation("https://example.com/pc2.h5"),
         ),
     ]
 

@@ -38,11 +38,10 @@ function _cmrxrecon_entry(row, col)
     path = _csv_cell_str(row, col, "path")
     isempty(path) && return nothing
 
-    span = _zip_span_from_row(row, col)
-    start_frag = _csv_cell_int(row, col, "start_frag")
-    end_frag = _csv_cell_int(row, col, "end_frag")
     # A usable entry must carry the full coordinate tuple needed to fetch it.
-    (span === nothing || start_frag === nothing || end_frag === nothing) && return nothing
+    archive = _csv_cell_str(row, col, "archive") == "training" ? "cmrxrecon2024" : "cmrxrecon2024_aftercompetition"
+    location = _zip_location(row, col, SYNAPSE_PARTS, archive; part_size = last(_archive_parts(archive)))
+    location === nothing && return nothing
 
     modality = _csv_cell_str(row, col, "modality")
     subject = _csv_cell_str(row, col, "subject")
@@ -56,13 +55,6 @@ function _cmrxrecon_entry(row, col)
 
     stem = isempty(matfile) ? String(last(split(path, '/'))) : matfile
     series = _cardiac_series(replace(stem, r"\.mat$"i => ""))
-
-    locator = _zip_span_locator(span)
-    locator["path"] = path    # full archive path, used by the fetch engine
-    locator["start_frag"] = start_frag
-    locator["end_frag"] = end_frag
-    locator["archive"] = _csv_cell_str(row, col, "archive")
-    _put_optional!(locator, "mat_file", matfile)
 
     extra = Dict{String, Any}()
     tr_ms = _csv_cell_float(row, col, "tr_ms")
@@ -109,10 +101,9 @@ function _cmrxrecon_entry(row, col)
         phase_contrast = series.phase_contrast,
         blood_signal_nulling = series.blood_signal_nulling,
         file_format = :matlab_v73,
-        approx_size_bytes = span.uncompressed_size,
-        url = "",
+        approx_size_bytes = location.size,
+        location = location,
         extra = extra,
-        locator = locator,
     )
 end
 

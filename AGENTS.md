@@ -41,16 +41,15 @@ the `[workspace] projects = ["test"]` layout, never editing `Manifest.toml`,
   metadata. Table format changes need a new `_INDEX_FORMAT`, because released versions keep
   reading the old folder.
 - **Download/cache** (`src/download/`): `download_dataset` → Scratch cache, with
-  `.part`→atomic-rename, SHA-256 sidecars, and a `ProgressMeter` bar (opt out with
-  `progress=false`). `_download_with_progress` is the shared primitive. CMRxRecon2024
-  range-extracts `.mat` files from a split **ZIP** via a per-file offset map
-  (`cmrxrecon2024_fetch.jl`). CMRxRecon-300 ships split **`.tar.gz`** (one gzip stream,
-  not per-file seekable), so `cmrxrecon300_fetch.jl` uses a **zran** checkpoint index
-  (`src/util/zran.jl`: libz `ccall` wrappers + 32 KiB dictionary + `inflatePrime` bit
-  offset) to resume decompression mid-stream and pull one member with HTTP range
-  requests. Both index artifacts are built offline by maintainer scripts (`scripts/`)
-  and committed to `data/`; CMRxRecon-300's maps are read directly (it has no upstream to
-  refresh — see the static-index trait below).
+  `.part`→atomic-rename and a `ProgressMeter` bar (opt out with `progress=false`).
+  `entry.location` (`FileLocation`) states how the address leads to a URL (`access`) and how the
+  file is packed there (`packing`). `ArchiveReader` (`reader.jl`) reads byte ranges for every kind
+  of access and has the only retry rule; `_extract` (`extract.jl`) unpacks ZIP, `.tar.gz` and
+  `.tar.xz` members from a `read_range` function, without networking. `.tar.gz` members need a
+  **zran** checkpoint index (`src/util/zran.jl`: libz `ccall` wrappers + 32 KiB dictionary +
+  `inflatePrime` bit offset). Maps and indexes are built offline by maintainer scripts
+  (`scripts/`) and committed to `data/`. mridata.org counts every request to its download address,
+  so nothing may request it more than once per download.
 - **Static vs live indexes** (`index_cache.jl`): `_is_static_index(source)` marks the
   sources whose catalog ships with the package (CMRxRecon2024, CMRxRecon-300, USC Speech,
   M4Raw, fastMRI). For those `ensure_index` returns `_bundled_index_path(source)` directly

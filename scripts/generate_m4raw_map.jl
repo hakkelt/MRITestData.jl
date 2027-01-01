@@ -6,7 +6,7 @@
 # requests and, for every fastMRI-layout `.h5` member, records its byte span inside the
 # archive, the ZIP local-file-header length, the compressed/uncompressed sizes and the
 # compression method, plus the study/contrast/repetition parsed from the file name and the
-# `set` derived from the archive. The runtime (src/download/m4raw_fetch.jl) uses this to
+# `set` derived from the archive. The runtime (src/download/extract.jl) uses this to
 # pull and (if Deflated) inflate a single `.h5` with an HTTP range request instead of
 # downloading the whole archive.
 #

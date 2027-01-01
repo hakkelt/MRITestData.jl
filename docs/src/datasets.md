@@ -224,8 +224,7 @@ Validation subjects in the Test set:
 | P043 | P021 | P049 | P030 | P055 | P036 |  |  |
 | P044 | P022 | P050 | P031 | P056 | P038 |  |  |
 
-The calib file's coordinates are in `entry.locator["calib_path"]` (a
-transport detail, not DICOM metadata — kept out of `entry.extra`).
+The location of the calibration file is in `entry.calibration`.
 
 **Series** — every subject has all four:
 

@@ -23,17 +23,14 @@
         @test all_of(e -> e.extra["measured_field_strength_tesla"] == 2.89362, es)
         @test all_of(e -> e.trajectory === :cartesian, es)
         @test all_of(e -> e.approx_size_bytes !== nothing, es)
-        # ids are modality-rooted paths with no .mat extension; no static download URL.
+        # ids are modality-rooted paths with no .mat extension.
         @test all_of(e -> !endswith(e.id, ".mat"), es)
         @test all_of(e -> !startswith(e.id, "MultiCoil/"), es)
         @test all_of(e -> !occursin("/FullSample/", e.id), es)
-        @test all_of(e -> e.url == "", es)
         # all entries are fully-sampled FullSample ground truth
         @test all_of(e -> e.fully_sampled === true, es)
-        # fragment coordinates carried in locator, not extra
-        for k in ("start_frag", "start_off", "end_frag", "end_off", "lfh_size", "compressed_size", "compression")
-            @test all_of(e -> haskey(e.locator, k), es)
-        end
+        @test all_of(e -> e.location.access === MRITestData.SYNAPSE_PARTS, es)
+        @test all_of(e -> e.location.packing === MRITestData.ZIP_MEMBER, es)
     end
 
     @testset "metadata from CSV annotations" begin
@@ -45,12 +42,11 @@
         @test fs.split === :train
         @test fs.subject_id == "P001"
         @test fs.fully_sampled === true
-        @test get(fs.locator, "mat_file", "") == "cine_sax.mat"
-        @test get(fs.locator, "archive", "") == "training"
+        @test fs.location.address == "cmrxrecon2024"
         # Spot-check a ValidationSet entry (from the AfterCompetition archive).
         vs = first(filter(e -> e.id == "Cine/ValidationSet/P001/cine_sax", es))
         @test vs.split === :val
-        @test get(vs.locator, "archive", "") == "aftercompetition"
+        @test vs.location.address == "cmrxrecon2024_aftercompetition"
         @test vs.fully_sampled === true
         # All three splits are present.
         splits = Set(e.split for e in es)
@@ -74,7 +70,7 @@
     @testset "cache file restores the .mat extension on the id" begin
         e = list_datasets(CMRXRECON2024; offline = true)[1]
         @test !endswith(e.id, ".mat")
-        @test _cache_basename(CMRXRECON2024, e) == string(e.id, ".mat")
+        @test _cache_basename(e) == string(e.id, ".mat")
         @test endswith(cache_path(e), string(e.id, ".mat"))
         @test occursin("cmrxrecon2024", cache_path(e))
     end
@@ -107,26 +103,6 @@ end
     @testset "ids use simplified (no MultiCoil/, no FullSample/) form" begin
         @test all(e -> !startswith(e.id, "MultiCoil/"), es)
         @test all(e -> !occursin("/FullSample/", e.id), es)
-    end
-end
-
-@testitem "CMRxRecon2024 fetch: archive specs + entity-id lookup (offline)" begin
-    using MRITestData
-    using MRITestData: _ARCHIVES, _load_cmrxrecon_parts!, _cmrxrecon_entity_id
-
-    @test haskey(_ARCHIVES, "training")
-    @test haskey(_ARCHIVES, "aftercompetition")
-
-    # Both committed entity-ID maps load, share the 4 GiB chunk size, and resolve a
-    # real Synapse id for fragment 0; out-of-range fragments error clearly. This is the
-    # symmetric runtime path both archives now share (no offset conversion).
-    for archive in ("training", "aftercompetition")
-        parts, chunk = _load_cmrxrecon_parts!(archive)
-        @test chunk == 4 * 1024^3
-        @test !isempty(parts)
-        spec = _ARCHIVES[archive]
-        @test startswith(_cmrxrecon_entity_id(spec, parts, 0), "syn")
-        @test_throws ErrorException _cmrxrecon_entity_id(spec, parts, 99_999)
     end
 end
 
@@ -225,7 +201,7 @@ end
     using MRITestData
 
     es = list_datasets(CMRXRECON2024; offline = true)
-    aftercomp = filter(e -> get(e.locator, "archive", "") == "aftercompetition", es)
+    aftercomp = filter(e -> e.location.address == "cmrxrecon2024_aftercompetition", es)
     @test !isempty(aftercomp)
     # Smallest entry across ValidationSet and TestSet, fetched via Synapse range requests.
     fs = first(sort(aftercomp; by = e -> something(e.approx_size_bytes, typemax(Int))))

@@ -69,11 +69,11 @@ have no DICOM equivalent (`receiver_channels`, `split`, `cohort`, `undersampling
 - `file_format::Symbol`: `:ismrmrd`/`:fastmri_h5`/`:matlab_v73`.
 - `approx_size_bytes::Union{Int,Nothing}`: rough download size.
 - `sha256::Union{String,Nothing}`: pinned checksum, if known.
-- `url::String`: resolved download URL.
+- `location::FileLocation`: where the file can be downloaded from.
+- `calibration::Union{FileLocation,Nothing}`: a second file with separately acquired calibration
+  lines, if there is one.
 - `extra::Dict{String,Any}`: source-specific metadata, keyed by DICOM keyword where one
   exists (see [`dicom_tag`](@ref) and `extra_schema`).
-- `locator::Dict{String,Any}`: transport coordinates (byte offsets, archive names) needed
-  to fetch the file. Not DICOM-anchored; never text-searched or displayed.
 """
 struct DatasetEntry
     # ── identity ────────────────────────────────────────────────────────────
@@ -128,10 +128,10 @@ struct DatasetEntry
     file_format::Symbol
     approx_size_bytes::Union{Int,Nothing}
     sha256::Union{String,Nothing}
-    url::String
+    location::FileLocation
+    calibration::Union{FileLocation,Nothing}
 
     extra::Dict{String,Any}
-    locator::Dict{String,Any}
 end
 
 # Validate every controlled-vocabulary field so a typo in a committed map fails at parse
@@ -164,7 +164,7 @@ function _validate_entry(e::DatasetEntry)
 end
 
 function DatasetEntry(;
-    source, id, name,
+    source, id, name, location,
     subject_id=nothing, cohort=nothing, split=nothing, repetition=nothing,
     vendor=nothing, scanner_model=nothing, institution=nothing,
     field_strength=nothing, receiver_channels=nothing, coil_data=:original,
@@ -175,8 +175,8 @@ function DatasetEntry(;
     undersampling_pattern=nothing, partial_fourier=nothing, has_acs=false,
     cardiac_sync=:none, phase_contrast=false, blood_signal_nulling=false,
     fat_suppression=nothing, contrast_agent=nothing,
-    file_format=:ismrmrd, approx_size_bytes=nothing, sha256=nothing, url="",
-    extra=Dict{String,Any}(), locator=Dict{String,Any}(),
+    file_format=:ismrmrd, approx_size_bytes=nothing, sha256=nothing,
+    calibration=nothing, extra=Dict{String,Any}(),
 )
     # Calls the positional constructor `@kwdef` derives from the struct's field order
     # (a distinct method from this keyword-only one, so no infinite recursion).
@@ -188,7 +188,7 @@ function DatasetEntry(;
         acquisition_dim, num_slices, num_frames, num_averages,
         trajectory, fully_sampled, acceleration, undersampling_pattern, partial_fourier, has_acs,
         cardiac_sync, phase_contrast, blood_signal_nulling, fat_suppression, contrast_agent,
-        file_format, approx_size_bytes, sha256, url, extra, locator,
+        file_format, approx_size_bytes, sha256, location, calibration, extra,
     )
     _validate_entry(e)
     return e
@@ -408,52 +408,22 @@ function _read_offset_map(path::AbstractString; key_column::AbstractString="path
     return data, col
 end
 
-# ── ZIP member coordinates ────────────────────────────────────────────────────────
-
-"""
-    ZipSpan
-
-Where one member lives inside a ZIP archive, as recorded by the map-generator scripts.
-`start_off`/`end_off` bound the member's local file header plus its (possibly compressed)
-payload; `lfh_size` is how many of those bytes the header occupies, and `compression` is
-the ZIP method (0 = stored, 8 = Deflate). Shared by M4Raw, USC Speech and CMRxRecon2024,
-whose maps all carry the same six columns.
-"""
-struct ZipSpan
-    start_off::Int
-    end_off::Int
-    lfh_size::Int
-    compressed_size::Int
-    uncompressed_size::Union{Int,Nothing}
-    compression::Int
-end
-
-# Read a `ZipSpan` from an offset-map row, or `nothing` when the row lacks any of the
-# coordinates needed to fetch the member. `uncompressed_size` is optional (it only feeds
-# `approx_size_bytes`), so its absence does not reject the row.
-function _zip_span_from_row(row, col)
-    start_off = _csv_cell_int(row, col, "start_off")
-    end_off = _csv_cell_int(row, col, "end_off")
-    lfh_size = _csv_cell_int(row, col, "lfh_size")
-    compressed_size = _csv_cell_int(row, col, "compressed_size")
-    compression = _csv_cell_int(row, col, "compression")
-    any(x -> x === nothing, (start_off, end_off, lfh_size, compressed_size, compression)) &&
-        return nothing
-    return ZipSpan(
-        start_off, end_off, lfh_size, compressed_size,
-        _csv_cell_int(row, col, "uncompressed_size"), compression,
-    )
-end
-
-# The `locator` keys the fetch engines read back out of a `ZipSpan`. Byte coordinates are
-# transport, not DICOM-describable metadata, so they live in `locator`, not `extra`.
-function _zip_span_locator(span::ZipSpan)
-    return Dict{String,Any}(
-        "start_off" => span.start_off,
-        "end_off" => span.end_off,
-        "lfh_size" => span.lfh_size,
-        "compressed_size" => span.compressed_size,
-        "compression" => span.compression,
+# Location of the ZIP archive member in an offset-map row, or `nothing` when a coordinate is
+# missing. `start_off` to `end_off` covers the local file header of the member (`lfh_size` bytes)
+# and its data. In an archive that is stored in parts of `part_size` bytes, both are counted from
+# the start of the parts `start_frag` and `end_frag`.
+function _zip_location(row, col, access::Access, address::AbstractString; part_size::Int=0)
+    cell(key) = _csv_cell_int(row, col, key)
+    first_byte, last_byte, header = cell("start_off"), cell("end_off"), cell("lfh_size")
+    size, method = cell("uncompressed_size"), cell("compression")
+    any(isnothing, (first_byte, last_byte, header, size, method)) && return nothing
+    method in (0, 8) || error("unsupported ZIP compression method $(method) in $(address)")
+    first_byte += part_size * something(cell("start_frag"), 0)
+    last_byte += part_size * something(cell("end_frag"), 0)
+    offset = first_byte + header
+    return FileLocation(
+        address; access, packing=ZIP_MEMBER, offset, stored_bytes=last_byte + 1 - offset,
+        deflated=method == 8, size,
     )
 end
 

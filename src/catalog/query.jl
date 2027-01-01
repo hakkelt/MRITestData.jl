@@ -29,7 +29,7 @@ or `scanner_model = "Siemens MAGNETOM Sola"`.
 - `sources`: a single source or a collection of sources to search
   (default: all of [`list_sources`](@ref)).
 - `text`: a case-insensitive substring (or a predicate, or a `Regex`) matched against
-  the entry's `name`, `id`, and the string values in `extra` (never `locator`).
+  the entry's `name`, `id`, and the string values in `extra`.
   `missing` (the default) disables it.
 - `offline`: pass `true` to use only the committed fallback index (no network).
 - `strict`: pass `true` to `error` on a filter keyword that is neither a

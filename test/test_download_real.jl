@@ -117,38 +117,21 @@ end
     end
 end
 
-@testitem "OCMR parallel chunked download produces correct file" tags = [:network] begin
+@testitem "OCMR: whole file by parallel requests" tags = [:network] begin
     using MRITestData
     import Downloads
-    using MRITestData: CACHE_DIR, PARALLEL_CHUNKS, PARALLEL_MIN_BYTES, _probe_url, _download_parallel
+    using MRITestData: ArchiveReader, FileLocation, _copy_range, _probe_url, _read_range
 
-    # Verify that parallel chunked download produces the same bytes as a normal download.
     url = "https://ocmr.s3.amazonaws.com/data/fs_0001_1_5T.h5"
-    accept_ranges, total = _probe_url(url)
-    if !accept_ranges || total == 0
-        @warn "OCMR S3 did not advertise byte-range support; skipping parallel-chunk test"
-        return
-    end
+    ranges, total = _probe_url(url)
+    @test ranges && total > 20 * 1024^2
 
-    mktempdir() do tmp
-        # Download a small prefix (256 KB) via the parallel path and the single path,
-        # then compare bytes to confirm the chunked reassembly is correct.
-        nbytes = 256 * 1024
-        nchunks = 4
-
-        # Parallel download of the first nbytes
-        par_dest = joinpath(tmp, "par.bin")
-        par_tmp = par_dest * ".part"
-        _download_parallel(url, par_tmp, nbytes, nchunks; progress = false, desc = "")
-        mv(par_tmp, par_dest; force = true)
-
-        # Single-connection download of the same range
-        single_dest = joinpath(tmp, "single.bin")
-        Downloads.download(url, single_dest; headers = ["Range" => "bytes=0-$(nbytes - 1)"])
-
-        par_bytes = read(par_dest)
-        single_bytes = read(single_dest)
-        @test length(par_bytes) == nbytes
-        @test par_bytes == single_bytes
-    end
+    # More than one request, compared with a single request for the same bytes.
+    reader = ArchiveReader(FileLocation(url))
+    nbytes = 2 * MRITestData._BLOCK_BYTES + 1_000
+    io = IOBuffer()
+    _copy_range(io, (first_byte, last_byte) -> _read_range(reader, first_byte, last_byte), 0, nbytes)
+    single = IOBuffer()
+    Downloads.download(url, single; headers = ["Range" => "bytes=0-$(nbytes - 1)"])
+    @test take!(io) == take!(single)
 end

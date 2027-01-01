@@ -37,7 +37,7 @@ end
 # ── xz block list ─────────────────────────────────────────────────────────────
 
 # Read the xz stream index of a local archive. Same walk the runtime does over HTTP range
-# requests (src/download/fastmri_fetch.jl), so both agree on block boundaries.
+# requests (src/download/extract.jl), so both agree on block boundaries.
 function parse_xz_blocks(path::AbstractString)::Vector{XzIO.BlockRecord}
     sz = filesize(path)
     idx_first, idx_last = XzIO.index_range(sz, read_range(path, sz - 12, sz - 1))

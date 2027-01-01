@@ -16,10 +16,8 @@ follow when extending the taxonomy (new source, new field, new vocabulary value)
 
 Deciding where a new piece of source metadata goes: DICOM-anchored and present across
 most/all sources → core field. DICOM-anchored but source-specific → `extra`
-(`extra_schema` documents it per source). Not DICOM-anchored and purely about where the
-bytes live → `locator`. Keeping `locator` separate from `extra` is what lets
-`_matches_text` search imaging metadata without also matching an archive path
-substring — `locator` is never searched or displayed.
+(`extra_schema` documents it per source). Purely about where the bytes live →
+`location`, a `FileLocation`, which is never searched or displayed.
 
 ### When to add an extension
 
@@ -79,50 +77,62 @@ source genuinely doesn't say; it is not a placeholder to fill in later.
 
 ## Internals: random-access extraction
 
-Only `MRIDATA` and `OCMR_SOURCE` are whole-file downloads. Every other source is a small
-file inside a very large upstream archive, and the package pulls **only that file's
-bytes** with HTTP range requests. Three strategies, by archive format:
+Only `MRIDATA` and `OCMR_SOURCE` serve every dataset as a file of its own. In every other source
+a dataset is a small file inside a very large archive, and the package transfers only the bytes
+of that file with HTTP range requests.
 
-### ZIP central directory (USC Speech, M4Raw)
+`entry.location` is a `FileLocation` (`src/download/location.jl`). It states two things that are
+independent of each other, so a new source usually needs no new download code:
 
-A ZIP stores a central directory listing every member's byte offset, compressed size and
-compression method. The package reads that directory once (committed as
-`data/usc_speech_map.csv` / `data/m4raw_map.csv`), then issues a single HTTP `Range`
-request for the target member, strips its local file header, and inflates it if the
-member is DEFLATE-compressed.
+- `access`: how the address leads to a URL that serves byte ranges. `ArchiveReader`
+  (`src/download/reader.jl`) resolves the URL, joins ranges that cross the parts of a split
+  archive, and repeats failed requests.
+- `packing`: how the file is stored in the archive. `_extract` (`src/download/extract.jl`) writes
+  the file to an `IO`. It gets the bytes of the archive from a function
+  `read_range(first_byte, last_byte)` and does no networking of its own.
 
-- USC Speech: figshare's `ndownloader` 302-redirects to a short-lived presigned S3 URL
-  that supports ranges; the URL is resolved just before the range GET and re-resolved
-  once on a 403 (expiry).
-- M4Raw: Zenodo serves ranges directly.
+| Source | `access` | `packing` |
+|---|---|---|
+| OCMR | `PUBLIC_URL` | `WHOLE_FILE` |
+| mridata.org | `REDIRECTING_URL` (S3) | `WHOLE_FILE` |
+| USC Speech | `REDIRECTING_URL` (figshare, valid for about 10 s) | `ZIP_MEMBER` |
+| M4Raw | `REDIRECTING_URL` (Zenodo) | `ZIP_MEMBER` |
+| CMRxRecon2024 | `SYNAPSE_PARTS` (4 GiB parts) | `ZIP_MEMBER` |
+| CMRxRecon-300 | `SYNAPSE_PARTS` (16 GiB parts) | `TARGZ_MEMBER` |
+| fastMRI prostate, breast | `SIGNED_URL` | `TARGZ_MEMBER` |
+| fastMRI knee, brain | `SIGNED_URL` | `TARXZ_MEMBER` |
 
-### Split ZIP with a per-file offset map (CMRxRecon2024)
+mridata.org counts every request to its download address. The address is resolved once per
+download, and all ranges are read from the S3 address behind it.
 
-The CMRxRecon2024 training and after-competition archives are each one giant ZIP split
-into 4 GiB Synapse file entities. `cmrxrecon2024_fetch.jl` maps each `.mat` member to
-its `(fragment, offset, length)` using the committed `data/cmrxrecon2024_map.csv`, then
-range-reads across fragment boundaries as needed.
+### Failed requests
 
-### zran checkpoint index for gzip streams (CMRxRecon-300, fastMRI `.tar.gz`)
+| Answer | Reaction |
+|---|---|
+| 429, 5xx, or a connection that breaks off | wait 0.5 s, 1 s, 2 s, … and repeat, at most 8 requests |
+| 403 from Synapse | the same, because its storage rejects a fraction of valid requests; every second failure also asks for a new URL, since the old one may have expired |
+| 403, 410 behind a redirect | ask for a new URL at once |
+| anything else | error |
 
-A `.tar.gz` is a single continuous gzip stream and is **not** randomly seekable. The
-package ships a precomputed **zran** (zlib random-access) index: while streaming the
-archive once, a checkpoint is captured at the DEFLATE block boundary just before each
-member — a 32 KiB dictionary snapshot plus the sub-byte bit offset. `src/util/zran.jl`
-(`libz` `ccall` wrappers + `inflatePrime` for the bit offset) then seeds a raw-inflate
-decoder from the nearest checkpoint and decompresses only forward to the member.
+### ZIP archives
 
-- CMRxRecon-300: checkpoints in `data/cmrxrecon300_<set>_index.bin.gz`, member maps
-  `data/cmrxrecon300_<set>_map.csv`.
-- fastMRI prostate/breast: checkpoints in `data/fastmri_zran/<archive_stem>.bin.gz`,
-  members appended to `data/fastmri_map.csv`.
+The maps hold the offset and size of every member, taken from the central directory of the
+archive. The data of a member is either stored as it is or a DEFLATE stream of its own.
 
-### xz block-level ranges (fastMRI `.tar.xz`)
+### gzip: `.tar.gz`
 
-An `.xz` file is a sequence of independently-compressed blocks. `scripts/index_fastmri.jl`
-walks every block (fetched by range request), decompresses it in isolation and scans the
-embedded tar members, recording one row per `.h5` file in `data/fastmri_map.csv`. The
-runtime range-reads and decompresses just the block(s) spanning the requested member.
+A `.tar.gz` is one gzip stream and cannot be read from the middle. The package ships a **zran**
+(zlib random access) index instead. It has a checkpoint at the DEFLATE block boundary in front of
+each member: a 32 KiB dictionary and a bit offset. `src/util/zran.jl` starts a decoder from the
+nearest checkpoint and decompresses up to the end of the member.
+
+- CMRxRecon-300: `data/cmrxrecon300_<set>_index.bin.gz`
+- fastMRI prostate and breast: `data/fastmri_zran/<archive_stem>.bin.gz`
+
+### xz: `.tar.xz`
+
+An `.xz` file is a sequence of blocks that are compressed on their own, with a list of the blocks
+at its end. The package reads the list and then only the blocks that the member overlaps.
 
 ## The `.mat` → ISMRMRD conversion
 

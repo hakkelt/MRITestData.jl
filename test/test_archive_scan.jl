@@ -130,7 +130,7 @@ end
 
 @testitem "zran extraction checks the tar header (offline)" begin
     using MRITestData
-    using MRITestData: TarIO, Zran, _zran_extract
+    using MRITestData: TarIO, Zran, _inflate_member
     import CodecZlib
     include(joinpath(pkgdir(MRITestData), "scripts", "archive_scan.jl"))
 
@@ -156,13 +156,12 @@ end
     st.on_output = (_, _) -> ArchiveScan.scan_capture!(st)
     ArchiveScan.scan_feed!(st, gz)
     ck = first(ArchiveScan.scan_finish!(st))
-    read_block(pos) = gz[(pos + 1):min(pos + 1_000, end)]
-    e = first(list_datasets(CMRXRECON300; offline = true))
+    read_range(first_byte, last_byte) = gz[(first_byte + 1):min(first_byte + 1_000, last_byte + 1, end)]
     offset = 512 + 3_072 + 512
-    @test _zran_extract(e, ck, offset, length(b), read_block; progress = false) == b
-    @test _zran_extract(e, ck, 0, 512, read_block; progress = false) == tar[1:512]
-    @test_throws "corrupted data" _zran_extract(e, ck, offset + 1, length(b) - 1, read_block; progress = false)
-    @test_throws "expected" _zran_extract(e, ck, offset, 10^6, read_block; progress = false)
+    @test _inflate_member(ck, offset, length(b), read_range) == b
+    @test _inflate_member(ck, 0, 512, read_range) == tar[1:512]
+    @test_throws "corrupted data" _inflate_member(ck, offset + 1, length(b) - 1, read_range)
+    @test_throws "expected" _inflate_member(ck, offset, 10^6, read_range)
 end
 
 @testitem "CMRxRecon-300 tar parsing (offline)" begin
