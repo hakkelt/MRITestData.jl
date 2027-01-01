@@ -6,6 +6,27 @@ All notable changes to MRITestData.jl are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **CMRxRecon-300 downloads are no longer silently corrupted.** The shipped archive indexes
+  held a wrong decompression dictionary for many files. 336 of the 2268 `.mat` files (142
+  Training, 56 Validation, 138 Test) were extracted with the right size but some wrong bytes.
+  `t1map_ks`, `t2map_ks` and `t2map_calib` files were affected most. The indexes are
+  corrected. **Files downloaded with an earlier version have to be downloaded again**: delete
+  them with `clear_cache(; source = CMRXRECON300)`, which also removes the conversions made
+  from them. (`download_dataset(entry; force = true)` does not replace the calibration file.)
+- The indexes of the fastMRI prostate and breast archives were built in the same way and have
+  not been checked yet.
+- Extraction from `.tar.gz` archives checks the tar header in front of the file and raises an
+  error if it is damaged.
+- A converted ISMRMRD file is made again when the download it came from has been replaced.
+- Cached OCMR files that `load_raw` patches stay valid instead of being downloaded again on
+  the next use.
+- `download_dataset(entry; path = dir)` no longer fails for ids that contain a directory, and
+  no longer overwrites the metadata of the cached copy.
+- fastMRI breast entries have the patient number as `subject_id`, not the number of the file
+  within the patient, and the 558 `multicoil_test_full` brain entries are marked fully sampled.
+
 ## [0.1.2]
 
 ### Fixed

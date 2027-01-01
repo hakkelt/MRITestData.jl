@@ -15,10 +15,8 @@
 #
 # `series_variant` is the archive filename's middle token, NOT a coil count:
 # "singlecoil"/"multicoil" for knee/brain (e.g. knee_singlecoil_train), or the sequence
-# type "T2"/"DIFF" for prostate (e.g. fastMRI_prostate_T2_IDS_001_020.tar.gz). Breast rows
-# leave it blank (its archives carry no such token). See docs/src/internals.md (Taxonomy
-# design principles) for the correctness bug
-# this used to hide: `tryparse(Int, "singlecoil")` silently returned `nothing` on every row.
+# type "T2"/"DIFF" for prostate (e.g. fastMRI_prostate_T2_IDS_001_020.tar.gz). Breast
+# archive names carry no such token; their rows say "multicoil".
 
 const _FASTMRI_MAP_PATH = normpath(joinpath(@__DIR__, "..", "..", "data", "fastmri_map.csv"))
 _bundled_index_path(::FastMRI) = _FASTMRI_MAP_PATH
@@ -130,13 +128,11 @@ function _fastmri_entry(row, col)
         "file_size" => file_size,
     )
 
-    # Test-split knee/brain data is prospectively undersampled (ships a `mask`), and
-    # prostate/breast are highly accelerated regardless of split — only train/val
-    # knee/brain is genuinely fully sampled. Previously `anatomy !== :prostate` alone
-    # decided this, so all 1342 knee/brain test-split entries claimed `fully_sampled =
-    # true` while being undersampled (fixed here; see docs/src/internals.md, Taxonomy
-    # design principles).
-    fully_sampled = anatomy in (:prostate, :breast) ? false : split !== :test
+    # Test-split knee/brain files are prospectively undersampled and ship a `mask`, except
+    # those of the `*_test_full` folders, which hold the same scans fully sampled.
+    # Prostate/breast are highly accelerated regardless of split.
+    masked = split === :test && !endswith(dirname(path), "_test_full")
+    fully_sampled = anatomy in (:prostate, :breast) ? false : !masked
 
     return DatasetEntry(;
         source=FASTMRI,

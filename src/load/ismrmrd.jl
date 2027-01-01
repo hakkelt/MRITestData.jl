@@ -15,9 +15,11 @@ function _patch_ismrmrd_if_needed!(path::AbstractString)
     end
     occursin("<waveformInformation>", xml) || return nothing
     patched = replace(xml, r"<waveformInformation>.*?</waveformInformation>"s => "")
-    HDF5.h5open(path, "r+") do h
-        HDF5.delete_object(h, "/dataset/xml")
-        h["/dataset/xml"] = [patched]
+    _modify_cached(path) do
+        HDF5.h5open(path, "r+") do h
+            HDF5.delete_object(h, "/dataset/xml")
+            h["/dataset/xml"] = [patched]
+        end
     end
     return nothing
 end

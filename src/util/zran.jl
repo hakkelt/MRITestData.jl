@@ -144,18 +144,21 @@ boundary at or after each `interval` compressed bytes. Finish with [`scan_finish
 """
 mutable struct ScanState
     s::ZStream
-    win::Vector{UInt8}     # rolling 32 KiB of decompressed output (ends at the chunk start
-    winlen::Int            #   while `on_output` runs, since the roll happens after it)
+    win::Vector{UInt8}     # rolling 32 KiB of decompressed output (the first `winlen` bytes)
+    winlen::Int
     consumed_before::Int   # total_in when the current input buffer was installed
     prev_tail::UInt8       # last byte of the previously fed chunk
     have_tail::Bool
-    # Descriptor of the block boundary at the start of the chunk currently being handed to
-    # `on_output` — i.e. the nearest boundary at or before any byte in that chunk. A
-    # `scan_capture!` from inside `on_output` snapshots a checkpoint here.
+    # Descriptor of the last block boundary at or before the start of the chunk currently being
+    # handed to `on_output`. A `scan_capture!` from inside `on_output` records a checkpoint
+    # here.
     cb_comp_off::Int
     cb_unc_off::Int
     cb_bits::Int
     cb_prev_byte::UInt8
+    # The 32 KiB before `cb_unc_off`. `win` cannot stand in for it: a DEFLATE block may span
+    # several output chunks, and `win` has then rolled past the boundary.
+    cb_window::Vector{UInt8}
     checkpoints::Vector{Checkpoint}
     on_output::Function
     outbuf::Vector{UInt8}
@@ -167,21 +170,23 @@ function ScanState(; on_output::Function = (buf, n) -> nothing)
     # window. A capture here yields a "gzip-start" checkpoint (see ExtractState).
     return ScanState(
         s, zeros(UInt8, WINDOW_SIZE), 0, 0, 0x00, false,
-        0, 0, 0, 0x00, Checkpoint[], on_output, Vector{UInt8}(undef, 1 << 18),
+        0, 0, 0, 0x00, UInt8[], Checkpoint[], on_output, Vector{UInt8}(undef, 1 << 18),
     )
 end
 
 """
     scan_capture!(st::ScanState)
 
-Record a [`Checkpoint`](@ref) at the block boundary starting the chunk currently being
-processed (call only from within `on_output`). Used to place a checkpoint just before a
+Record a [`Checkpoint`](@ref) at the last block boundary at or before the chunk currently
+being processed (call only from within `on_output`). Used to place a checkpoint just before a
 file of interest; repeated calls at the same boundary are coalesced.
 """
 function scan_capture!(st::ScanState)
     isempty(st.checkpoints) || st.checkpoints[end].comp_off != st.cb_comp_off || return
-    window = st.cb_unc_off == 0 ? UInt8[] : copy(view(st.win, 1:st.winlen))
-    push!(st.checkpoints, Checkpoint(st.cb_comp_off, st.cb_unc_off, st.cb_bits, st.cb_prev_byte, window))
+    push!(
+        st.checkpoints,
+        Checkpoint(st.cb_comp_off, st.cb_unc_off, st.cb_bits, st.cb_prev_byte, copy(st.cb_window)),
+    )
     return
 end
 
@@ -219,9 +224,8 @@ function scan_feed!(st::ScanState, bytes::AbstractVector{UInt8})
                 st.s.avail_out = Cuint(length(st.outbuf))
                 ret = _inflate!(st.s, Z_BLOCK)
                 produced = length(st.outbuf) - Int(st.s.avail_out)
-                # `on_output` sees this chunk while win/cb_* still describe the chunk-start
-                # boundary; a `scan_capture!` from inside it therefore snapshots that
-                # boundary. The window roll happens only afterwards.
+                # `on_output` sees this chunk while cb_* still describe the last boundary
+                # before it, so a `scan_capture!` from inside it records that boundary.
                 if produced > 0
                     st.on_output(st.outbuf, produced)
                     _roll_window!(st, produced)
@@ -232,8 +236,8 @@ function scan_feed!(st::ScanState, bytes::AbstractVector{UInt8})
                 end
                 (ret == Z_OK || ret == Z_BUF_ERROR) ||
                     error("inflate failed during scan (code $ret)")
-                # Now at a block boundary: make it the chunk-start boundary for the next
-                # chunk (a non-final boundary; the final one carries bit 64).
+                # Now at a block boundary: it is the last one before the next chunk (a
+                # non-final boundary; the final one carries bit 64).
                 if (st.s.data_type & 128) != 0 && (st.s.data_type & 64) == 0
                     consumed_in_chunk = Int(st.s.total_in) - st.consumed_before
                     prev = consumed_in_chunk >= 1 ? buf[consumed_in_chunk] :
@@ -242,6 +246,8 @@ function scan_feed!(st::ScanState, bytes::AbstractVector{UInt8})
                     st.cb_unc_off = Int(st.s.total_out)
                     st.cb_bits = Int(st.s.data_type & 7)
                     st.cb_prev_byte = prev
+                    resize!(st.cb_window, st.winlen)
+                    copyto!(st.cb_window, 1, st.win, 1, st.winlen)
                 end
                 ret == Z_BUF_ERROR && st.s.avail_out == length(st.outbuf) && break
             end

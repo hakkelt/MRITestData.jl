@@ -312,7 +312,7 @@ the maintainer populates `data/fastmri_map.csv`, `list_datasets(FASTMRI)` is emp
 `(slices, kx, ky)` (knee singlecoil); prostate is 5-D `(slices, coils, kx, ky,
 averages)` and the averages (interleaved shots) are summed. A 1-D `mask` (0/1 over ky)
 is present for **test-split** data (prospectively undersampled for the challenge) and
-absent for fully-sampled train/val data; when absent, acquired lines are detected from
+absent for fully-sampled data (train/val and `multicoil_test_full/`); when absent, acquired lines are detected from
 non-zero k-space energy.
 
 ### Per-anatomy contents (committed map `data/fastmri_map.csv`)
@@ -324,15 +324,29 @@ type `T2`/`DIFF` for prostate (→ `entry.contrast`/`entry.sequence`).
 | Anatomy | Coil format | Trajectory | Field | Fully sampled | Notes |
 |---|---|---|---|---|---|
 | **knee** | singlecoil **and** multicoil; `entry.receiver_channels` unset (varies per file), `entry.coil_data == :derived` for the emulated singlecoil files | Cartesian | 3 T nominal (exact value in ISMRMRD header) | train/val yes, **test masked** | `entry.contrast == :proton_density`, `entry.orientation == :coronal`, `entry.sequence == "fast spin echo"`, `entry.vendor == :siemens` |
-| **brain** | multicoil | Cartesian | header | train/val yes, **test masked** | `entry.orientation == :axial`; `entry.contrast` from the file name (`AXT1`/`AXT1PRE` → `:t1` `contrast_agent=false`, `AXT1POST` → `:t1` `contrast_agent=true`, `AXT2` → `:t2`, `AXFLAIR` → `:fluid_attenuated`) |
+| **brain** | multicoil | Cartesian | header | train/val and `multicoil_test_full/` yes, **`multicoil_test/` masked** | `entry.orientation == :axial`; `entry.contrast` from the file name (`AXT1`/`AXT1PRE` → `:t1` `contrast_agent=false`, `AXT1POST` → `:t1` `contrast_agent=true`, `AXT2` → `:t2`, `AXFLAIR` → `:fluid_attenuated`) |
 | **prostate** | multicoil | Cartesian | 3 T | **no** (highly accelerated / aliased; `entry.fully_sampled == false` regardless of split) | `entry.contrast`/`entry.sequence`: T2 → `:t2`/`"turbo spin echo"`, DIFF → `:diffusion`/`"echo-planar imaging"` |
 | **breast** | multicoil, `entry.receiver_channels == 16` | **golden-angle radial** (`entry.trajectory == :goldenangle`, `entry.acceleration ≈ 2.8`) | 3 T, `entry.scanner_model == "Siemens MAGNETOM TimTrio"` | **no** | `entry.acquisition_dim == 3`; stored `(slices, coils, kx, ky, 2)` real/imag Float64; large (~4.5 GB per file); `entry.sequence == "radial VIBE (stack-of-stars)"`, `entry.partial_fourier == true` |
 
-**Test-split sampling (bug fix).** Knee and brain `test`-split files are prospectively
-undersampled for the challenge (they ship a `mask`); only train/val is genuinely fully
-sampled. `entry.fully_sampled` reflects this per-file (`split !== :test`), not just
-per-anatomy — a change from the pre-refactor catalog, which incorrectly marked every
-knee/brain `test` entry as fully sampled regardless of split.
+**Test-split sampling.** Knee and brain `test`-split files are prospectively undersampled for
+the challenge (they ship a `mask`), except the brain files of the `multicoil_test_full/`
+folder, which are fully sampled. `entry.fully_sampled` is set per file accordingly.
+
+**Scans and patients that appear more than once.** No file name occurs in more than one of the
+train, validation and test splits. Within a split, these files go together:
+
+- every `singlecoil_train/` and `singlecoil_val/` knee file is emulated from the multicoil
+  file of the same name (973 and 199 pairs);
+- every brain file of `multicoil_test/` is also in `multicoil_test_full/` (558 pairs).
+
+For prostate and breast, `entry.subject_id` identifies the patient: 54 prostate patients have
+both a T2 and a DIFF file, and each breast patient has two files. **For knee and brain it does
+not**: it is the file number (knee) or the file name (brain), and one patient can have several
+files under unrelated numbers. For example, `file1000026` and `file1000107` of the knee
+validation set are the fat-suppressed and the non-fat-suppressed scan of one patient. Files of
+one patient share the `patient_id` attribute stored inside the downloaded file. The
+`multicoil_test_full/` files examined (3) hold the file number there instead, so use the
+attribute of the `multicoil_test/` file with the same name.
 
 **File counts:**
 

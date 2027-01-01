@@ -332,6 +332,32 @@ end
 # converter change which alters the output is not hidden by files an older version cached.
 const _CMRXRECON_ISMRMRD_VERSION = 3
 
+# The paired `_calib.mat` of a CMRxRecon-300 entry, as an entry of its own to download.
+function _cmrxrecon300_calib_entry(e::DatasetEntry)
+    return DatasetEntry(;
+        source = e.source,
+        id = string(e.id, "_calib"),
+        name = string(e.name, " (calibration)"),
+        anatomy = e.anatomy,
+        vendor = e.vendor,
+        field_strength = e.field_strength,
+        trajectory = e.trajectory,
+        receiver_channels = e.receiver_channels,
+        coil_data = e.coil_data,
+        fully_sampled = true,
+        acquisition_dim = e.acquisition_dim,
+        approx_size_bytes = e.locator["calib_size"],
+        url = e.url,
+        locator = Dict{String, Any}(
+            "path" => e.locator["calib_path"],
+            "set" => get(e.locator, "set", nothing),
+            "data_offset" => e.locator["calib_data_offset"],
+            "size" => e.locator["calib_size"],
+            "mat_file" => replace(e.locator["mat_file"], r"_ks\.mat$" => "_calib.mat"),
+        ),
+    )
+end
+
 # Resolve (building + caching if needed) the ISMRMRD `.h5` for a CMRxRecon entry. The
 # converted file lives next to the cached `.mat` (same name, `__mrd_v<version>.h5`
 # suffix). When `derive_mask` is true the acquired-line mask is read from the data's zero
@@ -339,33 +365,12 @@ const _CMRXRECON_ISMRMRD_VERSION = 3
 # (CMRxRecon2024 FullSample, which is genuinely fully sampled).
 function _cmrxrecon_ismrmrd_path(e::DatasetEntry; derive_mask::Bool = false)
     dest = string(first(splitext(cache_path(e))), "__mrd_v", _CMRXRECON_ISMRMRD_VERSION, ".h5")
-    isfile(dest) && return dest
+    calib_e = haskey(e.locator, "calib_data_offset") ? _cmrxrecon300_calib_entry(e) : nothing
+    downloads = calib_e === nothing ? (cache_path(e),) : (cache_path(e), cache_path(calib_e))
+    _conversion_is_current(dest, downloads...) && return dest
 
     d = load_mat(download_dataset(e))
-
-    if haskey(e.locator, "calib_data_offset") && !haskey(d, "Calib")
-        calib_e = DatasetEntry(;
-            source = e.source,
-            id = string(e.id, "_calib"),
-            name = string(e.name, " (calibration)"),
-            anatomy = e.anatomy,
-            vendor = e.vendor,
-            field_strength = e.field_strength,
-            trajectory = e.trajectory,
-            receiver_channels = e.receiver_channels,
-            coil_data = e.coil_data,
-            fully_sampled = true,
-            acquisition_dim = e.acquisition_dim,
-            approx_size_bytes = e.locator["calib_size"],
-            url = e.url,
-            locator = Dict{String, Any}(
-                "path" => e.locator["calib_path"],
-                "set" => get(e.locator, "set", nothing),
-                "data_offset" => e.locator["calib_data_offset"],
-                "size" => e.locator["calib_size"],
-                "mat_file" => replace(e.locator["mat_file"], r"_ks\.mat$" => "_calib.mat"),
-            ),
-        )
+    if calib_e !== nothing && !haskey(d, "Calib")
         calib_d = load_mat(download_dataset(calib_e))
         if haskey(calib_d, "Calib")
             d["Calib"] = calib_d["Calib"]

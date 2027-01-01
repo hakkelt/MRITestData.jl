@@ -112,7 +112,7 @@ member — a 32 KiB dictionary snapshot plus the sub-byte bit offset. `src/util/
 (`libz` `ccall` wrappers + `inflatePrime` for the bit offset) then seeds a raw-inflate
 decoder from the nearest checkpoint and decompresses only forward to the member.
 
-- CMRxRecon-300: checkpoints in `data/cmrxrecon300_zran/`, member maps
+- CMRxRecon-300: checkpoints in `data/cmrxrecon300_<set>_index.bin.gz`, member maps
   `data/cmrxrecon300_<set>_map.csv`.
 - fastMRI prostate/breast: checkpoints in `data/fastmri_zran/<archive_stem>.bin.gz`,
   members appended to `data/fastmri_map.csv`.

@@ -61,6 +61,24 @@ end
     end
 end
 
+@testitem "FastMRI: breast subjects are numbered by patient" tags = [] begin
+    using MRITestData
+    breast = filter(e -> e.anatomy === :breast, list_datasets(FASTMRI; offline = true))
+    @test length(breast) == 100
+    @test length(unique(e.subject_id for e in breast)) == 50
+    @test all(e -> parse(Int, e.subject_id) == parse(Int, match(r"breast_(\d+)_\d+$", e.id)[1]), breast)
+end
+
+@testitem "FastMRI: only masked test files are undersampled" tags = [] begin
+    using MRITestData
+    test = filter(
+        e -> e.anatomy in (:knee, :brain) && e.split === :test, list_datasets(FASTMRI; offline = true),
+    )
+    full = filter(e -> startswith(e.id, "multicoil_test_full/"), test)
+    @test length(full) == 558
+    @test all(e -> e.fully_sampled === (e in full), test)
+end
+
 @testitem "FastMRI: source metadata" tags = [] begin
     using MRITestData
     @test MRITestData.source_name(FASTMRI) == "fastmri"
@@ -91,12 +109,15 @@ end
 @testitem "FastMRI: download + load (network)" tags = [:network] begin
     using MRITestData
     using MRIBase
+    using Dates: now, UTC
     # Requires:
     #   1. set_fastmri_urls!(email_text) called previously with valid credentials
     #   2. data/fastmri_map.csv populated by scripts/index_fastmri.jl
     entries = list_datasets(FASTMRI; offline = true)
     if isempty(entries)
         @warn "FastMRI network test skipped: data/fastmri_map.csv is empty (run scripts/index_fastmri.jl first)"
+    elseif something(fastmri_url_expires(), now(UTC)) <= now(UTC)
+        @test_skip "no valid fastMRI download links stored"
     else
         e = first(entries)
         path = download_dataset(e; progress = false)
