@@ -25,7 +25,7 @@ All notable changes to MRITestData.jl are documented here. The format follows
   `run_browser`, the app `mridata-browser` and the query language. `query("anatomy=knee AND R<3")`
   is gone; use keywords and `filter`. MRITestData no longer depends on Tachikoma and Preferences.
 - The indexes for reading CMRxRecon-300 and the prostate and breast data of fastMRI are downloaded on
-  first use. The package is 4 MB instead of 45 MB.
+  first use. The download of the package is 2.6 MB instead of 45 MB.
 - All sources have a catalog table in the same format, `data/<source>.tsv`.
 - **Breaking:** the download path, the Synapse token and the fastMRI links are stored for the user, in
   `~/.config/MRITestData/settings.toml`, which only the user can read, and no longer as plain text in
