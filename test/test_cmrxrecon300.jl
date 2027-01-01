@@ -237,7 +237,7 @@ end
 
 @testitem "CMRxRecon-300 conversion is cached under a versioned name (offline)" begin
     using MRITestData
-    using MRITestData: CACHE_DIR, cache_path, _write_meta, _sha256_hex, _CMRXRECON_ISMRMRD_VERSION
+    using MRITestData: CACHE_DIR, cache_path, _write_meta, _sha256_hex, _ISMRMRD_VERSION
     using MAT
     using MRIBase: ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING
 
@@ -258,7 +258,7 @@ end
             touch(stem * ".h5")            # a conversion cached under an older name is not reused
 
             converted = MRITestData._ismrmrd_path(e.source, e)
-            @test converted == string(stem, "__mrd_v", _CMRXRECON_ISMRMRD_VERSION, ".h5")
+            @test converted == string(stem, "__mrd_v", _ISMRMRD_VERSION, ".h5")
             raw = load_raw(e)
             @test count(p -> p.head.flags & ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING != 0, raw.profiles) == 2 * nt
             @test filesize(stem * ".h5") == 0

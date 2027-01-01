@@ -39,6 +39,12 @@ function _fastmri_parse_header(xml::AbstractString)
         return parse(Int, m.captures[1]), parse(Int, m.captures[2]), parse(Int, m.captures[3])
     end
 
+    function _tag(xml, tag)
+        m = match(Regex("<$tag>\\s*(.*?)\\s*</$tag>", "s"), xml)
+        return m === nothing ? nothing : String(something(m.captures[1]))
+    end
+    _num(::Type{T}, s) where {T} = s === nothing ? nothing : tryparse(T, s)
+
     enc_m = match(r"<encodedSpace>(.*?)</encodedSpace>"s, xml)
     recon_m = match(r"<reconSpace>(.*?)</reconSpace>"s, xml)
 
@@ -54,13 +60,20 @@ function _fastmri_parse_header(xml::AbstractString)
         recon_nx = recon_nx, recon_ny = recon_ny,
         recon_fov_x = recon_fov_x, recon_fov_y = recon_fov_y,
         lim_min = lim_min, lim_max = lim_max, lim_ctr = lim_ctr,
+        vendor = _tag(xml, "systemVendor"), model = _tag(xml, "systemModel"),
+        field_strength = _num(Float64, _tag(xml, "systemFieldStrength_T")),
+        h1_frequency = _num(Int, _tag(xml, "H1resonanceFrequency_Hz")),
     )
 end
 
-# Permute HDF5-read kspace into canonical (nx=kx, ny=ky, nc, nz, nt=1).
+# Permute HDF5-read kspace into canonical (nx=kx, ny=ky, nc, nz, nt).
 # h5py on-disk: multicoil (slice, coil, kx, ky) → Julia (ky, kx, coil, slice) — 4-D.
 #               singlecoil (slice, kx, ky)       → Julia (ky, kx, slice)       — 3-D.
-function _fastmri_canonical_kspace(a::AbstractArray)
+#               prostate (average, slice, coil, kx, ky)  → Julia (ky, kx, coil, slice, average) — 5-D.
+# The last axis of a prostate diffusion file holds images of different b-values and diffusion
+# directions: with `separate_images = true` it is kept as `nt`. In a T2 file it holds
+# averages of one image that sample different lines: they are averaged line by line.
+function _fastmri_canonical_kspace(a::AbstractArray; separate_images::Bool = false)
     if ndims(a) == 4
         p = permutedims(a, (2, 1, 3, 4))   # (kx, ky, coil, slice)
         nx, ny, nc, nz = size(p)
@@ -70,11 +83,14 @@ function _fastmri_canonical_kspace(a::AbstractArray)
         nx, ny, nz = size(p)
         return reshape(p, nx, ny, 1, nz, 1)
     elseif ndims(a) == 5
-        # Prostate data: (kx, ky, coil, slice, averages).
-        # Averages are interleaved shots. Sum them to get the full k-space contrast.
-        p = sum(a, dims = 5)
-        p = permutedims(p, (2, 1, 3, 4, 5)) # (kx, ky, coil, slice, 1)
-        return p
+        # Lazy, because a copy of a diffusion file would take another 5 GB.
+        separate_images && return PermutedDimsArray(a, (2, 1, 3, 4, 5))
+        p = permutedims(dropdims(sum(a; dims = 5); dims = 5), (2, 1, 3, 4))
+        for ky in axes(a, 1)
+            n = count(t -> any(!iszero, @view a[ky, :, :, :, t]), axes(a, 5))
+            n > 1 && (@view(p[:, ky, :, :]) ./= n)
+        end
+        return reshape(p, size(p)..., 1)
     else
         error("expected 3-D (singlecoil), 4-D (multicoil), or 5-D (prostate) fastMRI kspace, got $(ndims(a))-D")
     end
@@ -82,31 +98,39 @@ end
 
 # The breast release ships radial spokes without a stored trajectory, so the acquisition's
 # own golden-angle scheme is reconstructed here: spoke `ky` (1-indexed) is rotated by
-# `(ky - 1) * 111.246°` and sampled uniformly from -0.5 to 0.5 across the readout. This
+# `(ky - 1) * 111.246°`, sampled uniformly from -0.5 to 0.5 across the readout and placed at
+# height `kz`, in cycles per slice. This
 # synthesises k-space coordinates the file omits — it is part of the acquisition, not a
 # reconstruction step.
-function _fastmri_radial_spoke(ky::Int, nx::Int, center::Int)
+function _fastmri_radial_spoke(ky::Int, nx::Int, center::Int, kz::Float32)
     angle = (ky - 1) * 111.246f0 * pi / 180.0f0
     sa, ca = sincos(angle)
-    traj = Matrix{Float32}(undef, 2, nx)
+    traj = Matrix{Float32}(undef, 3, nx)
     for s in 1:nx
         # Position relative to center: s is 1-indexed, center is 0-indexed, so r runs from
         # approximately -0.5 to 0.5.
         r = (s - 1 - center) / Float32(nx)
         traj[1, s] = r * ca
         traj[2, s] = r * sa
+        traj[3, s] = kz
     end
     return traj
 end
 
+# The breast files are stacks of stars: 83 partitions along kz with the center of k-space in
+# the 32nd, zero-filled to 192 slices by the reference reconstruction of the dataset
+# (https://github.com/eddysolo/demo_dce_recon).
+const _FASTMRI_BREAST_KZ_CENTER = 31
+const _FASTMRI_BREAST_SLICES = 192
+
 function _fastmri_ismrmrd_path(e::DatasetEntry)
-    dest = string(first(splitext(cache_path(e))), "__mrd.h5")
+    dest = _converted_path(e)
     _conversion_is_current(dest, cache_path(e)) && return dest
 
     raw = _read_fastmri_layout(download_dataset(e))
     mask_raw = raw.mask
 
-    k = _fastmri_canonical_kspace(raw.kspace)  # (nx, ny, nc, nz, nt=1)
+    k = _fastmri_canonical_kspace(raw.kspace; separate_images = e.contrast === :diffusion)
     nx, ny, nc, nz, nt = size(k)
 
     # Always returns a NamedTuple; every field is `nothing` when the header is absent or
@@ -129,14 +153,6 @@ function _fastmri_ismrmrd_path(e::DatasetEntry)
         Int[ky for ky in 1:ny if any(!iszero, @view k[:, ky, :, :, :])]
     end
 
-    enc_ny_val = something(hdr.enc_ny, ny)
-
-    # FastMRI sometimes stores undersampled data densely (squeezed) in the HDF5 array. If
-    # the encoded space is a whole multiple of the stored line count, scale the step indices
-    # back onto the encoded grid — but only while the scaled extent still fits inside it.
-    multiplier = max(1, round(Int, enc_ny_val / ny))
-    multiplier * ny > enc_ny_val && (multiplier = 1)
-
     # Discard positions outside the valid encoding range.
     valid_ky = filter(acq_ky) do ky
         step = (ky - 1) - offset
@@ -151,11 +167,17 @@ function _fastmri_ismrmrd_path(e::DatasetEntry)
     for t in 1:nt, z in 1:nz, ky in valid_ky
         counter += UInt32(1)
         data = ComplexF32.(@view k[:, ky, :, z, t])  # (nx, nc)
-        traj_mat = is_radial ? _fastmri_radial_spoke(ky, nx, center) : Matrix{Float32}(undef, 0, 0)
+        traj_mat = if is_radial
+            kz = (z - 1 - _FASTMRI_BREAST_KZ_CENTER) / Float32(_FASTMRI_BREAST_SLICES)
+            _fastmri_radial_spoke(ky, nx, center, kz)
+        else
+            Matrix{Float32}(undef, 0, 0)
+        end
         head = _acquisition_header(;
-            nx = nx, nc = nc, step = ((ky - 1) - offset) * multiplier,
-            slice = z - 1, contrast = t - 1, counter = counter,
-            traj_dims = is_radial ? 2 : 0,
+            nx = nx, nc = nc, step = (ky - 1) - offset,
+            step_2 = is_radial ? z - 1 : 0, slice = is_radial ? 0 : z - 1,
+            repetition = t - 1, counter = counter,
+            traj_dims = is_radial ? 3 : 0,
             sample_time_us = is_radial ? 1.0f0 : 0.0f0,
         )
         push!(profiles, Profile(head, traj_mat, data))
@@ -167,29 +189,42 @@ function _fastmri_ismrmrd_path(e::DatasetEntry)
     recon_nx = something(hdr.recon_nx, enc_nx)
     recon_ny = something(hdr.recon_ny, enc_ny)
 
-    if e.trajectory in (:radial, :goldenangle)
+    if is_radial
         # Radial datasets span a circle, so the encoded and recon spaces must be square
         # to prevent squishing the image (e.g. Breast has nx=640 samples, ny=288 spokes,
         # but the FOV should be 640x640).
         enc_ny = enc_nx
         recon_ny = recon_nx
+    elseif enc_ny >= 2ny
+        # Diffusion headers give twice as many encoded lines (300) as the k-space, its encoding
+        # limits and the coil maps of the file have (150). The lines are 1/300 mm apart, so the
+        # encoded field of view is 300 mm: the pixel size of the recon space times 150.
+        enc_ny = ny
     end
 
     enc_fov_x = something(hdr.enc_fov_x, Float64(nx))
-    enc_fov_y = something(hdr.enc_fov_y, Float64(ny))
+    enc_fov_y = something(hdr.enc_fov_y, Float64(enc_ny))
     recon_fov_x = something(hdr.recon_fov_x, enc_fov_x)
     recon_fov_y = something(hdr.recon_fov_y, enc_fov_y)
+    enc_ny == hdr.enc_ny || is_radial || hdr.recon_fov_y === nothing ||
+        (enc_fov_y = recon_fov_y / recon_ny * enc_ny)
+    # Slices, or partitions of the single slab of a stack of stars.
+    nslices, size_z = is_radial ? (1, _FASTMRI_BREAST_SLICES) : (nz, nz)
     params = _ismrmrd_params(;
-        nx = nx, ny = ny, nz = nz, nt = nt, nc = nc,
+        nx = nx, ny = ny, nz = nslices, nt = 1, nc = nc,
         trajectory = string(e.trajectory),
-        enc_size = [enc_nx, enc_ny, nz],
-        recon_size = [recon_nx, recon_ny, nz],
-        enc_fov = [enc_fov_x, enc_fov_y, Float64(nz)],
-        recon_fov = [recon_fov_x, recon_fov_y, Float64(nz)],
-        field_strength_T = Float64(something(e.field_strength, 1.5f0)),
-        enc_lim_1 = MRIBase.Limit(lim_min * multiplier, lim_max * multiplier, lim_ctr * multiplier),
-        slice_center = div(nz - 1, 2),
-        contrast_center = div(nt - 1, 2),
+        enc_size = [enc_nx, enc_ny, size_z],
+        recon_size = [recon_nx, recon_ny, size_z],
+        enc_fov = [enc_fov_x, enc_fov_y, Float64(size_z)],
+        recon_fov = [recon_fov_x, recon_fov_y, Float64(size_z)],
+        nrep = nt,
+        field_strength_T = something(hdr.field_strength, e.field_strength, Some(nothing)),
+        h1_frequency_hz = hdr.h1_frequency,
+        vendor = something(hdr.vendor, _vendor_name(e), Some(nothing)),
+        model = something(hdr.model, e.scanner_model, Some(nothing)),
+        enc_lim_1 = MRIBase.Limit(lim_min, lim_max, lim_ctr),
+        enc_lim_2 = is_radial ? MRIBase.Limit(0, nz - 1, _FASTMRI_BREAST_KZ_CENTER) : MRIBase.Limit(0, 0, 0),
+        slice_center = div(nslices - 1, 2),
     )
     return _write_ismrmrd(dest, params, profiles)
 end

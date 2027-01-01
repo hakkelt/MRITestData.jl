@@ -147,9 +147,9 @@ ISMRMRD file and caches it next to the raw download:
 - k-space whose frames hold consecutive phase-encode ranges of one k-space instead of
   repeating the sampled range (`_cmrxrecon_split_ky_ranges`; some CMRxRecon-300 Cine LAX
   files) is refused with an `ArgumentError`;
-- the converted file is named `<id>__mrd_v<N>.h5`; `_CMRXRECON_ISMRMRD_VERSION` (`N`) is
-  bumped whenever a converter change alters the output, so files cached by an older
-  version are converted again;
+- the converted file is named `<id>__mrd_v<N>.h5`; `_ISMRMRD_VERSION` (`N`), shared by
+  all converters, is increased whenever a change alters their output, so files cached by an
+  older version are converted again;
 - M4Raw and fully-sampled fastMRI use an all-true mask;
 - CMRxRecon ships no FOV — a placeholder (matrix size in mm) is written while the
   encoding/recon matrix reflects the true dimensions.

@@ -281,3 +281,34 @@ end
         end
     end
 end
+
+@testitem "clear_cache leaves files of the user alone (offline)" begin
+    using MRITestData
+    using MRITestData: CACHE_DIR, cache_path, _write_meta, _converted_path
+
+    mktempdir() do tmp
+        old = CACHE_DIR[]
+        CACHE_DIR[] = tmp
+        try
+            e = first(list_datasets(M4RAW; offline = true))
+            path = cache_path(e)
+            mkpath(dirname(path))
+            write(path, "download")
+            _write_meta(e, path, "")
+            own = [path, path * ".meta.toml", _converted_path(e), first(splitext(path)) * "__mrd.h5", path * ".part"]
+            foreach(f -> isfile(f) || write(f, "x"), own)
+            user = [joinpath(tmp, "m4raw", "notes.txt"), joinpath(dirname(path), "my_recon.h5")]
+            foreach(f -> write(f, "mine"), user)
+
+            clear_cache(; source = M4RAW)
+            @test !any(isfile, own)
+            @test all(isfile, user)
+
+            foreach(rm, user)
+            clear_cache()
+            @test !isdir(joinpath(tmp, "m4raw"))
+        finally
+            CACHE_DIR[] = old
+        end
+    end
+end

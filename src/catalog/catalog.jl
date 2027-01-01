@@ -203,6 +203,23 @@ function Base.show(io::IO, e::DatasetEntry)
     return print(io, ")")
 end
 
+# Scanners report the exact field of the magnet (2.89362 T, 1.494 T), which a filter such as
+# `field_strength = 3.0` would miss. Entries hold the nominal value; the exact one goes to
+# `extra["measured_field_strength_tesla"]`.
+function _nominal_field_strength(tesla::Real)::Float64
+    for nominal in (1.5, 3.0, 7.0)
+        isapprox(tesla, nominal; rtol = 0.05) && return nominal
+    end
+    return Float64(tesla)
+end
+
+function _put_measured_field!(extra::Dict{String, Any}, tesla::Union{Real, Nothing})
+    tesla === nothing && return nothing
+    nominal = _nominal_field_strength(tesla)
+    nominal == tesla || (extra["measured_field_strength_tesla"] = Float64(tesla))
+    return nominal
+end
+
 """
     DatasetHandle(entry::DatasetEntry)
 

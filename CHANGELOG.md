@@ -11,7 +11,7 @@ All notable changes to MRITestData.jl are documented here. The format follows
 ### Changed
 
 - CMRxRecon-300 T1/T2 mapping conversions hold the calibration scan once per slice, as contrast
-  0, instead of once per weighting. All CMRxRecon files are converted again on the next load.
+  0, instead of once per weighting.
 - The documentation and `examples/reconstruct_all_types.jl` reconstruct with
   [Ristretto.jl](https://github.com/hakkelt/Ristretto.jl), and need Julia 1.11 or later. The
   usage page also has an example for MRIReco.jl and one for BART. The package itself does not
@@ -19,6 +19,21 @@ All notable changes to MRITestData.jl are documented here. The format follows
 
 ### Fixed
 
+- **fastMRI prostate and breast files were converted wrongly.** The 50 diffusion images of a
+  prostate file, which differ in b-value and direction, were added up; they are now separate
+  repetitions. In prostate T2 files the lines sampled by two averages counted twice; each line is
+  now the mean of its averages. The 83 breast partitions were written as image slices; they are
+  now encoded along kz, with a three-row trajectory.
+- The encoded matrix of prostate diffusion files is 200 × 150, not 200 × 300.
+- Converted files state the vendor, field strength and resonance frequency of the scan.
+  Every file said Siemens and 123.2 MHz, and fastMRI knee and brain files 1.5 T.
+- All converted files are converted again on the next load. `clear_cache` removes the old ones.
+- `field_strength = 3.0` finds the CMRxRecon2024 and mridata.org entries whose scanner reported
+  2.89 T. `field_strength` is the nominal value, and the reported one is in
+  `extra["measured_field_strength_tesla"]`.
+- `clear_cache` deletes only files that the package wrote, not everything in a folder that is
+  named like a source.
+- A download by byte ranges fails with an error if the server sends other bytes than requested.
 - **CMRxRecon-300 downloads are no longer silently corrupted.** The shipped archive indexes
   held a wrong decompression dictionary for many files. 336 of the 2268 `.mat` files (142
   Training, 56 Validation, 138 Test) were extracted with the right size but some wrong bytes.

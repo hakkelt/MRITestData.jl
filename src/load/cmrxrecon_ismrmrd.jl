@@ -225,7 +225,7 @@ end
 # ── Builder + orchestration ─────────────────────────────────────────────────────
 
 """
-    _cmrxrecon_to_ismrmrd(k, mask, dest; fov_x, fov_y, field_strength_T, calib_data) -> dest
+    _cmrxrecon_to_ismrmrd(k, mask, dest; fov_x, fov_y, field_strength_T, vendor, calib_data) -> dest
 
 Build a valid Cartesian ISMRMRD `.h5` at `dest` from a CMRxRecon k-space array `k`
 (`(nx,ny,nc,nz,nt)`, or 4D for BlackBlood) and its `mask`. FOV kwargs (mm) and
@@ -253,7 +253,8 @@ function _cmrxrecon_to_ismrmrd(
         dest::AbstractString;
         fov_x::Union{Float64, Nothing} = nothing,
         fov_y::Union{Float64, Nothing} = nothing,
-        field_strength_T::Float64 = 3.0,
+        field_strength_T::Union{Real, Nothing} = nothing,
+        vendor::Union{AbstractString, Nothing} = nothing,
         calib_data::Union{AbstractArray, Nothing} = nothing,
     )
     k5 = _cmrxrecon_as5d(k)
@@ -312,7 +313,7 @@ function _cmrxrecon_to_ismrmrd(
     ]
     params = _ismrmrd_params(;
         nx = nx, ny = ny, nz = nz, nt = nt, nc = nc,
-        enc_fov = fov, field_strength_T = field_strength_T,
+        enc_fov = fov, field_strength_T = field_strength_T, vendor = vendor,
     )
     return _write_ismrmrd(dest, params, profiles)
 end
@@ -332,10 +333,6 @@ function _cmrxrecon_sampling_mask(k::AbstractArray)
     end
     return mask
 end
-
-# Version of the `.mat` → ISMRMRD conversion, part of the converted file's name so that a
-# converter change which alters the output is not hidden by files an older version cached.
-const _CMRXRECON_ISMRMRD_VERSION = 4
 
 # The paired `_calib.mat` of a CMRxRecon-300 entry, as an entry of its own to download.
 function _cmrxrecon300_calib_entry(e::DatasetEntry)
@@ -369,7 +366,7 @@ end
 # pattern (CMRxRecon-300, which is undersampled); otherwise an all-true mask is used
 # (CMRxRecon2024 FullSample, which is genuinely fully sampled).
 function _cmrxrecon_ismrmrd_path(e::DatasetEntry; derive_mask::Bool = false)
-    dest = string(first(splitext(cache_path(e))), "__mrd_v", _CMRXRECON_ISMRMRD_VERSION, ".h5")
+    dest = _converted_path(e)
     calib_e = haskey(e.locator, "calib_data_offset") ? _cmrxrecon300_calib_entry(e) : nothing
     downloads = calib_e === nothing ? (cache_path(e),) : (cache_path(e), cache_path(calib_e))
     _conversion_is_current(dest, downloads...) && return dest
@@ -386,6 +383,10 @@ function _cmrxrecon_ismrmrd_path(e::DatasetEntry; derive_mask::Bool = false)
     mask = derive_mask ? _cmrxrecon_sampling_mask(k) : trues(size(k, 1), size(k, 2))
     fov_x = get(e.extra, "reconstruction_fov_mm", (nothing, nothing))[1]
     fov_y = get(e.extra, "reconstruction_fov_mm", (nothing, nothing))[2]
-    fs = something(e.field_strength, 3.0)
-    return _cmrxrecon_to_ismrmrd(k, mask, dest; fov_x = fov_x, fov_y = fov_y, field_strength_T = fs, calib_data = calib_data)
+    fs = get(e.extra, "measured_field_strength_tesla", e.field_strength)
+    return _cmrxrecon_to_ismrmrd(
+        k, mask, dest;
+        fov_x = fov_x, fov_y = fov_y, field_strength_T = fs, vendor = _vendor_name(e),
+        calib_data = calib_data,
+    )
 end

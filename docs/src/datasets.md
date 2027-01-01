@@ -100,7 +100,7 @@ Field strength and fully/under-sampled status are also encoded in the file name
 | Anatomy | **heart** (`aorta_*` series: **aorta**), multi-coil, Cartesian |
 | Sampling | **fully sampled** ground truth (the challenge's undersampling masks are applied by you, not shipped) |
 | Trajectory | Cartesian (the `Uniform`/`ktGaussian`/`ktRadial` labels are *sampling masks*, not trajectories) |
-| Vendor / field | Siemens, 3 T (measured per-subject value; nominal 3 T when absent) |
+| Vendor / field | Siemens, `entry.field_strength == 3.0`; the measured value (2.89 T) is in `entry.extra["measured_field_strength_tesla"]` |
 | Coils | **10 virtual channels** (`entry.receiver_channels`, SVD-compressed by the organisers, `entry.coil_data == :derived`); physical element count 30–38 in `entry.extra["multi_coil_elements"]` |
 | File format | MATLAB **v7.3 `.mat`** k-space → converted to cached Cartesian ISMRMRD on first load |
 | Access | **Synapse token + completed challenge registration**; individual `.mat` files fetched by HTTP range from a ~1.2 TB split ZIP |
@@ -345,11 +345,37 @@ the maintainer populates `data/fastmri_map.csv`, `list_datasets(FASTMRI)` is emp
 [fastMRI: form-gated credentials](@ref).
 
 **Array layout.** `kspace` on disk is `(slices, coils, kx, ky)` (multicoil) or
-`(slices, kx, ky)` (knee singlecoil); prostate is 5-D `(slices, coils, kx, ky,
-averages)` and the averages (interleaved shots) are summed. A 1-D `mask` (0/1 over ky)
+`(slices, kx, ky)` (knee singlecoil); prostate is 5-D, with a last axis that
+differs between the two scan types (see below). A 1-D `mask` (0/1 over ky)
 is present for **test-split** data (prospectively undersampled for the challenge) and
 absent for fully-sampled data (train/val and `multicoil_test_full/`); when absent, acquired lines are detected from
 non-zero k-space energy.
+
+**Prostate T2.** The last axis holds three averages: the first and third sample the even
+phase-encode lines, the second the odd ones. The converted file has one k-space, in which each
+line is the mean over the averages that sampled it.
+
+**Prostate diffusion.** The last axis holds 50 echo-planar images of different b-value and
+diffusion direction. They stay separate, numbered by the `repetition` counter (from 0). This
+is the order used by the [reference reconstruction](https://github.com/cai2r/fastMRI_prostate)
+of the dataset, which does not use repetitions 0 and 1:
+
+| Repetitions | b-value (s/mm²) | Direction |
+|---|--:|---|
+| 2, 8, 14, 20 / 3, 9, 15, 21 / 4, 10, 16, 22 | 50 | x / y / z |
+| 5, 11, 17, 23 / 6, 12, 18, 24 / 7, 13, 19, 25 | 1000 | x / y / z |
+| 26, 29, …, 47 / 27, 30, …, 48 / 28, 31, …, 49 | 1000 | x / y / z |
+
+The readouts are stored as acquired: samples taken on the gradient ramps are not regridded and
+the odd–even echo phase is not corrected. The downloaded file has the `phase_correction` and
+`coil_sens_maps` arrays for this. The converted file of one scan is about 2.5 GB.
+
+**Breast.** The data is a stack of stars: 83 partitions along kz, the center of k-space in the
+32nd, each with the same 288 golden-angle spokes. Partitions are numbered by
+`kspace_encode_step_2`, and the trajectory has three rows `(kx, ky, kz)` in cycles per voxel of
+a 640 × 640 × 192 grid. An inverse Fourier transform along kz gives 192 slices that can be
+reconstructed one by one in 2-D. They come in the opposite order to the slices of the reference
+reconstruction stored in the file (`temptv`).
 
 ### Per-anatomy contents (committed map `data/fastmri_map.csv`)
 
@@ -359,10 +385,10 @@ type `T2`/`DIFF` for prostate (→ `entry.contrast`/`entry.sequence`).
 
 | Anatomy | Coil format | Trajectory | Field | Fully sampled | Notes |
 |---|---|---|---|---|---|
-| **knee** | singlecoil **and** multicoil; `entry.receiver_channels` unset (varies per file), `entry.coil_data == :derived` for the emulated singlecoil files | Cartesian | 3 T nominal (exact value in ISMRMRD header) | train/val yes, **test masked** | `entry.contrast == :proton_density`, `entry.orientation == :coronal`, `entry.sequence == "fast spin echo"`, `entry.vendor == :siemens` |
+| **knee** | singlecoil **and** multicoil; `entry.receiver_channels` unset (varies per file), `entry.coil_data == :derived` for the emulated singlecoil files | Cartesian | 1.5 T or 3 T, in the ISMRMRD header (`entry.field_strength` unset) | train/val yes, **test masked** | `entry.contrast == :proton_density`, `entry.orientation == :coronal`, `entry.sequence == "fast spin echo"`, `entry.vendor == :siemens` |
 | **brain** | multicoil | Cartesian | header | train/val and `multicoil_test_full/` yes, **`multicoil_test/` masked** | `entry.orientation == :axial`; `entry.contrast` from the file name (`AXT1`/`AXT1PRE` → `:t1` `contrast_agent=false`, `AXT1POST` → `:t1` `contrast_agent=true`, `AXT2` → `:t2`, `AXFLAIR` → `:fluid_attenuated`) |
 | **prostate** | multicoil | Cartesian | 3 T | **no** (highly accelerated / aliased; `entry.fully_sampled == false` regardless of split) | `entry.contrast`/`entry.sequence`: T2 → `:t2`/`"turbo spin echo"`, DIFF → `:diffusion`/`"echo-planar imaging"` |
-| **breast** | multicoil, `entry.receiver_channels == 16` | **golden-angle radial** (`entry.trajectory == :goldenangle`, `entry.acceleration ≈ 2.8`) | 3 T, `entry.scanner_model == "Siemens MAGNETOM TimTrio"` | **no** | `entry.acquisition_dim == 3`; stored `(slices, coils, kx, ky, 2)` real/imag Float64; large (~4.5 GB per file); `entry.sequence == "radial VIBE (stack-of-stars)"`, `entry.partial_fourier == true` |
+| **breast** | multicoil, `entry.receiver_channels == 16` | **golden-angle radial** (`entry.trajectory == :goldenangle`, `entry.acceleration ≈ 2.8`) | 3 T, `entry.scanner_model == "Siemens MAGNETOM TimTrio"` | **no** | `entry.acquisition_dim == 3`; stored `(partitions, coils, kx, ky, 2)` real/imag Float64; large (~4.5 GB per file); `entry.sequence == "radial VIBE (stack-of-stars)"`, `entry.partial_fourier == true` |
 
 **Test-split sampling.** Knee and brain `test`-split files are prospectively undersampled for
 the challenge (they ship a `mask`), except the brain files of the `multicoil_test_full/`

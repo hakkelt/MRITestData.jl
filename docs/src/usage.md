@@ -449,7 +449,7 @@ and modality. Coil-combined image sizes it gives (`dimnames(img) => size(img)`):
 | M4Raw | `x=256 y=256 z=18` |
 | fastMRI Knee single-coil / multi-coil | `x=640 y=372 z=30` / `x=640 y=322 z=28` |
 | fastMRI Brain | `x=640 y=320 z=16` |
-| fastMRI Prostate T2 / diffusion | `x=640 y=642 z=30` / `x=200 y=300 z=30` — the diffusion EPI keeps ghosts without phase correction |
+| fastMRI Prostate T2 / diffusion | `x=640 y=642 z=30` / `x=200 y=150 z=30` — one of the 50 diffusion images; the diffusion EPI keeps ghosts without phase correction |
 
 Some mridata.org files store k-space lines twice. `AcquisitionInfo` refuses them with an
 `ArgumentError` naming the profiles; remove one copy from `raw.profiles` first.

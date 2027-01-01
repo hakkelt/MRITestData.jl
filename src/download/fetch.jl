@@ -86,13 +86,30 @@ function _download_range(
         on_progress::Union{Nothing, Function} = nothing,
     )::Vector{UInt8}
     buf = IOBuffer()
-    headers = ["Range" => "bytes=$start_byte-$end_byte"]
-    if on_progress === nothing
-        Downloads.download(String(url), buf; headers = headers)
-    else
-        Downloads.download(String(url), buf; headers = headers, progress = on_progress)
-    end
-    return take!(buf)
+    response = Downloads.request(
+        String(url);
+        output = buf, headers = ["Range" => "bytes=$start_byte-$end_byte"], progress = on_progress,
+    )::Downloads.Response
+    bytes = take!(buf)
+    _check_range_response(response, length(bytes), start_byte, end_byte)
+    return bytes
+end
+
+# Throw unless `response` carries the requested bytes. A server that ignores the `Range`
+# header answers 200 with the whole file. Only the end of the file may cut a range short.
+function _check_range_response(response::Downloads.Response, nbytes::Int, start_byte::Int, end_byte::Int)
+    status = response.status
+    200 <= status < 300 || throw(Downloads.RequestError(response.url, 0, "", response))
+    status == 206 || error("the server ignored the byte range of the request (status $status)")
+    i = findfirst(h -> lowercase(first(h)) == "content-range", response.headers)
+    m = i === nothing ? nothing : match(r"^bytes (\d+)-(\d+)/(\d+|\*)$", strip(last(response.headers[i])))
+    m === nothing && error("the server sent a partial response without a valid Content-Range")
+    first_byte, last_byte = parse(Int, something(m[1])), parse(Int, something(m[2]))
+    total = tryparse(Int, something(m[3]))
+    complete = last_byte == end_byte || (total !== nothing && last_byte == total - 1 < end_byte)
+    first_byte == start_byte && complete && nbytes == last_byte - first_byte + 1 ||
+        error("requested bytes $start_byte-$end_byte, received $nbytes bytes of range $first_byte-$last_byte")
+    return nothing
 end
 
 # Parallel chunked download: splits the file into nchunks byte ranges and
