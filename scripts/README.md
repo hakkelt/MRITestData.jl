@@ -1,4 +1,16 @@
-# CMRxRecon2024 Maintainer Scripts
+# Maintainer Scripts
+
+`update_catalogs.jl` updates the tables of OCMR and mridata.org in `data/`. It needs about a
+minute and no account. Run it before a release:
+
+```sh
+julia --project=. scripts/update_catalogs.jl
+```
+
+A scheduled workflow runs the same script and publishes the tables on the `catalog` branch.
+The rest of this file is about the maps of the other sources.
+
+# CMRxRecon2024
 
 These scripts regenerate the committed/runtime data files under `data/` that the
 package reads to fetch CMRxRecon2024 files. You only need them when adding new dataset

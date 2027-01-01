@@ -115,47 +115,58 @@ end
     end
 end
 
-@testitem "index cache fallback (offline)" begin
+@testitem "index: shipped tables are complete (offline)" begin
     using MRITestData
-    using MRITestData: CACHE_DIR, index_path, ensure_index
+    using MRITestData: CACHE_DIR, ensure_index, _bundled_index_path
 
     mktempdir() do tmp
         old = CACHE_DIR[]
         CACHE_DIR[] = tmp
         try
-            # No cached index yet -> age is nothing, offline list still works via the
-            # bundled fallback files.
-            @test index_age_days(OCMR_SOURCE) === nothing
-            @test !isempty(list_datasets(OCMR_SOURCE; offline = true))
-            @test !isempty(list_datasets(MRIDATA; offline = true))
-
-            # ensure_index(offline) returns a usable path without touching the network.
-            p = ensure_index(OCMR_SOURCE; offline = true)
-            @test isfile(p)
+            for (source, n) in (OCMR_SOURCE => 377, MRIDATA => 256)
+                @test ensure_index(source; offline = true) == _bundled_index_path(source)
+                @test index_age_days(source) === nothing
+                entries = list_datasets(source; offline = true)
+                @test length(entries) >= n
+                @test allunique(e.id for e in entries)
+                @test all(e -> something(e.approx_size_bytes, 0) > 0, entries)
+            end
         finally
             CACHE_DIR[] = old
         end
     end
 end
 
-@testitem "fetch_sizes preserves already-sized entries and returns correct shape" begin
+@testitem "index: fetched table replaces the shipped one (offline)" begin
     using MRITestData
+    using MRITestData: CACHE_DIR, INDEX_URL, ensure_index, index_path, _bundled_index_path
 
-    entries = list_datasets(MRIDATA; offline = true)
-    @test !isempty(entries)
+    mktempdir() do tmp
+        old = (CACHE_DIR[], INDEX_URL[])
+        CACHE_DIR[] = joinpath(tmp, "cache")
+        INDEX_URL[] = "file://" * tmp
+        published = joinpath(tmp, basename(_bundled_index_path(OCMR_SOURCE)))
+        header = "file name,scn,smp,ech,dur,viw,sli,fov,sub,,slices,size_bytes\n"
+        try
+            # Nothing is published: the shipped table is used, and the failure is not cached.
+            path = @test_logs (:warn, r"shipped with the package") ensure_index(OCMR_SOURCE)
+            @test path == _bundled_index_path(OCMR_SOURCE)
+            @test index_age_days(OCMR_SOURCE) === nothing
 
-    # Entries without approx_size_bytes stay as-is (no network call for them here —
-    # we just verify the function returns a Vector{DatasetEntry} of the same length
-    # with no error, and that entries already carrying a size are unchanged).
-    pre_sized = filter(e -> e.approx_size_bytes !== nothing, entries)
-    # Run with all entries but block network by picking entries that already have size
-    # (or none at all — the function is safe to call offline, it just returns nothing for unknowns).
-    result = fetch_sizes(pre_sized)
-    @test result isa Vector{DatasetEntry}
-    @test length(result) == length(pre_sized)
-    for (orig, got) in zip(pre_sized, result)
-        @test got.approx_size_bytes === orig.approx_size_bytes
-        @test got.id == orig.id
+            write(published, header * "fs_9001_3T.h5,30pris,fs,asy,shr,lax,ind,noa,vol,,1,123\n")
+            e = only(list_datasets(OCMR_SOURCE))
+            @test (e.id, e.approx_size_bytes) == ("fs_9001_3T", 123)
+            @test index_age_days(OCMR_SOURCE) < 1
+
+            # An unusable table does not replace the one fetched before.
+            write(published, header)
+            path = @test_logs (:warn, r"fetched earlier") refresh_index(OCMR_SOURCE)
+            @test path == index_path(OCMR_SOURCE)
+            @test only(list_datasets(OCMR_SOURCE; offline = true)).id == "fs_9001_3T"
+            @test readdir(dirname(path)) == ["ocmr.csv", "ocmr.index_meta.toml"]
+        finally
+            CACHE_DIR[], INDEX_URL[] = old
+        end
     end
 end
 
@@ -260,24 +271,20 @@ end
     end
 end
 
-@testitem "refresh_index no-arg returns one path per source" begin
+@testitem "refresh_index no-arg returns one path per source (offline)" begin
     using MRITestData
-    using MRITestData: CACHE_DIR
+    using MRITestData: CACHE_DIR, INDEX_URL
 
-    # The no-arg refresh_index must return a collection with one entry per source.
-    # We don't actually hit the network here — we only verify the shape of the return
-    # value, which is independent of whether the fetches succeed or fail (failures fall
-    # back to the bundled index and return a valid path).
     mktempdir() do tmp
-        old = CACHE_DIR[]
+        old = (CACHE_DIR[], INDEX_URL[])
         CACHE_DIR[] = tmp
+        INDEX_URL[] = "file://" * joinpath(tmp, "missing")
         try
-            paths = refresh_index(; progress = false)
-            @test paths isa AbstractVector
+            paths = refresh_index()
             @test length(paths) == length(list_sources())
             @test all(isfile, paths)
         finally
-            CACHE_DIR[] = old
+            CACHE_DIR[], INDEX_URL[] = old
         end
     end
 end

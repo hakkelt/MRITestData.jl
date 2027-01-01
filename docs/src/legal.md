@@ -25,10 +25,12 @@ or publishing results derived from the data.
 
 ## mridata.org
 
-Datasets on [mridata.org](https://mridata.org) are contributed by many groups and
-**each dataset may carry its own license and citation/attribution requirements**.
+The content of [mridata.org](http://mridata.org) is licensed under
+[CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) **except where otherwise
+noted**: attribution is required and commercial use is not allowed. Datasets are contributed
+by many groups, and each may have its own citation requirements.
 Check the dataset's page on mridata.org for its specific terms and the publication
-it should be attributed to. Do not assume a uniform license across datasets.
+it should be attributed to.
 
 ## OCMR
 
@@ -148,6 +150,14 @@ Key obligations:
 
 Compliance with the Dataset Agreement is your responsibility. The MRITestData.jl
 maintainers cannot grant rights to the fastMRI data.
+
+## Catalog tables
+
+The package contains and publishes tables with metadata of the datasets (file names, sizes,
+scan parameters), not the datasets themselves. The tables of mridata.org and OCMR are derived
+from content of these providers and stay under their terms. They are not covered by the MIT
+license. See
+[`data/README.md`](https://github.com/hakkelt/MRITestData.jl/blob/master/data/README.md).
 
 ## Your responsibilities
 

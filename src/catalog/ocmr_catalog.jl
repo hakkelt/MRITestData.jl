@@ -1,9 +1,8 @@
-# OCMR catalog. Entries come from OCMR's authoritative attributes CSV, fetched and
-# cached by the index layer (see index_cache.jl) with the committed CSV as the
-# offline fallback.
+# OCMR catalog. Entries come from OCMR's attributes CSV with a column for the file size
+# appended by `scripts/update_catalogs.jl`. See index_cache.jl for where the file comes from.
 #
 # OCMR serves ISMRMRD .h5 cardiac data from an S3 bucket. The real CSV schema is
-#   file name,scn,smp,ech,dur,viw,sli,fov,sub,,slices
+#   file name,scn,smp,ech,dur,viw,sli,fov,sub,,slices,size_bytes
 # The columns are short codes (see the decode tables below). Field strength and
 # fully/under-sampled are *also* encoded in the file name, e.g. "fs_0001_1_5T.h5"
 # (fully sampled, 1.5 T), "us_0014_3T.h5" (undersampled, 3 T) — used as a fallback
@@ -15,7 +14,6 @@
 """Base URL pattern for OCMR downloads (ISMRMRD `.h5` by file name)."""
 ocmr_url(name::AbstractString) = "https://ocmr.s3.amazonaws.com/data/$(name)"
 
-# Committed fallback shipped with the package.
 const _BUNDLED_OCMR_CSV = normpath(joinpath(@__DIR__, "..", "..", "data", "ocmr_attributes.csv"))
 _bundled_index_path(::OCMR) = _BUNDLED_OCMR_CSV
 
@@ -121,6 +119,7 @@ function _ocmr_entry(row, col)
         num_slices=slices,
         trajectory=:cartesian,
         fully_sampled=fully,
+        approx_size_bytes=_csv_cell_int(row, col, "size_bytes"),
         url=ocmr_url(fname),
         extra=extra,
     )
@@ -129,10 +128,10 @@ end
 _ocmr_entries(path::AbstractString) =
     _parse_offset_map(path, _ocmr_entry; key_column="file name")
 
-function _catalog_entries(s::OCMR; offline::Bool=false)
-    entries = _cached_index_entries(ensure_index(s; offline=offline), _ocmr_entries)
-    return merge_sizes(entries, s)
-end
+_parse_index(::OCMR, path) = _ocmr_entries(path)
+
+_catalog_entries(s::OCMR; offline::Bool=false) =
+    _cached_index_entries(ensure_index(s; offline=offline), _ocmr_entries)
 
 extra_schema(::OCMR) = Dict(
     "file_name" => "the .h5 file name in the OCMR S3 bucket",

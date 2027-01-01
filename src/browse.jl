@@ -5,11 +5,11 @@
 
 using Tachikoma:
     Tachikoma, Block, Buffer, Frame, GraphicsRegion, KeyEvent, Model, MouseEvent, PagedDataTable,
-    PixelSnapshot, Rect, Span, StatusBar, TaskEvent, TaskQueue, TextInput, app, bottom, center,
+    PixelSnapshot, Rect, Span, StatusBar, TextInput, app, bottom, center,
     col_right, handle_key!, handle_mouse!, inner, mouse_left, mouse_press, pdt_set_provider!,
-    record_app, render, right, set_char!, set_string!, set_text!, spawn_task!, text, tstyle
+    record_app, render, right, set_char!, set_string!, set_text!, text, tstyle
 using Tachikoma.Paged:
-    ColumnFilter, InMemoryPagedProvider, PageRequest, PagedColumn, fetch_page, pdt_fetch!
+    InMemoryPagedProvider, PagedColumn, pdt_fetch!
 
 # ── Column definitions ────────────────────────────────────────────────────────
 #
@@ -36,10 +36,8 @@ const _COLUMNS = PagedColumn[
     PagedColumn("Size"; align = col_right, format = _fmt_size, col_type = :numeric),
 ]
 
-# The index column carries the entry index; the size column is refreshed in place as
-# background prefetches land, so both are looked up by name rather than hard-coded.
+# The index column carries the entry index.
 const _INDEX_COL = findfirst(c -> c.name == "#", _COLUMNS)::Int
-const _SIZE_COL = findfirst(c -> c.name == "Size", _COLUMNS)::Int
 
 # ✓ when the file is already in the Scratch cache — a local check, no network, and the
 # single highest-value column for day-to-day use. Guarded because the precompile workload
@@ -108,8 +106,8 @@ end
 
 Build an `InMemoryPagedProvider` over `entries[indices]` (`indices` are positions into
 `entries`, not a re-numbered 1:n range — the `"#"` column keeps carrying the *global*
-index so [`_selected_entry`](@ref) and the size-prefetch machinery keep mapping back into
-`entries` correctly after a query narrows the row set), optionally projected down to the
+index so [`_selected_entry`](@ref) keeps mapping back into `entries` after a query narrows
+the row set), optionally projected down to the
 column names in `visible` (`nothing` = every column). `"#"` is always kept regardless of
 `visible`, and always stays column 1.
 """
@@ -132,27 +130,6 @@ function _build_provider(
         end
     end
     return InMemoryPagedProvider(columns, data), columns
-end
-
-# A page request for an arbitrary page of `pdt`, carrying its current sort, filters and
-# search so a fetched page matches what the user would see on scrolling there.
-function _page_request(pdt::PagedDataTable, page::Int)
-    return PageRequest(
-        page, pdt.page_size, pdt.sort_col, pdt.sort_dir,
-        Dict{Int, ColumnFilter}(k => v for (k, v) in pdt.filters if !isempty(v.value)),
-        pdt.search_query,
-    )
-end
-
-_max_page(pdt::PagedDataTable) = max(1, cld(pdt.total_count, pdt.page_size))
-
-# Entry indices carried by the index column of a fetched/displayed page, dropping any row
-# whose index is not a valid position in `entries`.
-function _row_entry_indices(rows, total::Int)
-    return Int[
-        row[_INDEX_COL] for row in rows
-            if row[_INDEX_COL] isa Integer && 1 <= row[_INDEX_COL] <= total
-    ]
 end
 
 # ── Model ─────────────────────────────────────────────────────────────────────
@@ -180,11 +157,6 @@ mutable struct BrowserModel <: Model
     const entries::Vector{DatasetEntry}
     const pdt::PagedDataTable
     columns::Vector{PagedColumn}  # base columns, plus this session's source-adaptive ones
-    size_col::Union{Nothing, Int}      # position of "Size" in `columns`; nothing when hidden
-    # local-row-index (into `pdt.provider.data`) for each global `entries` index currently
-    # shown — recomputed by `_rebuild_provider!` whenever the query/column selection
-    # changes, so the size-prefetch patch (below) can still find the right provider row.
-    row_index_of::Dict{Int, Int}
     stage::Symbol
     selected::Union{Nothing, DatasetEntry}
     const path_input::TextInput
@@ -192,10 +164,6 @@ mutable struct BrowserModel <: Model
     quit::Bool
     # Why the loop exited: `nothing` for a plain quit, a request to act on otherwise.
     request::Union{Nothing, DownloadRequest}
-    # background size-fetching
-    const tq::TaskQueue
-    last_prefetch_page::Int      # page number for which we last fired a prefetch
-    prefetch_generation::Int     # incremented each time we fire; used to discard stale results
     # expression query overlay (`/`)
     active_query::String                       # applied query text; "" = none
     active_query_indices::Union{Nothing, Vector{Int}}  # matching global `entries` indices
@@ -233,24 +201,16 @@ function BrowserModel(
     )
     provider, columns = _build_provider(entries; visible = visible_columns)
     pdt = PagedDataTable(provider; page_size = 20, page_sizes = Int[20, 30, 50, 100])
-    tq = TaskQueue()
-    size_col = findfirst(c -> c.name == "Size", columns)
-    row_index_of = Dict{Int, Int}(i => i for i in 1:length(entries))
     return BrowserModel(
         entries,
         pdt,
         columns,
-        size_col,
-        row_index_of,
         :browse,
         nothing,
         TextInput(; label = "Path: ", focused = true),
         TextInput(; label = "Token: ", focused = true),
         false,
         nothing,
-        tq,
-        0,
-        0,
         "",
         nothing,
         TextInput(; label = "Search: ", focused = true),
@@ -308,8 +268,6 @@ function _rebuild_provider!(m::BrowserModel)
         length(columns) == length(m.pdt.columns) &&
         all(((a, b),) -> a.name == b.name, zip(columns, m.pdt.columns))
     m.columns = columns
-    m.size_col = findfirst(c -> c.name == "Size", columns)
-    m.row_index_of = Dict{Int, Int}(gi => li for (li, gi) in enumerate(indices))
     if same_columns
         m.pdt.provider = provider
         m.pdt.columns = columns
@@ -318,8 +276,6 @@ function _rebuild_provider!(m::BrowserModel)
     else
         pdt_set_provider!(m.pdt, provider)
     end
-    m.last_prefetch_page = 0
-    m.prefetch_generation += 1
     return nothing
 end
 
@@ -357,7 +313,6 @@ _needs_synapse_token(e::DatasetEntry) =
 _needs_synapse_token(::Nothing) = false
 
 Tachikoma.should_quit(m::BrowserModel) = m.quit
-Tachikoma.task_queue(m::BrowserModel) = m.tq
 
 # Leave the event loop, optionally with work for `run_browser` to do once the terminal is
 # released. Both exits go through here so "quit" and "quit in order to download" are
@@ -378,64 +333,6 @@ function _selected_entry(m::BrowserModel)
     return m.entries[idx]
 end
 
-# ── Size prefetch ──────────────────────────────────────────────────────────────
-
-# Entry indices for the window of pages to prefetch: the visible page plus one page on
-# each side. The provider is sorted/filtered, so a raw slice of `m.entries` around the
-# current page would name entries the user will never scroll to; the adjacent pages are
-# fetched through the provider instead, with the table's current sort, filters and search,
-# so they are exactly the rows a page up/down would show.
-#
-# `fetch_page` re-filters and re-sorts the whole catalog, so this runs only on a page
-# change (see `_maybe_prefetch!`), never per frame.
-function _prefetch_indices(m::BrowserModel)
-    pdt = m.pdt
-    total = length(m.entries)
-    total == 0 && return Int[]
-
-    indices = _row_entry_indices(pdt.rows, total)
-    last_page = _max_page(pdt)
-    for page in (pdt.page - 1, pdt.page + 1)
-        (page < 1 || page > last_page || page == pdt.page) && continue
-        result = fetch_page(pdt.provider, _page_request(pdt, page))
-        append!(indices, _row_entry_indices(result.rows, total))
-    end
-    return unique!(indices)
-end
-
-# Fire a background fetch_sizes task for the current page window.
-function _fire_prefetch!(m::BrowserModel)
-    indices = _prefetch_indices(m)
-    isempty(indices) && return
-    # Only fetch entries that still lack a size.
-    to_fetch = [m.entries[i] for i in indices if m.entries[i].approx_size_bytes === nothing]
-    isempty(to_fetch) && return
-    gen = m.prefetch_generation
-    fetch_indices = indices
-    return spawn_task!(m.tq, :size_prefetch) do
-        sized = fetch_sizes(to_fetch)
-        # Build a map uuid→size for the fetched entries
-        sizes = Dict{String, Int}()
-        for e in sized
-            e.approx_size_bytes === nothing && continue
-            sizes[e.id] = e.approx_size_bytes
-        end
-        (gen, fetch_indices, sizes)
-    end
-end
-
-# Called from pre_render! each frame; detects page changes and triggers prefetch.
-function _maybe_prefetch!(m::BrowserModel)
-    m.stage === :browse || return
-    pdt = m.pdt
-    pdt.page == m.last_prefetch_page && return
-    m.last_prefetch_page = pdt.page
-    m.prefetch_generation += 1
-    return _fire_prefetch!(m)
-end
-
-Tachikoma.pre_render!(m::BrowserModel) = _maybe_prefetch!(m)
-
 # ── Event handling ────────────────────────────────────────────────────────────
 
 function Tachikoma.update!(m::BrowserModel, evt::KeyEvent)
@@ -453,42 +350,6 @@ function Tachikoma.update!(m::BrowserModel, evt::MouseEvent)
     m.stage === :browse && handle_mouse!(m.pdt, evt)
     return nothing
 end
-
-# Handle size-prefetch results arriving from the background TaskQueue.
-function Tachikoma.update!(m::BrowserModel, evt::TaskEvent{Tuple{Int, Vector{Int}, Dict{String, Int}}})
-    evt.id === :size_prefetch || return
-    gen, fetch_indices, sizes = evt.value
-    gen == m.prefetch_generation || return   # stale result from an old page
-    isempty(sizes) && return
-
-    # Only the Size column changes, so it's patched in place via `row_index_of` (the
-    # provider may show a query-filtered subset of `m.entries`, in a different row count
-    # and order). Replacing the provider would re-box every cell of every column and reset
-    # page/sort/filter/search, which would then have to be saved and restored around it.
-    # `m.size_col` is `nothing` when the Size column is currently hidden — `m.entries` is
-    # still updated below so a re-shown Size column picks up the fetched value later.
-    size_column = m.size_col === nothing ? nothing : m.pdt.provider.data[m.size_col]
-    changed = false
-    for i in fetch_indices
-        (i < 1 || i > length(m.entries)) && continue
-        e = m.entries[i]
-        e.approx_size_bytes === nothing || continue
-        sz = get(sizes, e.id, nothing)
-        sz === nothing && continue
-        m.entries[i] = _with_size(e, sz)
-        if size_column !== nothing
-            li = get(m.row_index_of, i, nothing)
-            li === nothing || (size_column[li] = sz)
-        end
-        changed = true
-    end
-
-    changed && pdt_fetch!(m.pdt)   # re-derive the visible rows from the patched column
-    return nothing
-end
-
-# Fallback handler for other TaskEvent types (e.g. errors from the fetch task).
-Tachikoma.update!(m::BrowserModel, ::TaskEvent) = nothing
 
 function _update_browse!(m::BrowserModel, evt::KeyEvent)
     pdt = m.pdt
@@ -973,10 +834,6 @@ After selecting a dataset you are asked to confirm (`y`/`n`) and to choose a
 destination path. The default is `<current directory>/<id>.h5`; press Enter to
 accept it. CMRxRecon downloads need a Synapse access token; if none is
 configured you are prompted for one (saved to `LocalPreferences.toml` for reuse).
-
-Dataset sizes (the Size column) are fetched in the background via HTTP HEAD
-requests as you browse. Sizes for the current page and the adjacent pages are
-prefetched automatically; previously fetched sizes are reused.
 
 Returns the path of the downloaded file, or `nothing` if you quit without downloading.
 A failed download is reported and then rethrown, so the cause reaches the REPL.

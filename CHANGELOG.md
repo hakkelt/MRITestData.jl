@@ -6,6 +6,26 @@ All notable changes to MRITestData.jl are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The package ships with the complete tables of OCMR and mridata.org (377 and 256 datasets, all
+  with file sizes), so `offline = true` finds the same datasets as with a network. Newer tables
+  are published weekly on the `catalog` branch of the repository, and the package fetches them
+  from there. It no longer collects metadata from the two providers on the user's machine.
+- The values that were entered by hand for three mridata.org datasets are gone: sizes are the real
+  ones, and `name` is the id, as for every other dataset of the site. `extra["downloads"]` is no
+  longer recorded.
+
+### Removed
+
+- **Breaking:** `fetch_sizes`, `sizes_path`, `read_sizes`, `write_sizes`, and the keywords
+  `progress` and `fetch_sizes` of `refresh_index`. Every entry has its size from the start.
+
+### Fixed
+
+- `run_browser(offline = true)` makes no network requests.
+- Browsing no longer raises the public download counters of mridata.org, which count size requests.
+
 ## [0.1.3]
 
 ### Changed

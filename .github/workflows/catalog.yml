@@ -1,0 +1,57 @@
+name: Catalog
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+concurrency:
+  group: catalog
+jobs:
+  publish:
+    name: Publish the OCMR and mridata.org tables
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: write # needed to re-enable this workflow
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1'
+      - uses: julia-actions/cache@v3
+      - uses: julia-actions/julia-buildpkg@v1
+      # The package reads v1/ of this branch: see `INDEX_URL` in src/catalog/index_cache.jl.
+      - name: Check out the catalog branch
+        id: catalog
+        run: |
+          if git ls-remote --exit-code origin refs/heads/catalog; then
+            git fetch origin catalog
+            git worktree add -B catalog ../catalog FETCH_HEAD
+          else
+            git worktree add --orphan -b catalog ../catalog
+            mkdir -p ../catalog/v1
+            cp data/ocmr_attributes.csv data/mridata_index.toml ../catalog/v1/
+          fi
+          cp data/README.md ../catalog/README.md
+      - name: Update the tables
+        run: julia --color=yes --project=. scripts/update_catalogs.jl ../catalog/v1
+      # Runs after a failed update too: the table of the other provider may be new.
+      - name: Push
+        if: ${{ !cancelled() && steps.catalog.outcome == 'success' }}
+        run: |
+          git -C ../catalog add --all
+          if git -C ../catalog diff --cached --quiet; then
+            echo "The tables are up to date."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git -C ../catalog commit -m "Update catalog tables"
+            git push origin catalog
+          fi
+      # GitHub disables scheduled workflows after 60 days without activity in the repository.
+      # Enabling the workflow restarts that period.
+      - name: Keep the schedule enabled
+        if: always()
+        run: gh workflow enable catalog.yml

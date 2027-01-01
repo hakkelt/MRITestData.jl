@@ -66,10 +66,8 @@ end
     using MRITestData
     using MRITestData: _mridata_entries, _cmrx300_entries, _cmrx300_map_path, _BUNDLED_MRIDATA_INDEX
 
-    # Two sources build their entries by grouping rows in a Dict — mridata merges the
-    # scrape with the curated overlay, CMRxRecon-300 pairs each `_ks` member with its
-    # `_calib` — so without an explicit sort their order would follow Dict iteration and
-    # differ between sessions. Both sort by id before returning, which is what makes
+    # The mridata.org table is written from a Dict, and CMRxRecon-300 groups rows in one to
+    # pair each `_ks` member with its `_calib`. Both need an explicit sort by id, which makes
     # `first(entries)` in tests, docs and the browser reproducible.
     #
     # The parsers are called directly (twice) rather than through `list_datasets`, whose

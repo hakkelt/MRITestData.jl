@@ -2,9 +2,7 @@
     using MRITestData
 
     # The regression net for the committed maps: a typo in a map value would already fail
-    # at parse time (DatasetEntry's inner constructor validates), but this test also checks
-    # the *live* mridata.org scrape path if it happens to succeed offline (it won't; this
-    # runs offline = true everywhere, so only the bundled fallback is exercised).
+    # at parse time (DatasetEntry's inner constructor validates), and this test names it.
     for s in list_sources()
         es = list_datasets(s; offline = true)
         for e in es

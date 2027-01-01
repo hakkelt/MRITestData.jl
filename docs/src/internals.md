@@ -157,19 +157,29 @@ ISMRMRD file and caches it next to the raw download:
 `MRITestData.load_mat` returns the raw MATLAB arrays (`Dict`) for the CMRxRecon sources
 if you want to bypass the conversion.
 
-## Static vs live indexes
+## Dataset indexes
 
 `_is_static_index(source)` marks the sources whose catalog ships with the package
 (CMRxRecon2024, CMRxRecon-300, USC Speech, M4Raw, fastMRI). For those `ensure_index`
 returns the bundled path directly — nothing is fetched, cached or aged out, and
-`refresh_index` is a no-op that still reports the path. Only `OCMR` and `MridataOrg`
-define `_index_source_url` / `_fetch_index`:
+`refresh_index` is a no-op that still reports the path.
 
-- OCMR — the authoritative `ocmr_data_attributes.csv` from OCMR's S3 bucket.
-- mridata.org — scraped from `mridata.org/list` (no JSON API exists). The committed
-  `data/mridata_index.toml` is the offline fallback: a successful scrape supplies the
-  catalog and any committed field is merged on top of it per entry; the file is used on
-  its own only when the scrape fails entirely.
+The tables of `OCMR` and `MridataOrg` ship with the package too, and are also published
+between releases. `scripts/update_catalogs.jl` writes them, with the size of every file:
+
+- OCMR — its `ocmr_data_attributes.csv`, with a size column added.
+- mridata.org — collected from the pages of `mridata.org/list` (no JSON API exists).
+
+The workflow `catalog.yml` runs the script every week and pushes the tables to `v1/` on the
+`catalog` branch, where `ensure_index` fetches them. A table stays as it
+was, and the workflow fails, if a request fails, if the number of datasets differs from the one
+that mridata.org states, or if the package cannot read the result. The other table is still
+updated. Sizes are read from the storage server of mridata.org, because the site counts every
+request to a download address, `HEAD` too, as a download. `v1` is the version of the table format. A change that
+older package versions cannot read needs a new folder.
+
+Before a release, run `julia --project=. scripts/update_catalogs.jl` to update the copies in
+`data/`.
 
 A new map-backed source needs only `_bundled_index_path`, `_is_static_index`, its
 row→entry parser, and a `_catalog_entries` that calls `_cached_index_entries`.
@@ -182,6 +192,7 @@ They are needed only when adding a dataset version or when an upstream archive c
 
 | Script | Produces | Needs |
 |---|---|---|
+| `update_catalogs.jl` | `data/ocmr_attributes.csv`, `data/mridata_index.toml` | — |
 | `list_cmrxrecon2024_parts.jl` | `data/cmrxrecon2024*_parts.toml` | Synapse token |
 | `generate_cmrxrecon2024_map.jl` | `data/cmrxrecon2024_map.csv` | archive fragments on disk |
 | `index_cmrxrecon300.jl` | `data/cmrxrecon300_*_map.csv` + zran checkpoints | Synapse token |

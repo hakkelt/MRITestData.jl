@@ -96,7 +96,6 @@ end
 
     m = BrowserModel(ocmr_only)
     @test m.columns == cols
-    @test m.size_col == findfirst(c -> c.name == "Size", cols)
 
     # A multi-source session (or one with no highlights, e.g. CMRxRecon-300) keeps the
     # base 14 columns — no highlight leaks in from a source not actually present.
@@ -184,44 +183,6 @@ end
         _update_token!(m, KeyEvent(:escape))      # Esc: back to confirm, no set_synapse_token!
         @test m.stage == :confirm
     end
-end
-
-@testitem "browse: size prefetch covers the adjacent pages of the current view" begin
-    using MRITestData
-    using MRITestData: BrowserModel, _prefetch_indices, _COLUMNS, DatasetEntry
-    using Tachikoma.Paged: pdt_fetch!, sort_desc
-
-    # 55 entries over pages of 20: page 2 must prefetch pages 1..3, and those indices must
-    # be the ones the provider would actually display — not a raw slice of `entries`,
-    # which diverges as soon as a sort or filter is active.
-    entries = [
-        DatasetEntry(;
-                source = OCMR_SOURCE, id = "e$(lpad(i, 2, '0'))", name = "Entry $i",
-                anatomy = :heart, url = "",
-            ) for i in 1:55
-    ]
-    m = BrowserModel(entries)
-    m.pdt.page = 2
-    pdt_fetch!(m.pdt)
-
-    got = sort(_prefetch_indices(m))
-    @test got == collect(1:55)   # pages 1..3 of 20, clamped to the 55 rows
-
-    # Sort descending by ID: the window must follow the sorted view, so page 2's
-    # neighbourhood is now the *last* 55 entries in reverse.
-    m.pdt.sort_col = findfirst(c -> c.name == "ID", _COLUMNS)
-    m.pdt.sort_dir = sort_desc
-    pdt_fetch!(m.pdt)
-    sorted_ids = _prefetch_indices(m)
-    @test length(sorted_ids) == 55        # 3 pages of 20, clamped to the 55 rows
-    @test sort(sorted_ids) == collect(1:55)
-
-    # With a filter narrowing the view to a single page, only those rows are prefetched.
-    m.pdt.sort_col = 0
-    m.pdt.search_query = "e01"
-    m.pdt.page = 1
-    pdt_fetch!(m.pdt)
-    @test _prefetch_indices(m) == [1]
 end
 
 @testitem "browse: quitting records why" begin

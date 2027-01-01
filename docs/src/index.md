@@ -66,7 +66,7 @@ reconstruction package.
 ```julia
 using MRITestData
 
-# Discover (the dataset index self-updates from upstream; offline-safe)
+# Discover (works without a network)
 entries = list_datasets(OCMR_SOURCE; fully_sampled = true)
 
 # Pick where downloads go (once per machine; persisted). Required before any download.

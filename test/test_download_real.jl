@@ -10,11 +10,11 @@
         old = MRITestData.CACHE_DIR[]
         MRITestData.CACHE_DIR[] = tmp
         try
-            # Refresh the OCMR index from S3, then pick the relatively-smallest
+            # Fetch the published OCMR index, then pick the relatively-smallest
             # candidate: a fully-sampled, single-slice file. Try candidates in order
             # until one loads without error (some files have non-standard XML headers
             # that MRIFiles cannot parse).
-            refresh_index(OCMR_SOURCE; progress = false)
+            refresh_index(OCMR_SOURCE)
             @test index_age_days(OCMR_SOURCE) !== nothing
 
             candidates = filter(
@@ -48,34 +48,30 @@
     end
 end
 
-@testitem "mridata: download + load (2D curated entry)" tags = [:network] begin
+@testitem "mridata: download + load (smallest 2D entry)" tags = [:network] begin
     using MRITestData
 
     mktempdir() do tmp
         old = MRITestData.CACHE_DIR[]
         MRITestData.CACHE_DIR[] = tmp
         try
-            # The live-scraped index carries no size/dimensionality metadata.
-            # Curated entries (bundled TOML, merged in by list_datasets) carry
-            # approx_size_bytes and acquisition_dim. Prefer non-3D curated entries sorted by
-            # size.
-            # Retry downloads on timeout (mridata.org is sometimes unstable) and
-            # skip on any recon failure.
+            # Smallest files first, 2D before 3D. Retry downloads on timeout (mridata.org is
+            # sometimes unstable) and skip on any recon failure.
             entries = list_datasets(MRIDATA)
             @test !isempty(entries)
 
-            curated_2d = filter(
+            entries_2d = filter(
                 e -> e.approx_size_bytes !== nothing && e.acquisition_dim == 2,
                 entries,
             )
-            curated_3d = filter(
+            entries_3d = filter(
                 e -> e.approx_size_bytes !== nothing && e.acquisition_dim == 3,
                 entries,
             )
             # Try 2D first, then 3D, both sorted smallest-first.
             candidates = vcat(
-                sort(curated_2d; by = e -> e.approx_size_bytes),
-                sort(curated_3d; by = e -> e.approx_size_bytes),
+                sort(entries_2d; by = e -> e.approx_size_bytes),
+                sort(entries_3d; by = e -> e.approx_size_bytes),
             )
             @test !isempty(candidates)
 
@@ -154,37 +150,5 @@ end
         single_bytes = read(single_dest)
         @test length(par_bytes) == nbytes
         @test par_bytes == single_bytes
-    end
-end
-
-@testitem "fetch_sizes fills approx_size_bytes for OCMR entries" tags = [:network] begin
-    using MRITestData
-
-    entries = list_datasets(OCMR_SOURCE; offline = true)
-    # Pick a small subset to avoid too many HEAD requests in CI
-    subset = first(entries, 3)
-    result = fetch_sizes(subset)
-    @test result isa Vector{DatasetEntry}
-    @test length(result) == length(subset)
-    # OCMR S3 serves Accept-Ranges: bytes so all three should be sized
-    @test all(e -> e.approx_size_bytes !== nothing && e.approx_size_bytes > 0, result)
-end
-
-@testitem "refresh_index fetch_sizes populates approx_size_bytes" tags = [:network] begin
-    using MRITestData
-
-    mktempdir() do tmp
-        old = MRITestData.CACHE_DIR[]
-        MRITestData.CACHE_DIR[] = tmp
-        try
-            refresh_index(MRIDATA; progress = false, fetch_sizes = true)
-            entries = list_datasets(MRIDATA)
-            @test !isempty(entries)
-            sized = filter(e -> e.approx_size_bytes !== nothing, entries)
-            @test !isempty(sized)
-            @test all(e -> e.approx_size_bytes > 0, sized)
-        finally
-            MRITestData.CACHE_DIR[] = old
-        end
     end
 end

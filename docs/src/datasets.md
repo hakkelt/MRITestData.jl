@@ -9,9 +9,8 @@ For the download/credential workflow and the reconstruction pipeline see [Usage]
 for licensing see [Licensing & legal](@ref).
 
 !!! note "Where the numbers come from"
-    `MRIDATA` and `OCMR_SOURCE` are backed by a **self-updating upstream index** — the
-    live catalog is larger than the committed offline fallback, and counts drift as the
-    upstreams grow. The other five sources (`CMRXRECON2024`, `CMRXRECON300`, `USC_SPEECH`,
+    The tables of `MRIDATA` and `OCMR_SOURCE` are **updated between package releases**, so
+    their counts change as the providers add data. The other five sources (`CMRXRECON2024`, `CMRXRECON300`, `USC_SPEECH`,
     `M4RAW`, `FASTMRI`) are backed by **static committed offset maps** (`data/*_map.csv`),
     so the file counts below are exact for the shipped package.
 
@@ -41,13 +40,12 @@ profiles plus the scanner's XML header (encoding/recon matrix, FOV, TE/TR, recei
 channel count, …). The 3-D FSE knee volumes are the workhorse: a single fully-sampled
 Cartesian volume, typically 8–15 coils, tens of phase-encode partitions.
 
-**Metadata.** The live scrape of `mridata.org/list` carries per-card fields — vendor,
+**Metadata.** The table is collected from `mridata.org/list` and has vendor,
 field strength, channel count (→ `entry.receiver_channels`), matrix size
-(→ `entry.acquisition_dim`), plus TE/TR, institution, protocol, download count under
+(→ `entry.acquisition_dim`) and file size, plus TE/TR, institution and protocol under
 `entry.extra`. mridata.org's own anatomy labels go well beyond this package's curated
 DICOM Body Part Examined subset (hip, shoulder, spine, phantom scans, …); anything not
-recognised becomes `entry.anatomy == :other`. The committed `data/mridata_index.toml` is
-the offline fallback used only when the scrape fails entirely.
+recognised becomes `entry.anatomy == :other`.
 
 Any mridata UUID can also be passed to [`dataset`](@ref) directly — a minimal entry is
 synthesised from the UUID.

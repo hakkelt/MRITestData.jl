@@ -168,28 +168,22 @@ With `~/.julia/bin` on your `PATH`:
 
 ```sh
 mridata-browser                     # browse every source
-mridata-browser --offline           # bundled index, no network
+mridata-browser --offline           # no network
 mridata-browser --source ocmr       # one source (repeatable; names match `source_name`)
 ```
 
-## The self-updating index
+## The dataset index
 
-`MRIDATA` and `OCMR_SOURCE` are backed by an **index** fetched from upstream and cached
-in a scratchspace:
-
-- **OCMR** — the authoritative `ocmr_data_attributes.csv` from OCMR's S3 bucket.
-- **mridata.org** — scraped from `mridata.org/list` (the site has no JSON API).
-
-The index is downloaded on first use, then refreshed automatically once older than
-[`MRITestData.INDEX_TTL_DAYS`](@ref) (default 30 days). On any network failure the
-bundled index that ships with the package is used instead, so discovery always works
-offline. The other five sources ship a **static** committed index and behave identically
-online and offline (`refresh_index` is a no-op that reports the path).
+The package ships with the tables of all sources, so discovery works without a network. The
+tables of `MRIDATA` and `OCMR_SOURCE` are also updated between package releases. The latest
+version is fetched on first use and again once older than
+[`MRITestData.INDEX_TTL_DAYS`](@ref) (default 30 days). If that fails, the package warns and
+uses the copy fetched earlier or the one that it ships with.
 
 ```julia
-refresh_index(OCMR_SOURCE)     # force a refresh now
+refresh_index(OCMR_SOURCE)     # fetch the latest table now
 refresh_index()                # every source
-index_age_days(OCMR_SOURCE)    # nothing if never fetched (bundled fallback in use)
+index_age_days(OCMR_SOURCE)    # nothing if never fetched (shipped table in use)
 
 list_datasets(OCMR_SOURCE; offline = true)   # skip the network entirely
 

@@ -66,7 +66,7 @@ UNDERSAMPLING_PATTERNS
 ORIENTATIONS
 ```
 
-## Dataset index (self-updating)
+## Dataset index
 
 ```@docs
 refresh_index
@@ -86,15 +86,6 @@ copy_dataset
 cache_path
 is_cached
 clear_cache
-```
-
-## Dataset sizes
-
-```@docs
-fetch_sizes
-sizes_path
-read_sizes
-write_sizes
 ```
 
 ## Loading

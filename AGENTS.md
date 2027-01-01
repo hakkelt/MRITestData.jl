@@ -31,16 +31,15 @@ the `[workspace] projects = ["test"]` layout, never editing `Manifest.toml`,
 ## Architecture (read this first)
 
 - **Catalog** (`src/catalog/`): `DatasetEntry`/`DatasetHandle`, `list_datasets`,
-  `dataset`. Entries come from a **self-updating index** (`index_cache.jl`):
-  - OCMR — the authoritative CSV at `ocmr.s3.amazonaws.com/ocmr_data_attributes.csv`.
-  - mridata.org — scraped from `mridata.org/list` (no JSON API exists).
-  - The index is cached in the Scratch space, refreshed after `INDEX_TTL_DAYS`
-    (default 30) or via `refresh_index`. On any network failure it falls back to the
-    committed files in `data/` (`ocmr_attributes.csv`, `mridata_index.toml`). The
-    committed mridata TOML is a **curated overlay**: a successful scrape supplies the
-    bulk metadata, then the committed TOML is merged on top per-field (curated values
-    win, e.g. hand-filled `approx_size_bytes`). It is used **verbatim only** when the
-    live scrape fails entirely (`_catalog_entries(::MridataOrg)`).
+  `dataset`. Entries come from an **index** (`index_cache.jl`): tables in `data/` that ship
+  with the package. Those of OCMR and mridata.org (`ocmr_attributes.csv`,
+  `mridata_index.toml`) are also published between releases on the `catalog` branch, by
+  `.github/workflows/catalog.yml`, which runs `scripts/update_catalogs.jl` (the mridata.org
+  scraper; no JSON API exists). The package fetches them into the Scratch space on first use,
+  after `INDEX_TTL_DAYS` (default 30), and on `refresh_index`. Any failure falls back to the
+  copy fetched before, then to `data/`. The package itself does not contact the providers for
+  metadata. Table format changes need a new `_INDEX_FORMAT`, because released versions keep
+  reading the old folder.
 - **Download/cache** (`src/download/`): `download_dataset` → Scratch cache, with
   `.part`→atomic-rename, SHA-256 sidecars, and a `ProgressMeter` bar (opt out with
   `progress=false`). `_download_with_progress` is the shared primitive. CMRxRecon2024
@@ -56,7 +55,7 @@ the `[workspace] projects = ["test"]` layout, never editing `Manifest.toml`,
   sources whose catalog ships with the package (CMRxRecon2024, CMRxRecon-300, USC Speech,
   M4Raw, fastMRI). For those `ensure_index` returns `_bundled_index_path(source)` directly
   — nothing is fetched, cached, or aged out, and `refresh_index` is a no-op that still
-  reports the path. Only OCMR and mridata.org define `_index_source_url`/`_fetch_index`.
+  reports the path. Only OCMR and mridata.org define `_parse_index`, which checks a fetched table.
   A new map-backed source therefore needs only `_bundled_index_path`, `_is_static_index`,
   its row→entry parser, and a `_catalog_entries` that calls `_cached_index_entries` (which
   memoises parsed entries per `(path, mtime, size)`). Sources that cannot serve an id

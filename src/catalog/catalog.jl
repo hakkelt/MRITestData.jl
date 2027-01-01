@@ -342,17 +342,13 @@ than each source spelling out its own.
 _can_synthesize(::AbstractSource) = false
 
 # Return a copy of `e` with the named fields replaced. `DatasetEntry` is immutable, so
-# any post-hoc patch (size discovery, calibration-entry derivation) has to rebuild the
+# any post-hoc patch (calibration-entry derivation) has to rebuild the
 # entry; building over `fieldnames` keeps a new field from being silently dropped by a
 # hand-transcribed call site.
 function _with(e::DatasetEntry; kwargs...)
     vals = (f in keys(kwargs) ? kwargs[f] : getfield(e, f) for f in fieldnames(DatasetEntry))
     return DatasetEntry(vals...)
 end
-
-# `fetch_sizes`/`merge_sizes` only ever patch the size, so keep the old name as a thin
-# wrapper — it reads better at those call sites than a bare `_with`.
-_with_size(e::DatasetEntry, sz::Union{Int,Nothing}) = _with(e; approx_size_bytes=sz)
 
 # ── Shared offset-map CSV cell readers ────────────────────────────────────────────
 # The map-backed sources read `readdlm`-parsed rows whose cells arrive as Int, Float64 or

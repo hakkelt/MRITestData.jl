@@ -85,9 +85,9 @@ larger than the guard.
 
 ### A download or index refresh fails with a network error
 
-Discovery is offline-safe: on any network failure the **bundled index** that ships with
-the package is used, with a `@warn`, not an exception. Force fully-offline behaviour
-with `offline = true`:
+Discovery works without a network: if the latest index cannot be fetched, the package warns
+and uses the copy fetched earlier or the one that it ships with. `offline = true` skips the
+attempt:
 
 ```julia
 list_datasets(OCMR_SOURCE; offline = true)
@@ -142,9 +142,9 @@ nothing)` returns exactly the entries where it is unknown. Pass `missing` (or om
 keyword) to not filter on it. Some fields (coil counts for OCMR) become known only after
 `load_raw` reads the file.
 
-### The live catalog has more datasets than the offline one
+### A new dataset of mridata.org or OCMR is missing
 
-`MRIDATA` and `OCMR_SOURCE` self-update from upstream; the committed bundled index is a
-smaller fallback. The other five sources ship a static committed map and are identical
-online and offline. `refresh_index()` forces an update; `index_age_days(src)` reports
-staleness.
+The tables of `MRIDATA` and `OCMR_SOURCE` are collected once a week, and the package fetches
+them again after 30 days. `refresh_index()` fetches the latest ones now, and
+`index_age_days(src)` tells how old yours are. The other five sources change only with a
+package release.

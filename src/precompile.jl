@@ -97,12 +97,12 @@
     ]
 
     # BrowserModel construction (covers _build_provider → InMemoryPagedProvider,
-    # PagedDataTable, TaskQueue, TextInput).
+    # PagedDataTable, TextInput).
     _pc_model = BrowserModel(_pc_entries)
 
     # Run a two-frame headless app loop via record_app. This exercises the
     # Base.invokelatest paths inside the Tachikoma event loop (view, pre_render!,
-    # update!, should_quit, task_queue) that direct method calls cannot reach.
+    # update!, should_quit) that direct method calls cannot reach.
     # A quit KeyEvent on frame 1 stops the loop immediately after one render.
     _pc_tach = tempname() * ".tach"
     try
@@ -175,17 +175,6 @@
     _pc_model.selected = _pc_entries[1]
     Tachikoma.update!(_pc_model, KeyEvent('q'))
     _pc_model.quit = false
-
-    # TaskEvent fallback handler (no-op path).
-    _pc_model.quit = false
-    _pc_model.stage = :browse
-    Tachikoma.update!(_pc_model, TaskEvent(:other, nothing))
-
-    # Size-prefetch TaskEvent (the typed path used by _fire_prefetch!).
-    Tachikoma.update!(
-        _pc_model,
-        TaskEvent(:size_prefetch, (0, Int[1], Dict{String, Int}("pc_entry_1" => 512))),
-    )
 
     # Helper formatting used in _entry_row / _COLUMNS format callbacks.
     _ = _fmt_b0(3.0)

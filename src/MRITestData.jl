@@ -75,8 +75,8 @@ const CACHE_DIR = Ref{String}("")
 """
     MRITestData.INDEX_TTL_DAYS
 
-`Ref{Int}` holding how many days a cached dataset index stays fresh before it is
-refetched from upstream. Defaults to `30`. Set `MRITestData.INDEX_TTL_DAYS[] = n`
+`Ref{Int}` holding how many days a fetched dataset index stays fresh before it is
+fetched again. Defaults to `30`. Set `MRITestData.INDEX_TTL_DAYS[] = n`
 to change the refresh period. Use [`MRITestData.set_refresh_period!`](@ref) to
 persist the value across sessions.
 """
@@ -150,8 +150,7 @@ export CONTRASTS, TRAJECTORIES, ANATOMIES, CARDIAC_SYNC, FAT_SUPPRESSION, ECHO_T
     COIL_DATA, SPLITS, COHORTS, UNDERSAMPLING_PATTERNS, ORIENTATIONS
 export extra_schema
 export download_dataset, copy_dataset, cache_path, is_cached, clear_cache
-export fetch_sizes
-export refresh_index, index_path, index_age_days, sizes_path, read_sizes, write_sizes
+export refresh_index, index_path, index_age_days
 export load_raw
 export run_browser
 export dismiss_terms_notice!, enable_terms_notice!
