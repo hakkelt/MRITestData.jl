@@ -128,7 +128,7 @@ end
 
 @testitem "FastMRI: prostate and breast conversion (offline)" tags = [] begin
     using MRITestData
-    using MRITestData: CACHE_DIR, cache_path, _write_meta
+    using MRITestData: CACHE_DIR, cache_path
     const HDF5 = MRITestData.HDF5
 
     function header(; enc, recon, limits)
@@ -151,8 +151,7 @@ end
             h["kspace"] = kspace
             xml === nothing || (h["ismrmrd_header"] = xml)
         end
-        _write_meta(e, path, "")
-        return load_raw(e)
+        return load_ismrmrd(e)
     end
     entries = list_datasets(FASTMRI; offline = true)
     find_entry(pred) = entries[findfirst(pred, entries)]
@@ -233,10 +232,10 @@ end
         @test_skip "no valid fastMRI download links stored"
     else
         e = first(entries)
-        path = download_dataset(e; progress = false)
+        path = download_original(e; progress = false)
         @test isfile(path)
         @test filesize(path) > 0
-        raw = load_raw(e)
+        raw = load_ismrmrd(e)
         @test raw isa MRIBase.RawAcquisitionData
         @test length(raw.profiles) > 0
     end

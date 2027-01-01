@@ -8,7 +8,7 @@
 # stimulus and repetition parsed from the member path. The runtime uses this to pull and
 # (if needed) inflate one `.h5` with HTTP range requests instead of downloading the whole
 # archive. The extracted file is already MRD/ISMRMRD, so it loads through the default
-# `load_raw` path with no conversion.
+# `load_ismrmrd` path with no conversion.
 #
 # Map CSV schema:
 #   path, start_off, end_off, lfh_size, compressed_size, uncompressed_size, compression,

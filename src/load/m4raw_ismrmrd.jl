@@ -1,5 +1,5 @@
 # Convert an M4Raw fastMRI-layout `.h5` member into a valid Cartesian ISMRMRD `.h5`, so
-# M4Raw entries flow through the same `load_raw` pipeline as every other source. Each
+# M4Raw entries flow through the same `load_ismrmrd` pipeline as every other source. Each
 # downloaded member holds three HDF5 datasets (fastMRI convention):
 #   • `kspace`             — complex k-space, on-disk shape (slices, coils, freq, phase)
 #   • `reconstruction_rss` — per-repetition RSS magnitude image (ground truth; unused here)
@@ -21,14 +21,8 @@ function _m4raw_canonical_kspace(a::AbstractArray)
     return reshape(p, nx, ny, nc, nz, 1)
 end
 
-# Resolve (building + caching if needed) the ISMRMRD `.h5` for an M4Raw entry. The
-# converted file lives next to the downloaded fastMRI file (see `_converted_path`).
-function _m4raw_ismrmrd_path(e::DatasetEntry)
-    dest = _converted_path(e)
-    _conversion_is_current(dest, cache_path(e)) && return dest
-
-    src = download_dataset(e)
-    k = _m4raw_canonical_kspace(_read_fastmri_layout(src).kspace)
+function _convert(::M4Raw, e::DatasetEntry, original::AbstractString, dest::AbstractString)
+    k = _m4raw_canonical_kspace(_read_fastmri_layout(original).kspace)
     mask = trues(size(k, 1), size(k, 2))
     return _cmrxrecon_to_ismrmrd(
         k, mask, dest; field_strength_T = e.field_strength, vendor = _vendor_name(e),

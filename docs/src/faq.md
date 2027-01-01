@@ -80,7 +80,7 @@ huge archive sizes below are the *upstream* totals, not what lands on your disk.
 | `M4RAW` | several multi-GB ZIPs | 5–40 MB per `.h5` | Zenodo, no account |
 | `FASTMRI` | ~60–250 GB per anatomy archive | 0.05–4.5 GB per `.h5` (breast largest) | form-gated signed URLs |
 
-`download_dataset(entry; max_bytes = 2_000_000_000)` aborts before pulling a file
+`download_original(entry; max_bytes = 2_000_000_000)` aborts before pulling a file
 larger than the guard.
 
 ### A download or index refresh fails with a network error
@@ -112,7 +112,7 @@ available for coil-sensitivity estimation.
 
 ### The image looks stretched in one direction
 
-`load_raw` uses the ISMRMRD `encodedSize` and does **not** auto-crop to `reconSize`, so
+`load_ismrmrd` uses the ISMRMRD `encodedSize` and does **not** auto-crop to `reconSize`, so
 readout oversampling (commonly 2×) and partial-Fourier dimensions are preserved. Crop
 the readout axis yourself (`m[nx÷4+1 : 3nx÷4, :]`) or resize to `raw.params["reconSize"]`.
 
@@ -127,10 +127,10 @@ stores in the third trajectory row. Nothing in the file separates the frames, be
 
 The USC exporter also leaves the receiver dwell time unset (`sample_time_us = 0` in every
 profile header), which on its own makes building the trajectory fail with
-`ArgumentError: range step cannot be zero`. `load_raw` repairs it, deriving the dwell time
+`ArgumentError: range step cannot be zero`. `load_ismrmrd` repairs it, deriving the dwell time
 from the sequence's `trajectoryDescription` — 4 µs for the 2drt spirals, 2520 µs of readout
 over 630 samples. If you read such a file with `MRIFiles` directly instead, set
-`profile.head.sample_time_us` yourself.
+`profile.head.sample_time_us` yourself, or read the repaired copy at `ismrmrd_file(entry)`.
 
 ## Catalog
 
@@ -140,7 +140,7 @@ The source does not publish it. `nothing` is the honest value, and it is treated
 *value to match* in filters, not a wildcard — `list_datasets(src; receiver_channels =
 nothing)` returns exactly the entries where it is unknown. Pass `missing` (or omit the
 keyword) to not filter on it. Some fields (coil counts for OCMR) become known only after
-`load_raw` reads the file.
+`load_ismrmrd` reads the file.
 
 ### A new dataset of mridata.org or OCMR is missing
 

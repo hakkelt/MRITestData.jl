@@ -1,4 +1,4 @@
-@testitem "load: load_raw round-trips ISMRMRD" setup = [Fixtures] begin
+@testitem "load: load_ismrmrd round-trips ISMRMRD" setup = [Fixtures] begin
     using MRITestData
     using MRIBase: RawAcquisitionData
 
@@ -8,7 +8,7 @@
     mktempdir() do tmp
         @testset "cartesian (fully sampled)" begin
             f = write_cartesian_fixture(joinpath(tmp, "cart_full.h5"); nx = 16, ny = 16, ncoil = 2)
-            raw = load_raw(f)
+            raw = load_ismrmrd(f)
 
             @test raw isa RawAcquisitionData
             @test lowercase(get(raw.params, "trajectory", "")) == "cartesian"
@@ -21,7 +21,7 @@
 
         @testset "cartesian (undersampled)" begin
             f = write_cartesian_fixture(joinpath(tmp, "cart_us.h5"); nx = 16, ny = 16, ncoil = 2, accel = 2)
-            raw = load_raw(f)
+            raw = load_ismrmrd(f)
 
             ky = acquired_ky(raw)
             # accel = 2 -> only half the lines carry data
@@ -31,7 +31,7 @@
 
         @testset "radial (non-cartesian)" begin
             f = write_radial_fixture(joinpath(tmp, "radial.h5"); nspokes = 16, nsamp = 32, ncoil = 2)
-            raw = load_raw(f)
+            raw = load_ismrmrd(f)
 
             @test !isempty(raw.profiles)
             # per-profile trajectory coordinates are recorded (2D radial)
@@ -39,10 +39,10 @@
             @test size(raw.profiles[1].data, 2) == 2
         end
 
-        @testset "load_raw from a DatasetEntry path and with filters" begin
+        @testset "load_ismrmrd from a DatasetEntry path and with filters" begin
             f = write_cartesian_fixture(joinpath(tmp, "cart2.h5"))
-            @test load_raw(f) isa RawAcquisitionData
-            @test load_raw(f; slice = 1) isa RawAcquisitionData
+            @test load_ismrmrd(f) isa RawAcquisitionData
+            @test load_ismrmrd(f; slice = 1) isa RawAcquisitionData
         end
     end
 end
@@ -65,7 +65,7 @@ end
                 joinpath(tmp, "zero_dwell.h5"); nsamp = 32,
                 sample_time_us = 0, trajectory_description = usc_description()
             )
-            raw = load_raw(f)
+            raw = load_ismrmrd(f)
 
             @test all(p -> p.head.sample_time_us == 2.0f0, raw.profiles)
             # The point of the repair: a zero dwell time makes this throw
@@ -81,7 +81,7 @@ end
                 joinpath(tmp, "sampling_only.h5"); nsamp = 32,
                 sample_time_us = 0, trajectory_description = desc
             )
-            @test all(p -> p.head.sample_time_us == 2.0f0, load_raw(f).profiles)
+            @test all(p -> p.head.sample_time_us == 2.0f0, load_ismrmrd(f).profiles)
         end
 
         @testset "an implausible dwell time is rejected" begin
@@ -91,23 +91,21 @@ end
                 joinpath(tmp, "implausible.h5"); nsamp = 32, sample_time_us = 0,
                 trajectory_description = Dict{String, Any}("identifier" => "x", "readTime_us" => 0.001)
             )
-            raw = @test_logs (:warn, r"records no dwell time") load_raw(f)
+            raw = @test_logs (:warn, r"records no dwell time") load_ismrmrd(f)
             @test all(p -> iszero(p.head.sample_time_us), raw.profiles)
         end
 
         @testset "no description: the zeros stay, and Cartesian data is left silent" begin
             f = write_radial_fixture(joinpath(tmp, "no_desc.h5"); sample_time_us = 0)
-            raw = @test_logs (:warn, r"records no dwell time") load_raw(f)
+            raw = @test_logs (:warn, r"records no dwell time") load_ismrmrd(f)
             @test all(p -> iszero(p.head.sample_time_us), raw.profiles)
 
             # The Cartesian branch of `MRIBase.trajectory` ignores the sample times, so a
             # zero dwell time there is harmless and must not warn.
             c = write_cartesian_fixture(joinpath(tmp, "cart_zero_dwell.h5"))
-            raw = load_raw(c)
-            for p in raw.profiles
-                p.head.sample_time_us = 0.0f0
-            end
-            @test_logs MRITestData._fix_zero_sample_time!(raw)
+            raw = load_ismrmrd(c)
+            times = zeros(Float32, length(raw.profiles))
+            @test @test_logs(MRITestData._dwell_times(raw.params, times, fill(16, length(times)))) === nothing
         end
 
         @testset "an existing dwell time is left alone" begin
@@ -115,7 +113,7 @@ end
                 joinpath(tmp, "has_dwell.h5"); nsamp = 32,
                 sample_time_us = 5, trajectory_description = usc_description()
             )
-            @test all(p -> p.head.sample_time_us == 5.0f0, load_raw(f).profiles)
+            @test all(p -> p.head.sample_time_us == 5.0f0, load_ismrmrd(f).profiles)
         end
     end
 end

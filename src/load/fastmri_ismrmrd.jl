@@ -123,11 +123,8 @@ end
 const _FASTMRI_BREAST_KZ_CENTER = 31
 const _FASTMRI_BREAST_SLICES = 192
 
-function _fastmri_ismrmrd_path(e::DatasetEntry)
-    dest = _converted_path(e)
-    _conversion_is_current(dest, cache_path(e)) && return dest
-
-    raw = _read_fastmri_layout(download_dataset(e))
+function _convert(::FastMRI, e::DatasetEntry, original::AbstractString, dest::AbstractString)
+    raw = _read_fastmri_layout(original)
     mask_raw = raw.mask
 
     k = _fastmri_canonical_kspace(raw.kspace; separate_images = e.contrast === :diffusion)

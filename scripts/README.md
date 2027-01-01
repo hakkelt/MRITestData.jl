@@ -64,7 +64,7 @@ offset-map generators (`generate_cmrxrecon2024_map.jl`, `generate_m4raw_map.jl`,
 ZIP-backed source by writing its reader, not another directory walker.
 
 The two `*_parts.toml` entity-ID maps are required at runtime by
-`download_dataset(CMRXRECON2024, …)`. The training map is committed; regenerate either
+`download_original(CMRXRECON2024, …)`. The training map is committed; regenerate either
 when Synapse entity IDs change.
 
 ---

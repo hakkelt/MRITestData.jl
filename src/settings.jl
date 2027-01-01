@@ -101,7 +101,7 @@ function _require_download_path()
           MRITestData.set_download_path!(:cache)                # use the package Scratch cache
 
         The choice is persisted across sessions. Alternatively pass `path=` to
-        `download_dataset` for a one-off destination without setting a default.
+        `download_original` for a one-off destination without setting a default.
         """,
     )
 end
@@ -113,9 +113,9 @@ end
 Choose where downloaded datasets (and their cached ISMRMRD conversions) are stored, and
 persist the choice in `LocalPreferences.toml`.
 
-Until this is called **all downloads are refused** — [`download_dataset`](@ref),
-[`copy_dataset`](@ref) and an entry-based [`load_raw`](@ref) throw with instructions.
-(Passing `path=` to `download_dataset` is the one-off exception.)
+Until this is called, nothing is downloaded: [`download_original`](@ref),
+[`ismrmrd_file`](@ref) and [`load_ismrmrd`](@ref) of an entry throw with instructions. Only
+`download_original(entry; path)` works without it.
 
 - `set_download_path!(dir)` uses `dir` (created if missing) as the cache root.
 - `set_download_path!(:cache)` uses the package's per-user Scratch space — the original
@@ -177,7 +177,7 @@ end
 Persistently store a Synapse Personal Access Token used to download the Synapse-hosted
 sources, [`CMRXRECON2024`](@ref) and [`CMRXRECON300`](@ref). The token is saved in
 `LocalPreferences.toml` and survives across sessions. It is read by
-[`download_dataset`](@ref) for both CMRxRecon sources (the `SYNAPSE_AUTH_TOKEN`
+[`download_original`](@ref) for both CMRxRecon sources (the `SYNAPSE_AUTH_TOKEN`
 environment variable takes precedence if set).
 
 CMRxRecon-300 is CC-BY and only needs a free Synapse account. CMRxRecon2024

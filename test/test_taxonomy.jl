@@ -44,7 +44,7 @@ end
     # Fields that are transport/identity, not imaging metadata, and so are neither DICOM-
     # anchored nor a documented "extension" (that list is only for imaging concepts DICOM
     # could plausibly cover but doesn't).
-    non_imaging = Set([:source, :id, :approx_size_bytes, :sha256, :location, :calibration, :extra])
+    non_imaging = Set([:source, :id, :approx_size_bytes, :location, :calibration, :extra])
     for f in fieldnames(DatasetEntry)
         f in non_imaging && continue
         has_tag = dicom_tag(f) !== nothing

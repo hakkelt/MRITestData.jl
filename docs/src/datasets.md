@@ -16,7 +16,7 @@ for licensing see [Licensing & legal](@ref).
 
 Every source is normalised to a
 [`RawAcquisitionData`](https://magneticresonanceimaging.github.io/MRIReco.jl/latest/acquisitionData/#Raw-Data)
-by [`load_raw`](@ref).
+by [`load_ismrmrd`](@ref).
 The temporal / parametric axis (cine frames, mapping weightings, …) is always mapped to
 ISMRMRD **contrasts**; the slice axis to ISMRMRD **slices**; `repetition` stays 0 unless
 noted.
@@ -168,7 +168,7 @@ for the Training subjects.)
 | File format | MATLAB **v7.3 `.mat`** (variable `Recon_ks` for imaging, `Calib` for ACS) → converted to cached Cartesian ISMRMRD on first load |
 | Access | **free Synapse account** (no challenge registration); split `.tar.gz` archives, one continuous gzip stream, random-access via a committed **zran** checkpoint index |
 
-**Reconstruction implication.** `load_raw` reads the true acquired-line pattern from the
+**Reconstruction implication.** `load_ismrmrd` reads the true acquired-line pattern from the
 zero-fill pattern of `Recon_ks`, so the resulting `RawAcquisitionData` is correctly
 marked undersampled. A plain inverse FFT **aliases**; an artifact-free image needs
 parallel imaging (ESPIRiT / CG-SENSE) using the paired ACS, which is written into the same
@@ -185,7 +185,7 @@ imaging data's (matched by energy profile), on the same steps as imaging lines, 
 those profiles before building an `AcquisitionData` from the imaging data.
 
 **Cine LAX files that cannot be loaded.** In 38 of the 264 Cine LAX files the last axis holds 4
-or 5 consecutive phase-encode ranges of one k-space instead of frames. `load_raw` refuses them
+or 5 consecutive phase-encode ranges of one k-space instead of frames. `load_ismrmrd` refuses them
 with an `ArgumentError`:
 
 - `TrainingSet`: P003, P021, P022, P026, P027, P040, P044, P049, P051, P059, P073, P085,

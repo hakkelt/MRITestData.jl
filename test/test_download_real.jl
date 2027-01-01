@@ -26,13 +26,13 @@
             raw = nothing
             chosen = nothing
             for e in candidates
-                path = download_dataset(e; progress = false)
+                path = download_original(e; progress = false)
                 @test isfile(path)
                 @test filesize(path) > 0
                 @test is_cached(e)
-                @test download_dataset(e; progress = false) == path   # cached, same path
+                @test download_original(e; progress = false) == path   # cached, same path
                 try
-                    raw = load_raw(path)
+                    raw = load_ismrmrd(path)
                     chosen = e
                     break
                 catch err
@@ -79,14 +79,14 @@ end
             chosen = nothing
             for e in candidates
                 path = try
-                    download_dataset(e; progress = false)
+                    download_original(e; progress = false)
                 catch err
                     msg = sprint(showerror, err)
                     if occursin("timed out", msg)
                         @warn "mridata.org timed out downloading $(e.id); retrying in 10 s"
                         sleep(10)
                         try
-                            download_dataset(e; progress = false)
+                            download_original(e; progress = false)
                         catch err2
                             if occursin("timed out", sprint(showerror, err2))
                                 @warn "mridata.org still unreachable; skipping download test"
@@ -101,7 +101,7 @@ end
                 @test isfile(path)
                 @test filesize(path) > 0
                 try
-                    raw = load_raw(path)
+                    raw = load_ismrmrd(path)
                     chosen = e
                     break
                 catch err

@@ -1,27 +1,14 @@
-# Thin wrappers over the MRIFiles ISMRMRD readers. The heavy lifting
-# (HDF5 + XML parsing, profile placement, trajectory assembly) lives in those
-# packages; we only re-export it under convenient names.
+# ISMRMRD files of catalog entries, and reading them with MRIFiles.
+#
+# Two defects of the providers' files are repaired:
+# - MRIFiles reads `<waveformName>` as a number, and fails on the names in OCMR files ("ECG").
+#   The `<waveformInformation>` blocks are left out of the header.
+# - USC Speech files have no dwell time, see `_dwell_times`.
 
-# MRIFiles.GeneralParameters parses `<waveformName>` as Float64 (bug: it's a
-# String in cardiac OCMR files, e.g. "ECG"). Strip waveformInformation blocks
-# from the cached HDF5 file before MRIFiles reads it — done in-place once so
-# subsequent loads are free.
-function _patch_ismrmrd_if_needed!(path::AbstractString)
-    # `h[name]` is typed `Union{Dataset,Datatype,Group}`; `/dataset/xml` is always a
-    # Dataset. Assert it so `read` resolves to `read(::Dataset)` (also keeps JET happy).
-    xml = HDF5.h5open(path) do h
-        read(h["/dataset/xml"]::HDF5.Dataset)[1]::String
-    end
-    occursin("<waveformInformation>", xml) || return nothing
-    patched = replace(xml, r"<waveformInformation>.*?</waveformInformation>"s => "")
-    _modify_cached(path) do
-        HDF5.h5open(path, "r+") do h
-            HDF5.delete_object(h, "/dataset/xml")
-            h["/dataset/xml"] = [patched]
-        end
-    end
-    return nothing
-end
+const _WAVEFORM_INFORMATION = r"<waveformInformation>.*?</waveformInformation>"s
+
+# Read an ISMRMRD file with MRIFiles. `kwargs` select the profiles.
+_read_ismrmrd(path::AbstractString; kwargs...) = RawAcquisitionData(ISMRMRDFile(path); kwargs...)
 
 # Plausible receiver dwell times, in microseconds: 0.1 µs is a 10 MHz receiver, 1 ms a 1 kHz
 # one. A value derived from the header outside this range means the header was misread, not
@@ -30,7 +17,7 @@ const _DWELL_TIME_US_RANGE = (0.1, 1000.0)
 
 # `trajectoryDescription` keys carrying the readout duration and the sampling interval, in
 # the spellings this catalog has to read. `simplingTime_ns` is the USC Speech exporter's own
-# spelling of "sampling time"; the `_ns` suffixes are wrong (see `_fix_zero_sample_time!`).
+# spelling of "sampling time"; the `_ns` suffixes are wrong (see `_dwell_times`).
 const _READ_TIME_KEYS = ("readTime_ns", "readTime_us", "readTime")
 const _SAMPLING_TIME_KEYS = ("simplingTime_ns", "samplingTime_ns", "samplingTime_us", "samplingTime")
 
@@ -64,83 +51,146 @@ function _header_dwell_time_us(params::AbstractDict, nsamples::Integer)
     return lo <= dwell <= hi ? Float32(dwell) : nothing
 end
 
-# Some exporters leave the acquisition headers' dwell time at zero. `MRIBase.trajectory`
-# builds each profile's sample times as `0:dt:(nsamples - 1) * dt` with
-# `dt = sample_time_us * 1e-6`, so a zero dwell time makes anything that asks for the
-# trajectory fail with `ArgumentError: range step cannot be zero` — `AcquisitionData(raw)`,
-# for example.
+# Dwell times in µs for the profiles of a file, given those in its acquisition headers and the
+# sample counts, or `nothing` when there is nothing to repair.
 #
-# The USC Speech spiral files (GE/HeartVista exporter) are that case here: every profile has
-# `sample_time_us = 0`, yet the sequence's `trajectoryDescription` does record the timing —
-# `readTime_ns = 2520` and `simplingTime_ns = 4` for a 630-sample spiral readout. Both are
-# microseconds in spite of the `_ns` suffix: the same block gives
-# `repetitionTime_ns = 6004` where `<sequenceParameters><TR>` is 6.004 ms, and 630 samples in
-# 2.52 µs would be a 250 MHz receiver. So the dwell time is 2520/630 = 4 µs, which the stated
-# sampling interval confirms.
-function _fix_zero_sample_time!(raw::RawAcquisitionData)
-    any(p -> iszero(p.head.sample_time_us), raw.profiles) || return raw
-    repaired = false
-    for p in raw.profiles
-        iszero(p.head.sample_time_us) || continue
-        nsamples = max(Int(p.head.number_of_samples), size(p.data, 1))
-        dwell = _header_dwell_time_us(raw.params, nsamples)
-        dwell === nothing && break
-        p.head.sample_time_us = dwell
-        repaired = true
+# `MRIBase.trajectory` builds the sample times of a profile as `0:dt:(nsamples - 1) * dt`, which
+# throws `ArgumentError: range step cannot be zero` for a zero dwell time. Only non-Cartesian data
+# is affected: the Cartesian branch does not look at the sample times.
+#
+# Every profile of the USC Speech files (GE/HeartVista exporter) has `sample_time_us = 0`, yet the
+# `trajectoryDescription` of the sequence records the timing: `readTime_ns = 2520` and
+# `simplingTime_ns = 4` for a 630-sample spiral readout. Both are microseconds in spite of the `_ns`
+# suffix: the same block gives `repetitionTime_ns = 6004` where `<sequenceParameters><TR>` is
+# 6.004 ms, and 630 samples in 2.52 µs would be a 250 MHz receiver. So the dwell time is
+# 2520/630 = 4 µs, which the stated sampling interval confirms.
+function _dwell_times(params::AbstractDict, times::AbstractArray{Float32}, nsamples::AbstractArray{<:Integer})
+    any(iszero, times) || return nothing
+    lowercase(get(params, "trajectory", "cartesian")) == "cartesian" && return nothing
+    repaired = map(times, nsamples) do time, n
+        iszero(time) ? something(_header_dwell_time_us(params, n), 0.0f0) : time
     end
-    # Only non-Cartesian data is affected: the Cartesian branch of `MRIBase.trajectory` never
-    # looks at the sample times, so a zero dwell time there is harmless and common.
-    if !repaired && lowercase(get(raw.params, "trajectory", "cartesian")) != "cartesian"
-        @warn "This ISMRMRD file records no dwell time (`sample_time_us = 0` in every " *
-            "profile) and its header does not imply one, so the sample times stay zero. " *
-            "Building an `AcquisitionData` from it will fail with \"range step cannot be " *
-            "zero\"; set `profile.head.sample_time_us` yourself to work around it." maxlog = 1
-    end
-    return raw
+    all(iszero, repaired[iszero.(times)]) || return repaired
+    @warn "This ISMRMRD file records no dwell time (`sample_time_us = 0`) and its header does not " *
+        "imply one, so the sample times stay zero. Building an `AcquisitionData` from it will fail " *
+        "with \"range step cannot be zero\"; set `profile.head.sample_time_us` yourself to work " *
+        "around it." maxlog = 1
+    return nothing
 end
 
-# Resolve a dataset entry to a local ISMRMRD `.h5` path. OCMR/mridata.org cache files
-# are already ISMRMRD, so the default is just the downloaded file; CMRxRecon2024 entries
-# are MATLAB k-space (+ a separate mask) and are converted to ISMRMRD on first use.
-_ismrmrd_path(::AbstractSource, e::DatasetEntry) = download_dataset(e)
-_ismrmrd_path(::CMRxRecon2024, e::DatasetEntry) = _cmrxrecon_ismrmrd_path(e)
-# CMRxRecon-300 ships *undersampled* raw k-space (`Recon_ks`, zero-filled to the full
-# matrix); derive the true acquired-line mask from the data so the cached ISMRMRD records
-# the real sampling rather than claiming it is fully sampled.
-_ismrmrd_path(::CMRxRecon300, e::DatasetEntry) = _cmrxrecon_ismrmrd_path(e; derive_mask = true)
-# M4Raw members are fastMRI-layout `.h5` (kspace/reconstruction_rss/ismrmrd_header), not
-# complete ISMRMRD files; convert the fully-sampled Cartesian k-space on first use.
-_ismrmrd_path(::M4Raw, e::DatasetEntry) = _m4raw_ismrmrd_path(e)
-# fastMRI members share the same format as M4Raw; same conversion, different field strength.
-_ismrmrd_path(::FastMRI, e::DatasetEntry) = _fastmri_ismrmrd_path(e)
+# HDF5 type of one field of the acquisition headers. HDF5 leaves the other fields alone when a
+# dataset is written with it.
+function _with_head_field_type(f, name::AbstractString, ::Type{T}) where {T}
+    head = HDF5.API.h5t_create(HDF5.API.H5T_COMPOUND, sizeof(T))
+    type = HDF5.API.h5t_create(HDF5.API.H5T_COMPOUND, sizeof(T))
+    try
+        HDF5.API.h5t_insert(head, name, 0, HDF5.hdf5_type_id(T))
+        HDF5.API.h5t_insert(type, "head", 0, head)
+        return f(type)
+    finally
+        HDF5.API.h5t_close(head)
+        HDF5.API.h5t_close(type)
+    end
+end
+
+const _WHOLE_DATASET = (HDF5.API.H5S_ALL, HDF5.API.H5S_ALL, HDF5.API.H5P_DEFAULT)
+
+function _read_head_field(data::HDF5.Dataset, name::AbstractString, ::Type{T}) where {T}
+    values = Array{T}(undef, size(data))
+    _with_head_field_type(type -> HDF5.API.h5d_read(data, type, _WHOLE_DATASET..., values), name, T)
+    return values
+end
+
+_write_head_field(data::HDF5.Dataset, name::AbstractString, values::Array{T}) where {T} =
+    _with_head_field_type(type -> HDF5.API.h5d_write(data, type, _WHOLE_DATASET..., values), name, T)
+
+# Dwell times to write to the file at `path`, whose header MRIFiles can read, or `nothing`.
+function _repaired_dwell_times(path::AbstractString)
+    times, nsamples = HDF5.h5open(path) do h
+        data = h["/dataset/data"]::HDF5.Dataset
+        _read_head_field(data, "sample_time_us", Float32), _read_head_field(data, "number_of_samples", UInt16)
+    end
+    any(iszero, times) || return nothing
+    params = _read_ismrmrd(path; slice = -1).params      # no profile has this slice
+    return _dwell_times(params, times, nsamples)
+end
+
+# Write a copy of the ISMRMRD file `original` without the defects to `dest`, and return the path
+# of the file to use: `original` when it has none.
+function _repair(original::AbstractString, dest::AbstractString)
+    xml = (HDF5.h5open(h -> read(h["/dataset/xml"]::HDF5.Dataset), original)::Vector{String})[1]
+    readable_header = !occursin(_WAVEFORM_INFORMATION, xml)
+    times = readable_header ? _repaired_dwell_times(original) : nothing
+    readable_header && times === nothing && return original
+
+    mkpath(dirname(dest))
+    tmp = dest * ".part"
+    try
+        cp(original, tmp; force = true)
+        chmod(tmp, 0o644)      # `cp` keeps the mode, and the original may be read-only
+        if !readable_header
+            HDF5.h5open(tmp, "r+") do h
+                HDF5.delete_object(h, "/dataset/xml")
+                h["/dataset/xml"] = [replace(xml, _WAVEFORM_INFORMATION => "")]
+            end
+            times = _repaired_dwell_times(tmp)
+        end
+        times === nothing ||
+            HDF5.h5open(h -> _write_head_field(h["/dataset/data"]::HDF5.Dataset, "sample_time_us", times), tmp, "r+")
+        mv(tmp, dest; force = true)
+    catch
+        rm(tmp; force = true)
+        rethrow()
+    end
+    return dest
+end
 
 """
-    load_raw(path; slice=nothing, repetition=nothing, contrast=nothing) -> RawAcquisitionData
-    load_raw(entry_or_handle; kwargs...) -> RawAcquisitionData
+    ismrmrd_file(x; force=false, progress=true, max_bytes=nothing) -> String
 
-Read an ISMRMRD `.h5` file at `path` into a `MRIFiles.RawAcquisitionData` (raw
-profiles plus the parsed XML header in `.params`). Optional `slice`, `repetition`
-and `contrast` filter which profiles are loaded.
+Path of an ISMRMRD file with the data of `x` (a [`DatasetEntry`](@ref) or
+[`DatasetHandle`](@ref)). The original is downloaded first if needed, with the same keywords as in
+[`download_original`](@ref).
 
-Given a [`DatasetEntry`](@ref) or [`DatasetHandle`](@ref), the dataset is downloaded
-(and cached) first; CMRxRecon2024 entries are converted from their MATLAB k-space
-(plus the paired undersampling mask) into a cached ISMRMRD file transparently.
+Files in another format (CMRxRecon2024, CMRxRecon-300, M4Raw, fastMRI) are converted. Two defects
+of ISMRMRD files are repaired in a copy: the description of the ECG waveforms in OCMR files, which
+MRIFiles cannot read, and the missing dwell time of USC Speech files. The path of any other file is
+that of the original. Files that were made are kept and used again.
+"""
+function ismrmrd_file(
+        e::DatasetEntry; force::Bool = false, progress::Bool = true,
+        max_bytes::Union{Integer, Nothing} = nothing,
+    )
+    dest = _ismrmrd_path(e)
+    # The original may have been deleted to save space.
+    made_before = isfile(dest) && (!is_cached(e) || mtime(cache_path(e)) <= mtime(dest))
+    made_before && !force && return dest
+    original = download_original(e; force, progress, max_bytes)
+    e.file_format === :ismrmrd && return _repair(original, dest)
+    return _convert(e.source, e, original, dest)
+end
+ismrmrd_file(h::DatasetHandle; kwargs...) = ismrmrd_file(h.entry; kwargs...)
 
-Two exporter defects are repaired on the way through: cardiac OCMR files' ECG
-`<waveformInformation>` blocks are stripped from the cached HDF5 (MRIFiles misparses
-them), and profiles left with `sample_time_us = 0` — every profile of a USC Speech
-spiral file — get the dwell time implied by the sequence's `trajectoryDescription`,
-without which building a non-Cartesian trajectory throws
-`ArgumentError: range step cannot be zero`.
+"""
+    load_ismrmrd(path; slice=nothing, repetition=nothing, contrast=nothing) -> RawAcquisitionData
+    load_ismrmrd(x; slice, repetition, contrast, kwargs...) -> RawAcquisitionData
+
+Read an ISMRMRD file into an `MRIBase.RawAcquisitionData`: the profiles, and the parsed XML header
+in `params`. `slice`, `repetition` and `contrast` select which profiles are loaded.
+
+Given a [`DatasetEntry`](@ref) or [`DatasetHandle`](@ref), this loads its
+[`ismrmrd_file`](@ref), which also takes the other keywords. The file at `path` is not modified: if
+it has one of the defects described there, a temporary copy is repaired and read.
 
 To reconstruct, hand the result to a reconstruction package such as Ristretto.jl — see the
 "Reconstruction with Ristretto" section of the documentation.
 """
-function load_raw(path::AbstractString; slice = nothing, repetition = nothing, contrast = nothing)
-    _patch_ismrmrd_if_needed!(path)
-    raw = RawAcquisitionData(ISMRMRDFile(path); slice = slice, repetition = repetition, contrast = contrast)
-    return _fix_zero_sample_time!(raw)
+function load_ismrmrd(path::AbstractString; slice = nothing, repetition = nothing, contrast = nothing)
+    return mktempdir() do dir
+        _read_ismrmrd(_repair(path, joinpath(dir, "repaired.h5")); slice, repetition, contrast)
+    end
 end
 
-load_raw(e::DatasetEntry; kwargs...) = load_raw(_ismrmrd_path(e.source, e); kwargs...)
-load_raw(h::DatasetHandle; kwargs...) = load_raw(h.entry; kwargs...)
+load_ismrmrd(e::DatasetEntry; slice = nothing, repetition = nothing, contrast = nothing, kwargs...) =
+    load_ismrmrd(ismrmrd_file(e; kwargs...); slice, repetition, contrast)
+load_ismrmrd(h::DatasetHandle; kwargs...) = load_ismrmrd(h.entry; kwargs...)

@@ -41,15 +41,13 @@ until they expire.
 using MRITestData
 entries = list_datasets(OCMR_SOURCE; field_strength = 1.5)
 MRITestData.set_download_path!(:cache)  # once per machine: where downloads go
-path = download_dataset(entries[1])     # downloads (cached), returns path
-raw  = load_raw(path)                   # MRIFiles.RawAcquisitionData
+raw = load_ismrmrd(entries[1])          # downloads, converts if needed, loads
 ```
 """
 module MRITestData
 
 using Scratch: @get_scratch!
 using Downloads: Downloads
-using SHA: sha256
 using TOML: TOML
 using DelimitedFiles: readdlm
 using ProgressMeter: ProgressMeter
@@ -145,9 +143,9 @@ export dicom_tag, dicom_keyword, DICOM_ATTRIBUTES, TAXONOMY_EXTENSIONS
 export CONTRASTS, TRAJECTORIES, ANATOMIES, CARDIAC_SYNC, FAT_SUPPRESSION, ECHO_TYPES,
     COIL_DATA, SPLITS, COHORTS, UNDERSAMPLING_PATTERNS, ORIENTATIONS
 export extra_schema
-export download_dataset, copy_dataset, cache_path, is_cached, clear_cache
+export download_original, ismrmrd_file, cache_path, is_cached, clear_cache
 export refresh_index, index_path, index_age_days
-export load_raw
+export load_ismrmrd
 export run_browser
 export dismiss_terms_notice!, enable_terms_notice!
 export set_refresh_period!, get_refresh_period

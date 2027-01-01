@@ -59,18 +59,19 @@ container for raw MR acquisitions: a flat list of **acquisitions** (readout line
 describing the experiment (encoded/recon matrix, field of view, TE/TR, receiver-channel
 count, trajectory type, …).
 
-`MRIDATA`, `OCMR` and `USC_SPEECH` are distributed as ISMRMRD `.h5` and load directly.
+`MRIDATA`, `OCMR` and `USC_SPEECH` are distributed as ISMRMRD `.h5` and load directly;
+defects of a file are repaired in a copy (see [`ismrmrd_file`](@ref)).
 `CMRXRECON2024`, `CMRXRECON300`, `M4RAW` and `FASTMRI` ship other layouts (MATLAB `.mat`
 k-space, or the fastMRI HDF5 layout) and are converted to a **cached** ISMRMRD file the
 first time you load them — so every source behaves the same downstream.
 
-## What `load_raw` returns
+## What `load_ismrmrd` returns
 
-[`load_raw`](@ref) always returns a
+[`load_ismrmrd`](@ref) always returns a
 [`RawAcquisitionData`](https://magneticresonanceimaging.github.io/MRIReco.jl/latest/acquisitionData/#Raw-Data):
 
 ```julia
-raw = load_raw(entry)
+raw = load_ismrmrd(entry)
 
 raw.params      # Dict — the parsed ISMRMRD header:
                 #   "encodedSize", "reconSize", "encodedFOV", "trajectory",

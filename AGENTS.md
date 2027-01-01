@@ -40,8 +40,8 @@ the `[workspace] projects = ["test"]` layout, never editing `Manifest.toml`,
   copy fetched before, then to `data/`. The package itself does not contact the providers for
   metadata. Table format changes need a new `_INDEX_FORMAT`, because released versions keep
   reading the old folder.
-- **Download/cache** (`src/download/`): `download_dataset` → Scratch cache, with
-  `.part`→atomic-rename and a `ProgressMeter` bar (opt out with `progress=false`).
+- **Download/cache** (`src/download/`): `download_original` stores the provider's
+  file in `original/<source>/`, which nothing may modify, with `.part`→atomic-rename and a `ProgressMeter` bar (opt out with `progress=false`).
   `entry.location` (`FileLocation`) states how the address leads to a URL (`access`) and how the
   file is packed there (`packing`). `ArchiveReader` (`reader.jl`) reads byte ranges for every kind
   of access and has the only retry rule; `_extract` (`extract.jl`) unpacks ZIP, `.tar.gz` and
@@ -60,11 +60,13 @@ the `[workspace] projects = ["test"]` layout, never editing `Manifest.toml`,
   memoises parsed entries per `(path, mtime, size)`). Sources that cannot serve an id
   absent from their map leave `_can_synthesize` at its `false` default; `dataset` then
   raises one shared error instead of a per-source one.
-- **Load** (`src/load/`): `load_raw` returns an `MRIBase.RawAcquisitionData` for any
-  source (ISMRMRD path or entry/handle). `load_mat` exposes the raw CMRxRecon `.mat`
+- **Load** (`src/load/`): `ismrmrd_file` returns the path of an ISMRMRD file for any entry:
+  the original if it is good, else one made by `_convert(source, …)` or `_repair` in
+  `ismrmrd/v<_ISMRMRD_VERSION>/<source>/` (increase the version when their output changes).
+  `load_ismrmrd` reads it, or any ISMRMRD path, into an `MRIBase.RawAcquisitionData`. `load_mat` exposes the raw CMRxRecon `.mat`
   arrays. Both CMRxRecon sources are converted to cached Cartesian ISMRMRD by
-  `cmrxrecon_ismrmrd.jl` (`_cmrxrecon_to_ismrmrd`); CMRxRecon-300 is fully sampled, so it
-  reuses that converter with an all-true mask (k-space var `Recon_ks`). The package deliberately does **not** build an acquisition object or expose an
+  `cmrxrecon_ismrmrd.jl` (`_cmrxrecon_to_ismrmrd`); CMRxRecon-300 is
+  undersampled, and its mask is read from the zeros in the data (`_cmrxrecon_sampling_mask`). The package deliberately does **not** build an acquisition object or expose an
   `acq_spec`/reconstruction API — reconstruction is left to the caller (hand the raw
   data to Ristretto.jl's `AcquisitionInfo`; see `docs/src/usage.md`).
 - **Browse** (`src/browse.jl`): standalone Julia App (`mridata-browser`) built on
@@ -132,12 +134,12 @@ facilitates access; it grants no rights to the data.
 - Comment only when the code isn't self-evident.
 - Keep network failure non-fatal where a fallback exists (`@warn`, don't throw).
 - mridata.org URLs use `http://` (port 80).
-- OCMR files with cardiac ECG headers: `load_raw` strips `<waveformInformation>`
-  from the cached HDF5 in-place before MRIFiles reads it (workaround for a MRIFiles bug
+- OCMR files with cardiac ECG headers: the `<waveformInformation>` blocks are left out of
+  the header (`_repair`; workaround for a MRIFiles bug
   where `<waveformName>` is parsed as `Float64` instead of `String`).
 - USC Speech files record no dwell time (`sample_time_us = 0` in every profile), which
   makes `MRIBase.trajectory` throw `ArgumentError: range step cannot be zero` because it
-  builds the sample times as `0:dt:(nsamples - 1) * dt`. `_fix_zero_sample_time!`
+  builds the sample times as `0:dt:(nsamples - 1) * dt`. `_dwell_times`
   (`load/ismrmrd.jl`) recovers it from the sequence's `trajectoryDescription`, whose
   `readTime_ns`/`simplingTime_ns` are microseconds in spite of the suffix.
 - Update docstrings and `docs/` when changing public API; `checkdocs=:public` is on.

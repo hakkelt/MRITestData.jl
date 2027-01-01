@@ -1,5 +1,5 @@
 # Convert CMRxRecon2024 MATLAB k-space (+ undersampling mask) into a valid ISMRMRD
-# `.h5` file, so CMRxRecon entries flow through the same `load_raw` pipeline as every
+# `.h5` file, so CMRxRecon entries flow through the same `load_ismrmrd` pipeline as every
 # other source. The raw `.mat` files hold a k-space array (`kus` for undersampled,
 # `kspace_full` for FullSample) shaped (nx,ny,nc,nz,nt) (4D, no nt, for BlackBlood);
 # the undersampling pattern lives in a *separate* mask file (variable `mask`, 2D
@@ -334,39 +334,20 @@ function _cmrxrecon_sampling_mask(k::AbstractArray)
     return mask
 end
 
-# The separate calibration file of an entry, as an entry of its own to download.
-_calibration_entry(e::DatasetEntry) = _with(
-    e; id = string(e.id, "_calib"), name = string(e.name, " (calibration)"),
-    location = e.calibration, calibration = nothing, approx_size_bytes = e.calibration.size,
-)
-
-# Resolve (building + caching if needed) the ISMRMRD `.h5` for a CMRxRecon entry. The
-# converted file lives next to the cached `.mat` (same name, `__mrd_v<version>.h5`
-# suffix). When `derive_mask` is true the acquired-line mask is read from the data's zero
-# pattern (CMRxRecon-300, which is undersampled); otherwise an all-true mask is used
-# (CMRxRecon2024 FullSample, which is genuinely fully sampled).
-function _cmrxrecon_ismrmrd_path(e::DatasetEntry; derive_mask::Bool = false)
-    dest = _converted_path(e)
-    calib_e = e.calibration === nothing ? nothing : _calibration_entry(e)
-    downloads = calib_e === nothing ? (cache_path(e),) : (cache_path(e), cache_path(calib_e))
-    _conversion_is_current(dest, downloads...) && return dest
-
-    d = load_mat(download_dataset(e))
-    if calib_e !== nothing && !haskey(d, "Calib")
-        calib_d = load_mat(download_dataset(calib_e))
-        if haskey(calib_d, "Calib")
-            d["Calib"] = calib_d["Calib"]
-        end
+function _convert(source::Union{CMRxRecon2024, CMRxRecon300}, e::DatasetEntry, original::AbstractString, dest::AbstractString)
+    d = load_mat(original)
+    if e.calibration !== nothing && !haskey(d, "Calib")
+        calib = load_mat(string(first(splitext(original)), "_calib.mat"))
+        haskey(calib, "Calib") && (d["Calib"] = calib["Calib"])
     end
-
     k, calib_data = _cmrxrecon_kspace(d)
-    mask = derive_mask ? _cmrxrecon_sampling_mask(k) : trues(size(k, 1), size(k, 2))
-    fov_x = get(e.extra, "reconstruction_fov_mm", (nothing, nothing))[1]
-    fov_y = get(e.extra, "reconstruction_fov_mm", (nothing, nothing))[2]
-    fs = get(e.extra, "measured_field_strength_tesla", e.field_strength)
+    # CMRxRecon2024 entries are fully sampled. CMRxRecon-300 k-space is undersampled and filled
+    # with zeros to the full matrix, so the acquired lines are read from the data.
+    mask = source isa CMRxRecon300 ? _cmrxrecon_sampling_mask(k) : trues(size(k, 1), size(k, 2))
+    fov_x, fov_y = get(e.extra, "reconstruction_fov_mm", (nothing, nothing))
     return _cmrxrecon_to_ismrmrd(
         k, mask, dest;
-        fov_x = fov_x, fov_y = fov_y, field_strength_T = fs, vendor = _vendor_name(e),
-        calib_data = calib_data,
+        fov_x, fov_y, calib_data, vendor = _vendor_name(e),
+        field_strength_T = get(e.extra, "measured_field_strength_tesla", e.field_strength),
     )
 end

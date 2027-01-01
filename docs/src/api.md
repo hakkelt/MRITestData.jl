@@ -81,8 +81,8 @@ INDEX_TTL_DAYS
 set_download_path!
 get_download_path
 unset_download_path!
-download_dataset
-copy_dataset
+download_original
+ismrmrd_file
 cache_path
 is_cached
 clear_cache
@@ -91,7 +91,7 @@ clear_cache
 ## Loading
 
 ```@docs
-load_raw
+load_ismrmrd
 ```
 
 `MRITestData.load_mat` is not exported but is available for direct access to the raw

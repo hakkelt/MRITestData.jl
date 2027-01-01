@@ -20,7 +20,7 @@ const _MRIDATA_NAMED_FIELDS = Set(
     [
         "id", "name", "anatomy", "vendor", "field_strength",
         "trajectory", "receiver_channels", "fully_sampled", "acquisition_dim",
-        "approx_size_bytes", "sha256",
+        "approx_size_bytes",
     ]
 )
 
@@ -42,7 +42,6 @@ function _mridata_entry(d::AbstractDict)
         fully_sampled = get(d, "fully_sampled", nothing),
         acquisition_dim = haskey(d, "acquisition_dim") ? Int(d["acquisition_dim"]) : 2,
         approx_size_bytes = haskey(d, "approx_size_bytes") ? Int(d["approx_size_bytes"]) : nothing,
-        sha256 = get(d, "sha256", nothing),
         location = _mridata_location(uuid),
         extra = extra,
     )

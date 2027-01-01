@@ -1,7 +1,7 @@
 #!/usr/bin/env julia
 #
 # Example / validation: reconstruct a representative sample of every supported data type
-# with Ristretto.jl, confirming that the `load_raw` → `AcquisitionInfo` → `reconstruct`
+# with Ristretto.jl, confirming that the `load_ismrmrd` → `AcquisitionInfo` → `reconstruct`
 # pipeline works uniformly across sources, CMRxRecon modalities and the non-Cartesian
 # (spiral) USC Speech data. A couple of representative slices/frames from every successful
 # reconstruction are written as PNGs under `examples/results/`.
@@ -137,7 +137,7 @@ function try_recon(label, entry; max_bytes = 1_500_000_000)
         return println(@sprintf("%-34s SKIP  (%.0f MB > budget)", label, sz / 1.0e6))
     end
     return try
-        raw = prepare_raw!(load_raw(entry))
+        raw = prepare_raw!(load_ismrmrd(entry))
         acq = AcquisitionInfo(raw)
         img = recon(acq; undersampled = entry.fully_sampled === false)
         ok = all(isfinite, img) && maximum(abs, img) > 0
@@ -158,7 +158,7 @@ smallest(es) = isempty(es) ? nothing : first(sort(es; by = e -> something(e.appr
 candidates = Pair{String, DatasetEntry}[]
 add!(label, e) = (e === nothing || push!(candidates, label => e))
 
-# CMRxRecon-300 — Cine SAX/LAX + T1/T2 mapping. `load_raw` refuses the Cine LAX files that
+# CMRxRecon-300 — Cine SAX/LAX + T1/T2 mapping. `load_ismrmrd` refuses the Cine LAX files that
 # split one k-space over their frame axis, which are exactly those under 150 MB.
 let d3 = list_datasets(CMRXRECON300; offline = true)
     for (mod, lbl) in (

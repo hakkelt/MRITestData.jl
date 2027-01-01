@@ -83,7 +83,7 @@ end
     # The derived mask must drive the ISMRMRD to emit only the acquired lines (not all ny).
     dest = tempname() * ".h5"
     _cmrxrecon_to_ismrmrd(k, mask, dest)
-    raw = load_raw(dest)
+    raw = load_ismrmrd(dest)
     ky0 = sort(unique(Int(p.head.idx.kspace_encode_step_1) + 1 for p in raw.profiles if Int(p.head.idx.contrast) == 0))
     @test ky0 == collect(acquired)
     @test length(raw.profiles) == length(acquired) * nz * nt
@@ -110,7 +110,7 @@ end
 
     dest = tempname() * ".h5"
     _cmrxrecon_to_ismrmrd(k, _cmrxrecon_sampling_mask(k), dest; calib_data = c)
-    raw = load_raw(dest)
+    raw = load_ismrmrd(dest)
     key(p) = (Int(p.head.idx.kspace_encode_step_1) + 1, Int(p.head.idx.slice) + 1, Int(p.head.idx.contrast) + 1)
     @test allunique(key.(raw.profiles))    # no line is written twice
 
@@ -172,7 +172,7 @@ end
     # The scan is the same in every frame, so it is written once per slice, as contrast 0.
     dest = tempname() * ".h5"
     _cmrxrecon_to_ismrmrd(k, _cmrxrecon_sampling_mask(k), dest; calib_data = c)
-    raw = load_raw(dest)
+    raw = load_ismrmrd(dest)
     cal = [p for p in raw.profiles if p.head.flags & ACQ_IS_PARALLEL_CALIBRATION != 0]
     @test length(cal) == ncal * nz
     @test all(p -> p.head.idx.contrast == 0, cal)
@@ -195,7 +195,7 @@ end
     @test _cmrxrecon_calib_alignment(k, cv) == (dx, dy)
     dest = tempname() * ".h5"
     _cmrxrecon_to_ismrmrd(k, _cmrxrecon_sampling_mask(k), dest; calib_data = cv)
-    cal = [p for p in load_raw(dest).profiles if p.head.flags & ACQ_IS_PARALLEL_CALIBRATION != 0]
+    cal = [p for p in load_ismrmrd(dest).profiles if p.head.flags & ACQ_IS_PARALLEL_CALIBRATION != 0]
     @test length(cal) == ncal * nz * nt
     for p in cal
         j = Int(p.head.idx.kspace_encode_step_1) + 1 - dy
@@ -228,9 +228,9 @@ end
     @test _cmrxrecon_split_ky_ranges(kt) === nothing
 end
 
-@testitem "CMRxRecon-300 conversion is cached under a versioned name (offline)" begin
+@testitem "CMRxRecon-300 conversion is kept until the download changes (offline)" begin
     using MRITestData
-    using MRITestData: CACHE_DIR, cache_path, _write_meta, _sha256_hex, _ISMRMRD_VERSION
+    using MRITestData: CACHE_DIR, cache_path
     using MAT
     using MRIBase: ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING
 
@@ -245,27 +245,23 @@ end
             k[:, 1:2:ny, :, :, :] .= full[:, 1:2:ny, :, :, :]
             path = cache_path(e)
             mkpath(dirname(path))
-            matwrite(path, Dict("Recon_ks" => k, "Calib" => full[:, 5:8, :, :, :]))
-            _write_meta(e, path, _sha256_hex(path))
-            stem = first(splitext(path))
-            touch(stem * ".h5")            # a conversion cached under an older name is not reused
+            matwrite(path, Dict("Recon_ks" => k))
+            matwrite(first(splitext(path)) * "_calib.mat", Dict("Calib" => full[:, 5:8, :, :, :]))
 
-            converted = MRITestData._ismrmrd_path(e.source, e)
-            @test converted == string(stem, "__mrd_v", _ISMRMRD_VERSION, ".h5")
-            raw = load_raw(e)
+            converted = ismrmrd_file(e)
+            @test converted == MRITestData._ismrmrd_path(e)
+            raw = load_ismrmrd(e)
             @test count(p -> p.head.flags & ACQ_IS_PARALLEL_CALIBRATION_AND_IMAGING != 0, raw.profiles) == 2 * nt
-            @test filesize(stem * ".h5") == 0
 
             # Reused while the download stays the same, made again once it is replaced.
             first_mtime = mtime(converted)
-            @test MRITestData._ismrmrd_path(e.source, e) == converted
+            @test ismrmrd_file(e) == converted
             @test mtime(converted) == first_mtime
             k[:, 2, :, :, :] .= full[:, 2, :, :, :]
             sleep(0.05)
-            matwrite(path, Dict("Recon_ks" => k, "Calib" => full[:, 5:8, :, :, :]))
-            _write_meta(e, path, _sha256_hex(path))
+            matwrite(path, Dict("Recon_ks" => k))
             nprofiles = length(raw.profiles)
-            @test length(load_raw(e).profiles) > nprofiles
+            @test length(load_ismrmrd(e).profiles) > nprofiles
         finally
             CACHE_DIR[] = old
         end
@@ -285,10 +281,10 @@ end
                 es = list_datasets(CMRXRECON300; offline = true)
                 # the smallest Demo k-space member, fetched via the zran engine + HTTP range requests
                 ks = argmin(e -> e.approx_size_bytes, filter(e -> startswith(e.id, "DemoData/"), es))
-                path = download_dataset(ks; progress = false)
+                path = download_original(ks; progress = false)
                 @test filesize(path) == ks.approx_size_bytes
                 @test haskey(MRITestData.load_mat(path), "Recon_ks")
-                raw = load_raw(ks)
+                raw = load_ismrmrd(ks)
                 @test lowercase(get(raw.params, "trajectory", "")) == "cartesian"
                 @test !isempty(raw.profiles)
             finally

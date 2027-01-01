@@ -868,7 +868,7 @@ function run_browser(; sources = list_sources(), offline::Bool = false)
         # renames to the exact file name the user asked for.
         dir = dirname(request.dest)
         isempty(dir) && (dir = pwd())
-        got = download_dataset(request.entry; path = dir, progress = true)
+        got = download_original(request.entry; path = dir, progress = true)
         if abspath(got) != abspath(request.dest)
             mkpath(dirname(request.dest))
             mv(got, request.dest; force = true)

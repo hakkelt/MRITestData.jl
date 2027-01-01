@@ -1,6 +1,6 @@
 # Internals & maintainer notes
 
-Nothing on this page is needed to *use* the package — [`load_raw`](@ref) hides all of
+Nothing on this page is needed to *use* the package — [`load_ismrmrd`](@ref) hides all of
 it. It documents how archive-backed sources are fetched without downloading the whole
 archive, the maintainer scripts that build the committed index artifacts, and the design
 rationale behind the DICOM-anchored taxonomy.
@@ -157,9 +157,9 @@ ISMRMRD file and caches it next to the raw download:
 - k-space whose frames hold consecutive phase-encode ranges of one k-space instead of
   repeating the sampled range (`_cmrxrecon_split_ky_ranges`; some CMRxRecon-300 Cine LAX
   files) is refused with an `ArgumentError`;
-- the converted file is named `<id>__mrd_v<N>.h5`; `_ISMRMRD_VERSION` (`N`), shared by
-  all converters, is increased whenever a change alters their output, so files cached by an
-  older version are converted again;
+- `_ISMRMRD_VERSION`, shared by all converters and the repairs of ISMRMRD files, is the number in
+  `ismrmrd/v<N>/`. It is increased whenever a change alters their output, so files made by an older
+  version are not used;
 - M4Raw and fully-sampled fastMRI use an all-true mask;
 - CMRxRecon ships no FOV — a placeholder (matrix size in mm) is written while the
   encoding/recon matrix reflects the true dimensions.

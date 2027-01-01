@@ -78,11 +78,11 @@ end
     @test !isempty(es)
     # Smallest member, pulled via figshare ZIP range-extraction + DEFLATE inflate.
     fs = first(sort(es; by = e -> e.location.stored_bytes))
-    raw = load_raw(fs)
+    raw = load_ismrmrd(fs)
     @test !isempty(raw.profiles)
     # USC 2drt is a 13-interleaf spiral acquisition — not Cartesian.
     @test lowercase(get(raw.params, "trajectory", "")) != "cartesian"
-    # The exporter writes `sample_time_us = 0`; `load_raw` fills in the 4 µs dwell time the
+    # The exporter writes `sample_time_us = 0`; `load_ismrmrd` fills in the 4 µs dwell time the
     # header implies (2520 µs of readout over 630 samples), without which building the
     # trajectory throws "range step cannot be zero".
     @test all(p -> p.head.sample_time_us ≈ 4.0f0, raw.profiles)

@@ -68,7 +68,6 @@ have no DICOM equivalent (`receiver_channels`, `split`, `cohort`, `undersampling
 ## Transport (non-DICOM)
 - `file_format::Symbol`: `:ismrmrd`/`:fastmri_h5`/`:matlab_v73`.
 - `approx_size_bytes::Union{Int,Nothing}`: rough download size.
-- `sha256::Union{String,Nothing}`: pinned checksum, if known.
 - `location::FileLocation`: where the file can be downloaded from.
 - `calibration::Union{FileLocation,Nothing}`: a second file with separately acquired calibration
   lines, if there is one.
@@ -127,7 +126,6 @@ struct DatasetEntry
     # ── transport (non-DICOM) ───────────────────────────────────────────────
     file_format::Symbol
     approx_size_bytes::Union{Int,Nothing}
-    sha256::Union{String,Nothing}
     location::FileLocation
     calibration::Union{FileLocation,Nothing}
 
@@ -175,7 +173,7 @@ function DatasetEntry(;
     undersampling_pattern=nothing, partial_fourier=nothing, has_acs=false,
     cardiac_sync=:none, phase_contrast=false, blood_signal_nulling=false,
     fat_suppression=nothing, contrast_agent=nothing,
-    file_format=:ismrmrd, approx_size_bytes=nothing, sha256=nothing,
+    file_format=:ismrmrd, approx_size_bytes=nothing,
     calibration=nothing, extra=Dict{String,Any}(),
 )
     # Calls the positional constructor `@kwdef` derives from the struct's field order
@@ -188,7 +186,7 @@ function DatasetEntry(;
         acquisition_dim, num_slices, num_frames, num_averages,
         trajectory, fully_sampled, acceleration, undersampling_pattern, partial_fourier, has_acs,
         cardiac_sync, phase_contrast, blood_signal_nulling, fat_suppression, contrast_agent,
-        file_format, approx_size_bytes, sha256, location, calibration, extra,
+        file_format, approx_size_bytes, location, calibration, extra,
     )
     _validate_entry(e)
     return e

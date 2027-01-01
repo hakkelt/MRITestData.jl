@@ -44,7 +44,7 @@ julia> entry.anatomy, entry.orientation, entry.field_strength
 (:heart, :short_axis, 1.5)
 
 julia> entry.receiver_channels        # nothing — OCMR doesn't publish coil counts;
-nothing                               #   it's inside the file, known after load_raw
+nothing                               #   it's inside the file, known after load_ismrmrd
 
 julia> entry.extra["scanner_model"]
 "Siemens MAGNETOM Avanto"
@@ -71,22 +71,22 @@ MRITestData.set_download_path!(:cache)          # the per-package Scratch cache
 ```
 
 ```julia
-path = download_dataset(entry)
+path = download_original(entry)
 # progress bar …
 # "/…/scratchspaces/…/ocmr/fs_0001_1_5T.h5"
 ```
 
 The file lands in the configured location and is **not re-downloaded** next time.
 Transfers stream to a `.part` file and are renamed atomically, so an interrupted
-download never corrupts the cache. `is_cached(entry)` / `cache_path(entry)` query it;
+download leaves no incomplete file. `is_cached(entry)` / `cache_path(entry)` query it;
 `clear_cache()` empties it.
 
-You can skip this step — [`load_raw`](@ref) downloads on demand.
+You can skip this step — [`load_ismrmrd`](@ref) downloads on demand.
 
 ## 4. Load the raw data
 
 ```julia
-raw = load_raw(entry)          # or load_raw(path)
+raw = load_ismrmrd(entry)          # or load_ismrmrd(path)
 ```
 
 `raw` is a
@@ -106,7 +106,7 @@ julia> raw.params["trajectory"]
 "cartesian"
 ```
 
-See [What `load_raw` returns](@ref) for the full structure. The cine frames of this
+See [What `load_ismrmrd` returns](@ref) for the full structure. The cine frames of this
 file are on the ISMRMRD **phase** counter.
 
 ## 5. Reconstruct (fully sampled → direct)
@@ -152,7 +152,7 @@ sensitivity maps from an ESPIRiT calibration. Full runnable example:
 using MRITestData, Ristretto
 
 entry = first(list_datasets(CMRXRECON300; offline = true, orientation = :short_axis))   # R ≈ 3, ships ACS
-acq   = AcquisitionInfo(load_raw(entry))
+acq   = AcquisitionInfo(load_ismrmrd(entry))
 
 # CMRxRecon-300 files carry the ACS lines, which `AcquisitionInfo` keeps next to the
 # imaging k-space as `:calibration` extra profiles. Estimate the sensitivity maps from them.

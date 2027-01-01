@@ -42,7 +42,7 @@ The CMRxRecon sources ship MATLAB v7.3 `.mat` k-space (read via
 [`MAT.jl`](https://github.com/JuliaIO/MAT.jl)); M4Raw and fastMRI ship fastMRI-layout
 `.h5` (`kspace`/`reconstruction_rss`/`ismrmrd_header`); all are converted to a cached
 ISMRMRD file on first load, so every source flows through the same
-`list_datasets` → `download_dataset` → [`load_raw`](#working-with-the-raw-data)
+`list_datasets` → [`load_ismrmrd`](#working-with-the-raw-data)
 pipeline and yields a `RawAcquisitionData`.
 
 Full documentation: **<https://hakkelt.github.io/MRITestData.jl/dev/>** — start with
@@ -74,11 +74,11 @@ MRITestData.set_download_path!(:cache)        # …or use the package Scratch ca
 MRITestData.get_download_path()               # current value (nothing until set)
 ```
 
-Until then `download_dataset`, `copy_dataset` and entry-based `load_raw` throw. For a
+Until then `download_original`, and `ismrmrd_file` and `load_ismrmrd` of an entry, throw. For a
 one-off destination without changing the default, pass `path`:
 
 ```julia
-download_dataset(entry; path = "/tmp/mri")
+download_original(entry; path = "/tmp/mri")
 ```
 
 ## Discovering datasets (offline)
@@ -118,7 +118,7 @@ next launch.
 
 ## Working with the raw data
 
-`load_raw` accepts an ISMRMRD path **or** a catalog entry/handle (downloaded and
+`load_ismrmrd` accepts an ISMRMRD path **or** a catalog entry/handle (downloaded and
 cached on first use) and returns a
 [`RawAcquisitionData`](https://magneticresonanceimaging.github.io/MRIReco.jl/latest/acquisitionData/#Raw-Data):
 
@@ -126,13 +126,16 @@ cached on first use) and returns a
 using MRITestData
 
 entry = first(list_datasets(OCMR_SOURCE; fully_sampled = true))
-raw   = load_raw(entry)      # RawAcquisitionData (profiles + XML header)
+raw   = load_ismrmrd(entry)      # RawAcquisitionData (profiles + XML header)
 ```
+
+For another program, `ismrmrd_file(entry)` gives the path of the ISMRMRD file, and
+`download_original(entry)` that of the file as the provider serves it, which is never modified.
 
 Any mridata.org UUID works even if it is not already in the catalog:
 
 ```julia
-raw = load_raw(dataset(MRIDATA, "52c2fd53-d233-4444-8bfd-7c454240d314"))
+raw = load_ismrmrd(dataset(MRIDATA, "52c2fd53-d233-4444-8bfd-7c454240d314"))
 ```
 
 ## Reconstruction with Ristretto
@@ -144,7 +147,7 @@ Reconstruction is left to a dedicated package such as
 ```julia
 using MRITestData, Ristretto
 
-raw = load_raw(first(list_datasets(OCMR_SOURCE; fully_sampled = true)))
+raw = load_ismrmrd(first(list_datasets(OCMR_SOURCE; fully_sampled = true)))
 acq = AcquisitionInfo(raw)
 
 # Inverse FFT and root-sum-of-squares over the coils — for fully-sampled data
@@ -194,7 +197,7 @@ MRITestData.set_synapse_token!("your-synapse-pat")   # persisted across sessions
 list_datasets(CMRXRECON2024; offline = true, fully_sampled = true)
 
 entry = first(list_datasets(CMRXRECON2024; offline = true))
-path  = download_dataset(entry)     # range-extracts + inflates just this .mat
+path  = download_original(entry)     # range-extracts + inflates just this .mat
 data  = load_mat(entry)             # downloads (cached) then reads via MAT.jl
 ```
 
@@ -209,7 +212,7 @@ Data* 2024 release) is raw multi-coil cardiac k-space from 300 volunteers — ci
 T1/T2 mapping — hosted on Synapse as `.tar.gz` archives split into 16 GiB fragments
 (≈580 GB total). It is **CC-BY** and needs only a free Synapse account (no challenge
 registration). The `_ks` k-space is **undersampled** (regular k-t pattern, R≈3) and paired
-with fully-sampled ACS `_calib` files; `load_raw` records the true sampling, so an
+with fully-sampled ACS `_calib` files; `load_ismrmrd` records the true sampling, so an
 artifact-free image needs parallel imaging (ESPIRiT/CG-SENSE), not a plain inverse FFT.
 
 A `.tar.gz` is one continuous gzip stream and cannot be range-extracted per file like a
@@ -223,7 +226,7 @@ other source:
 MRITestData.set_synapse_token!("your-synapse-pat")     # a free Synapse account suffices
 
 entry = first(list_datasets(CMRXRECON300; offline = true))
-raw   = load_raw(entry)             # zran-extracts the .mat, converts to ISMRMRD, loads
+raw   = load_ismrmrd(entry)             # zran-extracts the .mat, converts to ISMRMRD, loads
 ```
 
 Building or refining the checkpoint index from the archives is a maintainer task — see
@@ -237,7 +240,7 @@ production MRI: 75 speakers on a GE Signa Excite **1.5 T** scanner with a custom
 **8-channel** upper-airway array, acquired with a **13-interleaf spiral-out** spoiled GRE.
 Only the **2drt** mid-sagittal vocal-tract raw k-space is cataloged. Unlike the CMRxRecon
 sources it is already vendor-agnostic **MRD/ISMRMRD `.h5`** (k-space samples plus
-trajectory and density-compensation tables), so it loads through the default `load_raw`
+trajectory and density-compensation tables), so it loads through the default `load_ismrmrd`
 path with no `.mat` conversion — and adds **non-Cartesian (spiral), 1.5 T** raw data to the
 otherwise Cartesian collection.
 
@@ -249,7 +252,7 @@ ranges. Loading is identical to every other source:
 
 ```julia
 entry = first(list_datasets(USC_SPEECH; offline = true))
-raw   = load_raw(entry)             # ZIP range-extracts + inflates the .h5, then loads
+raw   = load_ismrmrd(entry)             # ZIP range-extracts + inflates the .h5, then loads
 ```
 
 Regenerating the offset map from the figshare archive is a maintainer task — see
@@ -273,7 +276,7 @@ identical to every other source:
 
 ```julia
 entry = first(list_datasets(M4RAW; offline = true))
-raw   = load_raw(entry)             # ZIP range-extracts + inflates the .h5, then converts + loads
+raw   = load_ismrmrd(entry)             # ZIP range-extracts + inflates the .h5, then converts + loads
 ```
 
 Regenerating the offset map from the Zenodo archives is a maintainer task — see
@@ -309,15 +312,14 @@ Loading is identical to every other source:
 
 ```julia
 entries = list_datasets(FASTMRI; offline = true)
-raw     = load_raw(first(entries))    # range-extracts the .h5, converts to ISMRMRD, loads
+raw     = load_ismrmrd(first(entries))    # range-extracts the .h5, converts to ISMRMRD, loads
 ```
 
 ## Caching
 
-Downloads are cached in a per-package scratchspace (persists across sessions).
-Transfers go to a temporary `.part` file and are renamed atomically on success,
-so an interrupted download never poisons the cache. A `.meta.toml` sidecar records
-the URL, size and SHA-256.
+Files are kept in the configured directory: those of the providers, unmodified, in
+`original/<source>/`, and the ISMRMRD files made from them in `ismrmrd/v<N>/<source>/`. Transfers
+go to a temporary `.part` file and are renamed when they are complete.
 
 ```julia
 cache_path(entry); is_cached(entry)

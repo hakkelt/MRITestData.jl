@@ -1,85 +1,111 @@
-@testitem "cache (offline)" begin
+@testitem "cache: layout of the download directory (offline)" begin
     using MRITestData
-    using MRITestData: CACHE_DIR, cache_path, _write_meta, _sha256_hex
+    using MRITestData: CACHE_DIR, _ismrmrd_path
 
     mktempdir() do tmp
         old = CACHE_DIR[]
         CACHE_DIR[] = tmp
         try
-            e = list_datasets(OCMR_SOURCE; offline = true)[1]
-
-            @test !is_cached(e)
+            e = first(list_datasets(CMRXRECON2024; offline = true))
             path = cache_path(e)
-            @test startswith(path, tmp)
-            @test endswith(path, ".h5")
-
-            # Fake a completed download: write a file + matching sidecar.
-            mkpath(dirname(path))
-            write(path, b"not really hdf5 but enough for cache bookkeeping")
-            digest = _sha256_hex(path)
-            _write_meta(e, path, digest)
-
-            @test is_cached(e)               # no pinned sha256 -> existence suffices
-
-            # Pinned-but-mismatched checksum must invalidate the cache.
-            e_bad = MRITestData.DatasetEntry(;
-                source = e.source, id = e.id,
-                name = e.name, location = e.location, sha256 = "deadbeef"
-            )
-            @test !is_cached(e_bad)
-
-            # Pinned-and-matching checksum is cached.
-            e_ok = MRITestData.DatasetEntry(;
-                source = e.source, id = e.id,
-                name = e.name, location = e.location, sha256 = digest
-            )
-            @test is_cached(e_ok)
-
-            # clear_cache removes it.
-            clear_cache(; source = OCMR_SOURCE)
+            @test path == joinpath(tmp, "original", "cmrxrecon2024", e.id * ".mat")
+            made = _ismrmrd_path(e)
+            other_version = joinpath(tmp, "ismrmrd", "v0", "cmrxrecon2024", "x.h5")
+            other_source = joinpath(tmp, "original", "ocmr", "x.h5")
+            mine = joinpath(tmp, "notes.txt")
             @test !is_cached(e)
+            for f in (path, made, other_version, other_source, mine)
+                mkpath(dirname(f))
+                write(f, "x")
+            end
+            @test is_cached(e)
+
+            clear_cache(; source = CMRXRECON2024)
+            @test !any(isfile, (path, made, other_version))
+            @test isfile(other_source)
+            clear_cache()
+            @test !isfile(other_source)
+            @test isfile(mine)
         finally
             CACHE_DIR[] = old
         end
     end
 end
 
-@testitem "cached file stays valid after load_raw patches it (offline)" setup = [Fixtures] begin
+@testitem "ismrmrd_file: defects are repaired in a copy (offline)" setup = [Fixtures] begin
     using MRITestData
-    using MRITestData: CACHE_DIR, cache_path, _read_meta, _write_meta, _sha256_hex
+    using MRITestData: CACHE_DIR, _ismrmrd_path, ISMRMRDFile
+    using MRIBase: RawAcquisitionData
     const HDF5 = MRITestData.HDF5
+
+    function add_ecg_description(path)
+        block = "<waveformInformation><waveformName>ECG</waveformName></waveformInformation>"
+        return HDF5.h5open(path, "r+") do h
+            xml = read(h["/dataset/xml"])[1]
+            HDF5.delete_object(h, "/dataset/xml")
+            h["/dataset/xml"] = [replace(xml, "</ismrmrdHeader>" => block * "</ismrmrdHeader>")]
+        end
+    end
+    same_data(a, b) = [p.data for p in a.profiles] == [p.data for p in b.profiles] &&
+        [p.traj for p in a.profiles] == [p.traj for p in b.profiles]
+    dwell_times(raw) = [p.head.sample_time_us for p in raw.profiles]
 
     mktempdir() do tmp
         old = CACHE_DIR[]
-        CACHE_DIR[] = tmp
+        CACHE_DIR[] = joinpath(tmp, "cache")
         try
-            e = first(list_datasets(OCMR_SOURCE; offline = true))
-            path = cache_path(e)
-            mkpath(dirname(path))
-            Fixtures.write_cartesian_fixture(path)
-            block = "<waveformInformation><waveformName>ECG</waveformName></waveformInformation>"
-            HDF5.h5open(path, "r+") do h
-                xml = read(h["/dataset/xml"])[1]
-                HDF5.delete_object(h, "/dataset/xml")
-                h["/dataset/xml"] = [replace(xml, "</ismrmrdHeader>" => block * "</ismrmrdHeader>")]
+            function entry_of(file)
+                return MRITestData.DatasetEntry(;
+                    source = OCMR_SOURCE, id = first(splitext(basename(file))), name = "x",
+                    location = MRITestData.FileLocation("file://" * file),
+                )
             end
-            digest = _sha256_hex(path)
-            _write_meta(e, path, digest)
-            @test is_cached(e)
-            @test !isempty(load_raw(e).profiles)
-            @test _sha256_hex(path) != digest        # patched in place
-            @test is_cached(e)
-            @test _read_meta(e)["sha256"] == digest
 
-            # A file changed by something else is not made valid by the patch.
-            HDF5.h5open(path, "r+") do h
-                xml = read(h["/dataset/xml"])[1]
-                HDF5.delete_object(h, "/dataset/xml")
-                h["/dataset/xml"] = [replace(xml, "</ismrmrdHeader>" => block * "</ismrmrdHeader>")]
+            @testset "no defect: the original is used" begin
+                e = entry_of(write_cartesian_fixture(joinpath(tmp, "good.h5")))
+                @test ismrmrd_file(e; progress = false) == cache_path(e)
+                @test !isfile(_ismrmrd_path(e))
             end
-            @test !is_cached(e)
-            load_raw(path)
-            @test !is_cached(e)
+
+            @testset "description of the ECG waveforms" begin
+                src = write_cartesian_fixture(joinpath(tmp, "ecg.h5"))
+                expected = load_ismrmrd(src)
+                add_ecg_description(src)
+                before = read(src)
+                @test_throws Exception RawAcquisitionData(ISMRMRDFile(src))
+                @test same_data(load_ismrmrd(src), expected)
+                @test load_ismrmrd(src).params == expected.params
+                @test read(src) == before
+
+                e = entry_of(src)
+                made = ismrmrd_file(e; progress = false)
+                @test made == _ismrmrd_path(e)
+                @test read(cache_path(e)) == before
+                # Any ISMRMRD reader can read the copy.
+                @test same_data(RawAcquisitionData(ISMRMRDFile(made)), expected)
+
+                # Used again without the original, made again when the original is newer.
+                rm(cache_path(e))
+                @test ismrmrd_file(e; progress = false) == made
+                @test !is_cached(e)
+                ismrmrd_file(e; force = true, progress = false)
+                @test is_cached(e)
+            end
+
+            @testset "missing dwell time" begin
+                description = Dict{String, Any}("identifier" => "x", "readTime_ns" => 64, "simplingTime_ns" => 2)
+                src = write_radial_fixture(
+                    joinpath(tmp, "dwell.h5"); nsamp = 32, sample_time_us = 0, trajectory_description = description
+                )
+                before = read(src)
+                e = entry_of(src)
+                made = ismrmrd_file(e; progress = false)
+                raw = RawAcquisitionData(ISMRMRDFile(made))
+                @test all(==(2.0f0), dwell_times(raw))
+                @test same_data(raw, RawAcquisitionData(ISMRMRDFile(src)))
+                @test dwell_times(load_ismrmrd(src)) == dwell_times(raw)
+                @test read(src) == read(cache_path(e)) == before
+            end
         finally
             CACHE_DIR[] = old
         end
@@ -88,7 +114,7 @@ end
 
 @testitem "download to an explicit path leaves the cache alone (offline)" begin
     using MRITestData
-    using MRITestData: CACHE_DIR, cache_path, _meta_path
+    using MRITestData: CACHE_DIR
 
     mktempdir() do tmp
         old = CACHE_DIR[]
@@ -100,16 +126,16 @@ end
                 source = OCMR_SOURCE, id = "nested/file", name = "x",
                 location = MRITestData.FileLocation("file://" * src),
             )
-            out = download_dataset(e; path = joinpath(tmp, "out"), progress = false)
+            out = download_original(e; path = joinpath(tmp, "out"), progress = false)
             @test read(out, String) == "payload"
-            @test !isfile(_meta_path(e))
             @test !is_cached(e)
 
-            cached = download_dataset(e; progress = false)
+            cached = download_original(e; progress = false)
             @test cached == cache_path(e)
-            sidecar = read(_meta_path(e), String)
-            download_dataset(e; path = joinpath(tmp, "out"), force = true, progress = false)
-            @test read(_meta_path(e), String) == sidecar
+            # An existing file is kept unless `force` is set.
+            write(src, "changed")
+            @test read(download_original(e; progress = false), String) == "payload"
+            @test read(download_original(e; force = true, progress = false), String) == "changed"
         finally
             CACHE_DIR[] = old
         end
@@ -185,61 +211,6 @@ end
     end
 end
 
-@testitem "copy_dataset copies a cached file to a custom destination" begin
-    using MRITestData
-    using MRITestData: CACHE_DIR, _write_meta, _sha256_hex
-
-    mktempdir() do tmp
-        old = CACHE_DIR[]
-        CACHE_DIR[] = tmp
-        try
-            e = list_datasets(OCMR_SOURCE; offline = true)[1]
-            path = cache_path(e)
-
-            # Fake a completed download.
-            mkpath(dirname(path))
-            write(path, b"fake dataset content for copy test")
-            digest = _sha256_hex(path)
-            _write_meta(e, path, digest)
-
-            dest = joinpath(tmp, "copy_dest.h5")
-            result = copy_dataset(e; dest = dest, progress = false)
-            @test result == dest
-            @test isfile(dest)
-            @test read(dest) == read(path)
-        finally
-            CACHE_DIR[] = old
-        end
-    end
-end
-
-@testitem "is_cached uses mtime when no sha256 is pinned" begin
-    using MRITestData
-    using MRITestData: CACHE_DIR, _write_meta, _sha256_hex
-
-    mktempdir() do tmp
-        old = CACHE_DIR[]
-        CACHE_DIR[] = tmp
-        try
-            e = list_datasets(OCMR_SOURCE; offline = true)[1]
-            path = cache_path(e)
-            mkpath(dirname(path))
-            write(path, b"initial content")
-            digest = _sha256_hex(path)
-            _write_meta(e, path, digest)
-
-            @test is_cached(e)
-
-            # Modify the file — mtime changes, cache should be invalidated.
-            sleep(0.01)   # ensure mtime differs (filesystem resolution)
-            write(path, b"modified content")
-            @test !is_cached(e)
-        finally
-            CACHE_DIR[] = old
-        end
-    end
-end
-
 @testitem "refresh_index no-arg returns one path per source (offline)" begin
     using MRITestData
     using MRITestData: CACHE_DIR, INDEX_URL
@@ -254,37 +225,6 @@ end
             @test all(isfile, paths)
         finally
             CACHE_DIR[], INDEX_URL[] = old
-        end
-    end
-end
-
-@testitem "clear_cache leaves files of the user alone (offline)" begin
-    using MRITestData
-    using MRITestData: CACHE_DIR, cache_path, _write_meta, _converted_path
-
-    mktempdir() do tmp
-        old = CACHE_DIR[]
-        CACHE_DIR[] = tmp
-        try
-            e = first(list_datasets(M4RAW; offline = true))
-            path = cache_path(e)
-            mkpath(dirname(path))
-            write(path, "download")
-            _write_meta(e, path, "")
-            own = [path, path * ".meta.toml", _converted_path(e), first(splitext(path)) * "__mrd.h5", path * ".part"]
-            foreach(f -> isfile(f) || write(f, "x"), own)
-            user = [joinpath(tmp, "m4raw", "notes.txt"), joinpath(dirname(path), "my_recon.h5")]
-            foreach(f -> write(f, "mine"), user)
-
-            clear_cache(; source = M4RAW)
-            @test !any(isfile, own)
-            @test all(isfile, user)
-
-            foreach(rm, user)
-            clear_cache()
-            @test !isdir(joinpath(tmp, "m4raw"))
-        finally
-            CACHE_DIR[] = old
         end
     end
 end

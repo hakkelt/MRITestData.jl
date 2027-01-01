@@ -70,7 +70,7 @@ end
     # Smallest member, pulled via Zenodo ZIP range-extraction + DEFLATE inflate, then
     # converted from fastMRI layout to a cached Cartesian ISMRMRD on first load.
     sm = first(sort(es; by = e -> e.location.stored_bytes))
-    raw = load_raw(sm)
+    raw = load_ismrmrd(sm)
     @test !isempty(raw.profiles)
     # M4Raw is fully-sampled Cartesian with a 4-channel head coil.
     @test lowercase(get(raw.params, "trajectory", "")) == "cartesian"

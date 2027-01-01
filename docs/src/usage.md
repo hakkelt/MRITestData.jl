@@ -204,30 +204,34 @@ MRITestData.get_download_path()               # current value (`nothing` until s
 MRITestData.unset_download_path!()            # forget it — downloads refused again
 ```
 
-Until then [`download_dataset`](@ref), [`copy_dataset`](@ref) and an entry-based
-[`load_raw`](@ref) throw. Everything below the download path — the `.part` staging
-files, `.meta.toml` sidecars and the cached ISMRMRD conversions — lives under whichever
-location you pick.
+Until then nothing is downloaded: [`download_original`](@ref), and [`ismrmrd_file`](@ref) and
+[`load_ismrmrd`](@ref) of an entry, throw.
+
+The directory has two folders. `original/<source>/` holds the files as the providers serve them,
+which the package never modifies, and `ismrmrd/v<N>/<source>/` the ISMRMRD files made from them,
+where `N` changes when the conversion does. Either can be deleted to save space: a dataset whose
+ISMRMRD file exists is loaded without its original.
 
 ```julia
 entry = first(list_datasets(OCMR_SOURCE; fully_sampled = true))
-path  = download_dataset(entry)            # -> configured location, returns the local path
+path  = ismrmrd_file(entry)           # an ISMRMRD file of any dataset
+path  = download_original(entry)      # the file as the provider serves it
 ```
 
 Downloads stream to a temporary `.part` file and are renamed atomically on success, so
-an interrupted transfer never poisons the cache. A `ProgressMeter` bar is shown by
+an interrupted transfer leaves no incomplete file. A `ProgressMeter` bar is shown by
 default (`progress = false` to opt out). A `max_bytes` guard prevents accidentally
 pulling a very large file:
 
 ```julia
-download_dataset(entry; progress = false, max_bytes = 2_000_000_000)
+download_original(entry; progress = false, max_bytes = 2_000_000_000)
 ```
 
 Pass `path` for a one-off destination without changing the default (this also works
 before any default is configured):
 
 ```julia
-download_dataset(entry; path = "/tmp/mri")   # -> /tmp/mri/<id>.h5
+download_original(entry; path = "/tmp/mri")   # -> /tmp/mri/<id>.h5
 ```
 
 For archive-backed sources this fetches **only the requested file's bytes** via HTTP
@@ -242,25 +246,18 @@ clear_cache()                       # all sources
 clear_cache(; source = OCMR_SOURCE) # one source
 ```
 
-[`copy_dataset`](@ref) ensures a file is available at a path of your choice, copying
-from the cache without an HTTP request when it is already present and unmodified:
-
-```julia
-copy_dataset(entry; dest = "/data/my_scan.h5")
-```
-
 ## Loading the raw data
 
-[`load_raw`](@ref) accepts an ISMRMRD file **path** *or* a
+[`load_ismrmrd`](@ref) accepts an ISMRMRD file **path** *or* a
 [`DatasetEntry`](@ref)/[`DatasetHandle`](@ref) directly (downloaded and cached on first
 use) and always returns a
 [`RawAcquisitionData`](https://magneticresonanceimaging.github.io/MRIReco.jl/latest/acquisitionData/#Raw-Data):
 
 ```julia
-raw = load_raw(entry)        # profiles + parsed XML header
+raw = load_ismrmrd(entry)        # profiles + parsed XML header
 ```
 
-See [What `load_raw` returns](@ref) for the structure and the axis conventions. This
+See [What `load_ismrmrd` returns](@ref) for the structure and the axis conventions. This
 works uniformly for every source: ISMRMRD sources load directly; `.mat` and
 fastMRI-layout sources are converted to a cached ISMRMRD file transparently.
 
@@ -304,7 +301,7 @@ MRITestData.fastmri_url_expires()    # DateTime UTC, or nothing if not stored
 
 # After the offset map is committed (maintainer task), use the standard API:
 entries = list_datasets(FASTMRI; offline = true, anatomy = :knee)
-raw     = load_raw(first(entries))
+raw     = load_ismrmrd(first(entries))
 ```
 
 Until a populated `data/fastmri_map.csv` is committed, `list_datasets(FASTMRI)` is empty
@@ -325,7 +322,7 @@ left to a dedicated package such as
 using MRITestData, Ristretto
 
 entry = first(list_datasets(OCMR_SOURCE; fully_sampled = true))
-acq   = AcquisitionInfo(load_raw(entry))
+acq   = AcquisitionInfo(load_ismrmrd(entry))
 
 img = reconstruct(acq, DirectReconstruction(; coil_combination = RootSumSquares()))
 ```
@@ -346,7 +343,7 @@ by ESPIRiT from the calibration region:
 using MRITestData, Ristretto
 
 entry = first(list_datasets(CMRXRECON300; offline = true, orientation = :short_axis))   # R ≈ 3, ships ACS
-acq   = AcquisitionInfo(load_raw(entry))
+acq   = AcquisitionInfo(load_ismrmrd(entry))
 
 # CMRxRecon-300 files carry the ACS lines, which `AcquisitionInfo` keeps next to the
 # imaging k-space as `:calibration` extra profiles. Estimate the sensitivity maps from them.
@@ -371,7 +368,7 @@ Regularized reconstruction adds penalties to the same call, for example
 using MRITestData, MRIReco
 
 entry = first(list_datasets(M4RAW; offline = true, split = :val))
-acq   = AcquisitionData(load_raw(entry))
+acq   = AcquisitionData(load_ismrmrd(entry))
 
 params = MRIReco.defaultRecoParams()
 params[:reco] = "direct"
@@ -387,7 +384,7 @@ using MRITestData, BartIO
 using MRIBase: flag_is_set
 
 entry = first(list_datasets(CMRXRECON300; offline = true, orientation = :short_axis))
-raw   = load_raw(entry)
+raw   = load_ismrmrd(entry)
 
 # k-space and calibration lines of the first slice and frame, as (x, y, z, coil) arrays
 nx, ny, _ = raw.params["encodedSize"]

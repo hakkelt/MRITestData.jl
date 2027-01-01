@@ -132,7 +132,7 @@ end
         end
         dest = tempname() * ".h5"
         _cmrxrecon_to_ismrmrd(k, mask, dest)
-        raw = load_raw(dest)
+        raw = load_ismrmrd(dest)
         @test lowercase(get(raw.params, "trajectory", "")) == "cartesian"
         @test size(raw.profiles[1].data) == (nx, nc)
         @test raw.params["encodedSize"][1:2] == [nx, ny]
@@ -149,7 +149,7 @@ end
         mask[:, [5, 6, 7], 2] .= true
         dest = tempname() * ".h5"
         _cmrxrecon_to_ismrmrd(k, mask, dest)
-        kbc = ky_by_contrast(load_raw(dest))
+        kbc = ky_by_contrast(load_ismrmrd(dest))
         @test kbc[1] == [2, 3]
         @test kbc[2] == [5, 6, 7]
     end
@@ -157,7 +157,7 @@ end
     @testset "FullSample (mask = trues) → all lines, every frame" begin
         dest = tempname() * ".h5"
         _cmrxrecon_to_ismrmrd(k, trues(nx, ny), dest)
-        kbc = ky_by_contrast(load_raw(dest))
+        kbc = ky_by_contrast(load_ismrmrd(dest))
         @test kbc[1] == collect(1:ny)
         @test kbc[2] == collect(1:ny)
     end
@@ -168,7 +168,7 @@ end
         mask[1, 1, 2] = true; mask[4, 4, 2] = true                          # ky 1,4
         dest = tempname() * ".h5"
         _cmrxrecon_to_ismrmrd(k, mask, dest)
-        kbc = ky_by_contrast(load_raw(dest))
+        kbc = ky_by_contrast(load_ismrmrd(dest))
         @test kbc[1] == [2, 3, 6]
         @test kbc[2] == [1, 4]
     end
@@ -179,7 +179,7 @@ end
         mask[:, [3, 4]] .= true
         dest = tempname() * ".h5"
         _cmrxrecon_to_ismrmrd(kb, mask, dest)
-        raw = load_raw(dest)
+        raw = load_ismrmrd(dest)
         @test ky_by_contrast(raw)[1] == [3, 4]
         @test size(raw.profiles[1].data) == (nx, nc)
     end
@@ -192,7 +192,7 @@ end
     training = filter(e -> e.split === :train, es)
     @test !isempty(training)
     fs = first(sort(training; by = e -> something(e.approx_size_bytes, typemax(Int))))
-    raw = load_raw(fs)
+    raw = load_ismrmrd(fs)
     @test lowercase(get(raw.params, "trajectory", "")) == "cartesian"
     @test !isempty(raw.profiles)
 end
@@ -205,7 +205,7 @@ end
     @test !isempty(aftercomp)
     # Smallest entry across ValidationSet and TestSet, fetched via Synapse range requests.
     fs = first(sort(aftercomp; by = e -> something(e.approx_size_bytes, typemax(Int))))
-    raw = load_raw(fs)
+    raw = load_ismrmrd(fs)
     @test lowercase(get(raw.params, "trajectory", "")) == "cartesian"
     @test !isempty(raw.profiles)
 end

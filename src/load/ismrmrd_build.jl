@@ -102,15 +102,6 @@ function _vendor_name(e::DatasetEntry)
     return v === :ge ? "GE" : titlecase(String(v))
 end
 
-# Version of the conversions to ISMRMRD. It is part of the converted file's name, so files
-# converted by another version of the code are not reused: increase it whenever the output of
-# any converter changes.
-const _ISMRMRD_VERSION = 5
-
-# Where the converted file of `e` is cached: next to the downloaded file.
-_converted_path(e::DatasetEntry) =
-    string(first(splitext(cache_path(e))), "__mrd_v", _ISMRMRD_VERSION, ".h5")
-
 # Write `params` + `profiles` to `dest` atomically (via `<dest>.part`), so an interrupted
 # conversion never leaves a half-written file in the cache.
 function _write_ismrmrd(dest::AbstractString, params::Dict{String, Any}, profiles::Vector{Profile})

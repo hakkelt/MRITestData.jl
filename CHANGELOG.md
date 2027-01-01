@@ -14,6 +14,14 @@ All notable changes to MRITestData.jl are documented here. The format follows
   from there. It no longer collects metadata from the two providers on the user's machine.
 - **Breaking:** where a file is downloaded from is in `entry.location`, and for CMRxRecon-300 also in
   `entry.calibration`. They replace `entry.url` and the dictionary `entry.locator`.
+- **Breaking:** `download_dataset` is `download_original`, and `load_raw` is `load_ismrmrd`. The
+  new `ismrmrd_file` returns the path of an ISMRMRD file for any dataset.
+- **Breaking:** downloads are stored in `original/<source>/` and are never modified. Converted files,
+  and copies of OCMR and USC Speech files with their defects repaired, are in
+  `ismrmrd/v<N>/<source>/`. Files stored by earlier versions are not used; to keep a download, move
+  it from `<source>/` to `original/<source>/`, unless it is from OCMR or mridata.org: those were
+  modified when loaded if they had a description of ECG waveforms.
+- `load_ismrmrd` of a path does not modify the file.
 - All sources follow the same rule for repeating failed requests. An expired fastMRI link gives an
   error that says so.
 - The values that were entered by hand for three mridata.org datasets are gone: sizes are the real
@@ -27,6 +35,8 @@ All notable changes to MRITestData.jl are documented here. The format follows
 
 - **Breaking:** `set_chunk_size!`, `get_chunk_size`, `set_min_file_size!`, `get_min_file_size`,
   `PARALLEL_CHUNKS` and `PARALLEL_MIN_BYTES`.
+- **Breaking:** `copy_dataset`, and the field `sha256` with the keyword `verify`. No catalog has
+  checksums.
 
 ### Fixed
 

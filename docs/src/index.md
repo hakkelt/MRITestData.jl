@@ -17,8 +17,8 @@ Supported sources:
 | [`FASTMRI`](https://fastmri.med.nyu.edu) | knee, brain, prostate, breast multi-coil k-space (NYU/FAIR) | fastMRI `.h5` → ISMRMRD | form-gated (90-day signed URLs) |
 
 All sources are exposed through one uniform pipeline —
-[`list_datasets`](@ref)/[`query`](@ref) → [`download_dataset`](@ref) →
-[`load_raw`](@ref) — yielding a
+[`list_datasets`](@ref)/[`query`](@ref) → [`download_original`](@ref) →
+[`load_ismrmrd`](@ref) — yielding a
 [`RawAcquisitionData`](https://magneticresonanceimaging.github.io/MRIReco.jl/latest/acquisitionData/#Raw-Data).
 ISMRMRD files are read via
 [`MRIFiles`](https://magneticresonanceimaging.github.io/MRIReco.jl/latest/acquisitionData/#Raw-Data);
@@ -32,7 +32,7 @@ page does not repeat it.
 
 | If you want to… | Read |
 |---|---|
-| understand k-space, ISMRMRD, and what `load_raw` returns | [Concepts & data model](@ref) |
+| understand k-space, ISMRMRD, and what `load_ismrmrd` returns | [Concepts & data model](@ref) |
 | go from install to a reconstructed image | [Tutorial](@ref) |
 | look up a term | [Glossary](@ref) |
 | filter, browse, cache, reconstruct | [Usage](@ref) |
@@ -73,10 +73,10 @@ entries = list_datasets(OCMR_SOURCE; fully_sampled = true)
 MRITestData.set_download_path!(:cache)   # the package Scratch cache, or pass a directory
 
 # Download (cached) → returns the path to the local .h5 file
-path = download_dataset(first(entries))
+path = download_original(first(entries))
 
 # Load the raw data
-raw = load_raw(path)    # RawAcquisitionData (or pass the entry directly)
+raw = load_ismrmrd(path)    # RawAcquisitionData (or pass the entry directly)
 ```
 
 The [Tutorial](@ref) continues from here to a reconstructed image.
