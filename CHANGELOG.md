@@ -6,13 +6,16 @@ All notable changes to MRITestData.jl are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.3]
+
 ### Changed
 
 - CMRxRecon-300 T1/T2 mapping conversions hold the calibration scan once per slice, as contrast
   0, instead of once per weighting. All CMRxRecon files are converted again on the next load.
 - The documentation and `examples/reconstruct_all_types.jl` reconstruct with
   [Ristretto.jl](https://github.com/hakkelt/Ristretto.jl), and need Julia 1.11 or later. The
-  usage page also has an example for MRIReco.jl and one for BART. The package itself still does not depend on a reconstruction package.
+  usage page also has an example for MRIReco.jl and one for BART. The package itself does not
+  depend on a reconstruction package.
 
 ### Fixed
 
@@ -34,6 +37,7 @@ All notable changes to MRITestData.jl are documented here. The format follows
   no longer overwrites the metadata of the cached copy.
 - fastMRI breast entries have the patient number as `subject_id`, not the number of the file
   within the patient, and the 558 `multicoil_test_full` brain entries are marked fully sampled.
+- fastMRI brain entries have their `contrast` and `contrast_agent`, read from the file name.
 - `examples/reconstruct_all_types.jl` selects USC Speech, M4Raw and fastMRI entries again.
   It filtered on catalog keys that no longer exist and skipped these sources silently.
 

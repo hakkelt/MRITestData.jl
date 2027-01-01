@@ -10,7 +10,7 @@ If a term is unfamiliar, see [Concepts & data model](@ref) and the [Glossary](@r
 
 ```julia
 using Pkg
-Pkg.add(url = "https://github.com/hakkelt/MRITestData.jl")   # not yet in the General registry
+Pkg.add("MRITestData")
 ```
 
 `MRITestData` pulls in `MRIFiles` (and HDF5) but **no** reconstruction

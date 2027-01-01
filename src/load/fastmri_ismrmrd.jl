@@ -187,7 +187,7 @@ function _fastmri_ismrmrd_path(e::DatasetEntry)
         enc_fov = [enc_fov_x, enc_fov_y, Float64(nz)],
         recon_fov = [recon_fov_x, recon_fov_y, Float64(nz)],
         field_strength_T = Float64(something(e.field_strength, 1.5f0)),
-        enc_lim_1 = MRIFiles.Limit(lim_min * multiplier, lim_max * multiplier, lim_ctr * multiplier),
+        enc_lim_1 = MRIBase.Limit(lim_min * multiplier, lim_max * multiplier, lim_ctr * multiplier),
         slice_center = div(nz - 1, 2),
         contrast_center = div(nt - 1, 2),
     )

@@ -7,7 +7,6 @@
 # from the cached HDF5 file before MRIFiles reads it — done in-place once so
 # subsequent loads are free.
 function _patch_ismrmrd_if_needed!(path::AbstractString)
-    HDF5 = MRIFiles.HDF5
     # `h[name]` is typed `Union{Dataset,Datatype,Group}`; `/dataset/xml` is always a
     # Dataset. Assert it so `read` resolves to `read(::Dataset)` (also keeps JET happy).
     xml = HDF5.h5open(path) do h

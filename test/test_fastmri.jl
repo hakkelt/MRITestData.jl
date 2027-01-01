@@ -79,6 +79,20 @@ end
     @test all(e -> e.fully_sampled === (e in full), test)
 end
 
+@testitem "FastMRI: brain contrast is read from the file name" tags = [] begin
+    using MRITestData
+    brain = filter(e -> e.anatomy === :brain, list_datasets(FASTMRI; offline = true))
+    @test !any(e -> e.contrast === :unknown, brain)
+    for (token, contrast, agent) in (
+            ("AXT1POST", :t1, true), ("AXT1PRE", :t1, false), ("AXT1", :t1, false),
+            ("AXT2", :t2, nothing), ("AXFLAIR", :fluid_attenuated, nothing),
+        )
+        es = filter(e -> occursin("_$(token)_", e.id), brain)
+        @test !isempty(es)
+        @test all(e -> e.contrast === contrast && e.contrast_agent === agent, es)
+    end
+end
+
 @testitem "FastMRI: source metadata" tags = [] begin
     using MRITestData
     @test MRITestData.source_name(FASTMRI) == "fastmri"

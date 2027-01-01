@@ -39,7 +39,7 @@ Push-style tar reader. Feed decompressed bytes with [`feed!`](@ref); `on_member`
 called with a [`TarMember`](@ref) for each regular file, in archive order.
 """
 mutable struct TarScanner
-    buf::Vector{UInt8}     # unconsumed bytes
+    const buf::Vector{UInt8}     # unconsumed bytes
     base::Int              # uncompressed offset of buf[1] (0-based)
     state::_State
     meta_kind::Symbol      # :longname (GNU L) or :pax (x) while in COLLECT_META
@@ -47,7 +47,7 @@ mutable struct TarScanner
     meta_raw::Vector{UInt8}
     skip_need::Int         # padded file-data bytes still to skip
     pending_path::Union{Nothing, String}   # name override from a preceding L/x record
-    on_member::Function
+    const on_member::Function
 end
 
 TarScanner(on_member::Function) =

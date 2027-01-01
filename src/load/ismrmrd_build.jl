@@ -50,7 +50,7 @@ function _ismrmrd_params(;
         enc_fov::Vector{Float64} = [Float64(nx), Float64(ny), Float64(nz)],
         recon_fov::Vector{Float64} = enc_fov,
         field_strength_T::Float64 = 3.0,
-        enc_lim_1::MRIFiles.Limit = MRIFiles.Limit(0, ny - 1, div(ny, 2)),
+        enc_lim_1::MRIBase.Limit = MRIBase.Limit(0, ny - 1, div(ny, 2)),
         slice_center::Int = div(nz, 2),
         contrast_center::Int = div(nt, 2),
     )
@@ -65,9 +65,9 @@ function _ismrmrd_params(;
         "systemFieldStrength_T" => Float32(field_strength_T),
         "H1resonanceFrequency_Hz" => 123_200_000,
         "enc_lim_kspace_encoding_step_1" => enc_lim_1,
-        "enc_lim_kspace_encoding_step_2" => MRIFiles.Limit(0, 0, 0),
-        "enc_lim_slice" => MRIFiles.Limit(0, nz - 1, slice_center),
-        "enc_lim_contrast" => MRIFiles.Limit(0, nt - 1, contrast_center),
+        "enc_lim_kspace_encoding_step_2" => MRIBase.Limit(0, 0, 0),
+        "enc_lim_slice" => MRIBase.Limit(0, nz - 1, slice_center),
+        "enc_lim_contrast" => MRIBase.Limit(0, nt - 1, contrast_center),
     )
 end
 

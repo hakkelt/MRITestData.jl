@@ -1,4 +1,8 @@
-/Manifest.toml
+Manifest.toml
+Manifest-v*.toml
+*.jl.cov
+*.jl.*.cov
+*.jl.mem
 docs/build/
 LocalPreferences.toml
 Scratch/

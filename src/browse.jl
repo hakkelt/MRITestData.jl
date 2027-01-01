@@ -3,10 +3,13 @@
 # Can be used directly from the Julia REPL via `run_browser()`, or installed as
 # the standalone shell command `mridata-browser` via Pkg.Apps.
 
-using Tachikoma
-using Tachikoma.Paged
-# Extended with new methods, so they must be imported by name.
-import Tachikoma: view, update!, should_quit, task_queue, pre_render!
+using Tachikoma:
+    Tachikoma, Block, Buffer, Frame, GraphicsRegion, KeyEvent, Model, MouseEvent, PagedDataTable,
+    PixelSnapshot, Rect, Span, StatusBar, TaskEvent, TaskQueue, TextInput, app, bottom, center,
+    col_right, handle_key!, handle_mouse!, inner, mouse_left, mouse_press, pdt_set_provider!,
+    record_app, render, right, set_char!, set_string!, set_text!, spawn_task!, text, tstyle
+using Tachikoma.Paged:
+    ColumnFilter, InMemoryPagedProvider, PageRequest, PagedColumn, fetch_page, pdt_fetch!
 
 # ── Column definitions ────────────────────────────────────────────────────────
 #
@@ -174,8 +177,8 @@ struct DownloadRequest
 end
 
 mutable struct BrowserModel <: Model
-    entries::Vector{DatasetEntry}
-    pdt::PagedDataTable
+    const entries::Vector{DatasetEntry}
+    const pdt::PagedDataTable
     columns::Vector{PagedColumn}  # base columns, plus this session's source-adaptive ones
     size_col::Union{Nothing, Int}      # position of "Size" in `columns`; nothing when hidden
     # local-row-index (into `pdt.provider.data`) for each global `entries` index currently
@@ -184,19 +187,19 @@ mutable struct BrowserModel <: Model
     row_index_of::Dict{Int, Int}
     stage::Symbol
     selected::Union{Nothing, DatasetEntry}
-    path_input::TextInput
-    token_input::TextInput
+    const path_input::TextInput
+    const token_input::TextInput
     quit::Bool
     # Why the loop exited: `nothing` for a plain quit, a request to act on otherwise.
     request::Union{Nothing, DownloadRequest}
     # background size-fetching
-    tq::TaskQueue
+    const tq::TaskQueue
     last_prefetch_page::Int      # page number for which we last fired a prefetch
     prefetch_generation::Int     # incremented each time we fire; used to discard stale results
     # expression query overlay (`/`)
     active_query::String                       # applied query text; "" = none
     active_query_indices::Union{Nothing, Vector{Int}}  # matching global `entries` indices
-    expr_input::TextInput
+    const expr_input::TextInput
     query_error::String
     # column-visibility picker (`c`)
     visible_columns::Union{Nothing, Vector{String}}    # nothing = every column shown
@@ -205,7 +208,7 @@ mutable struct BrowserModel <: Model
     # Missing-value filter — column name → `:present` (keep only entries that carry a value)
     # or `:missing` (keep only entries that don't). Cycled from the filter modal (`p`);
     # applied by `_rebuild_provider!` alongside the expression query.
-    missingness_filters::Dict{String, Symbol}
+    const missingness_filters::Dict{String, Symbol}
 end
 
 # Persisted browser column selection (the `c` picker). Stored in `LocalPreferences.toml`
@@ -353,8 +356,8 @@ _needs_synapse_token(e::DatasetEntry) =
     (e.source isa CMRxRecon2024 || e.source isa CMRxRecon300) && isempty(get_synapse_token())
 _needs_synapse_token(::Nothing) = false
 
-should_quit(m::BrowserModel) = m.quit
-task_queue(m::BrowserModel) = m.tq
+Tachikoma.should_quit(m::BrowserModel) = m.quit
+Tachikoma.task_queue(m::BrowserModel) = m.tq
 
 # Leave the event loop, optionally with work for `run_browser` to do once the terminal is
 # released. Both exits go through here so "quit" and "quit in order to download" are
@@ -431,11 +434,11 @@ function _maybe_prefetch!(m::BrowserModel)
     return _fire_prefetch!(m)
 end
 
-pre_render!(m::BrowserModel) = _maybe_prefetch!(m)
+Tachikoma.pre_render!(m::BrowserModel) = _maybe_prefetch!(m)
 
 # ── Event handling ────────────────────────────────────────────────────────────
 
-function update!(m::BrowserModel, evt::KeyEvent)
+function Tachikoma.update!(m::BrowserModel, evt::KeyEvent)
     m.stage === :browse && return _update_browse!(m, evt)
     m.stage === :confirm && return _update_confirm!(m, evt)
     m.stage === :token && return _update_token!(m, evt)
@@ -446,13 +449,13 @@ function update!(m::BrowserModel, evt::KeyEvent)
     return nothing
 end
 
-function update!(m::BrowserModel, evt::MouseEvent)
+function Tachikoma.update!(m::BrowserModel, evt::MouseEvent)
     m.stage === :browse && handle_mouse!(m.pdt, evt)
     return nothing
 end
 
 # Handle size-prefetch results arriving from the background TaskQueue.
-function update!(m::BrowserModel, evt::TaskEvent{Tuple{Int, Vector{Int}, Dict{String, Int}}})
+function Tachikoma.update!(m::BrowserModel, evt::TaskEvent{Tuple{Int, Vector{Int}, Dict{String, Int}}})
     evt.id === :size_prefetch || return
     gen, fetch_indices, sizes = evt.value
     gen == m.prefetch_generation || return   # stale result from an old page
@@ -485,7 +488,7 @@ function update!(m::BrowserModel, evt::TaskEvent{Tuple{Int, Vector{Int}, Dict{St
 end
 
 # Fallback handler for other TaskEvent types (e.g. errors from the fetch task).
-update!(m::BrowserModel, ::TaskEvent) = nothing
+Tachikoma.update!(m::BrowserModel, ::TaskEvent) = nothing
 
 function _update_browse!(m::BrowserModel, evt::KeyEvent)
     pdt = m.pdt
@@ -701,7 +704,7 @@ const _HELP_BAR = StatusBar(
     ],
 )
 
-function view(m::BrowserModel, f::Frame)
+function Tachikoma.view(m::BrowserModel, f::Frame)
     buf = f.buffer
     area = f.area
     # Reserve the last row for the help bar.

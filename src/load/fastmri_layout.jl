@@ -41,7 +41,6 @@ end
 # Open a fastMRI-layout file once and return its k-space plus the optional mask
 # (`nothing` when absent) and ISMRMRD header XML (`""` when absent).
 function _read_fastmri_layout(path::AbstractString)
-    HDF5 = MRIFiles.HDF5
     return HDF5.h5open(path) do h
         haskey(h, "kspace") ||
             error("fastMRI-layout file $(path) has no `kspace` dataset (keys: $(keys(h)))")

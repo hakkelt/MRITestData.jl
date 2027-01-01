@@ -62,7 +62,7 @@ function _load_fastmri_gz_index!(archive::AbstractString)
         "missing zran checkpoint index for $(repr(archive)) at $(path); " *
             "generate it with scripts/index_fastmri_gz.jl",
     )
-    raw = CodecZlib.transcode(CodecZlib.GzipDecompressor, read(path))
+    raw = transcode(CodecZlib.GzipDecompressor, read(path))
     _, cps = Zran.read_index(IOBuffer(raw))
     _FASTMRI_GZ_INDEX[archive] = cps
     return cps

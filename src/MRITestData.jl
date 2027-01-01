@@ -57,12 +57,13 @@ using Dates: Dates
 using Preferences: load_preference, set_preferences!
 using PrecompileTools: @compile_workload
 
-import MRIFiles
 import MAT
 import CodecZlib
+using HDF5: HDF5
 using MRIFiles: ISMRMRDFile
 using FileIO: save
 using MRIBase:
+    MRIBase,
     RawAcquisitionData,
     Profile,
     AcquisitionHeader,
