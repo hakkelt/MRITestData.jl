@@ -106,9 +106,15 @@ function _fastmri_entry(row, col)
     anatomy = _fastmri_anatomy(anat_str)
     series_variant = _csv_cell_str(row, col, "series_variant")
 
-    # singlecoil/multicoil (knee, brain) vs. T2/DIFF (prostate sequence token).
+    # `series_variant` is singlecoil/multicoil for knee and brain, and the sequence token
+    # (T2/DIFF) for prostate. Brain files state their sequence in the file name only.
     coil_data = series_variant == "singlecoil" ? :derived : :original
-    brain_token = series_variant in ("singlecoil", "multicoil") ? "" : uppercase(series_variant)
+    brain_token = if anatomy === :brain
+        m = match(r"^file_brain_(AX[A-Z0-9]+)_", basename(path))
+        m === nothing ? "" : String(something(m[1]))
+    else
+        series_variant in ("singlecoil", "multicoil") ? "" : uppercase(series_variant)
+    end
 
     series = _fastmri_series(anatomy, brain_token)
 

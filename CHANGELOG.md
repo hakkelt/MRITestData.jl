@@ -26,6 +26,7 @@ All notable changes to MRITestData.jl are documented here. The format follows
   no longer overwrites the metadata of the cached copy.
 - fastMRI breast entries have the patient number as `subject_id`, not the number of the file
   within the patient, and the 558 `multicoil_test_full` brain entries are marked fully sampled.
+- fastMRI brain entries have their `contrast` and `contrast_agent`, read from the file name.
 
 ## [0.1.2]
 
