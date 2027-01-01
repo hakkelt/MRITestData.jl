@@ -165,7 +165,7 @@ end
 # ── Parser (recursive descent) ────────────────────────────────────────────────
 
 mutable struct _QParser
-    tokens::Vector{_QToken}
+    const tokens::Vector{_QToken}
     pos::Int
 end
 

@@ -177,8 +177,8 @@ struct DownloadRequest
 end
 
 mutable struct BrowserModel <: Model
-    entries::Vector{DatasetEntry}
-    pdt::PagedDataTable
+    const entries::Vector{DatasetEntry}
+    const pdt::PagedDataTable
     columns::Vector{PagedColumn}  # base columns, plus this session's source-adaptive ones
     size_col::Union{Nothing, Int}      # position of "Size" in `columns`; nothing when hidden
     # local-row-index (into `pdt.provider.data`) for each global `entries` index currently
@@ -187,19 +187,19 @@ mutable struct BrowserModel <: Model
     row_index_of::Dict{Int, Int}
     stage::Symbol
     selected::Union{Nothing, DatasetEntry}
-    path_input::TextInput
-    token_input::TextInput
+    const path_input::TextInput
+    const token_input::TextInput
     quit::Bool
     # Why the loop exited: `nothing` for a plain quit, a request to act on otherwise.
     request::Union{Nothing, DownloadRequest}
     # background size-fetching
-    tq::TaskQueue
+    const tq::TaskQueue
     last_prefetch_page::Int      # page number for which we last fired a prefetch
     prefetch_generation::Int     # incremented each time we fire; used to discard stale results
     # expression query overlay (`/`)
     active_query::String                       # applied query text; "" = none
     active_query_indices::Union{Nothing, Vector{Int}}  # matching global `entries` indices
-    expr_input::TextInput
+    const expr_input::TextInput
     query_error::String
     # column-visibility picker (`c`)
     visible_columns::Union{Nothing, Vector{String}}    # nothing = every column shown
@@ -208,7 +208,7 @@ mutable struct BrowserModel <: Model
     # Missing-value filter — column name → `:present` (keep only entries that carry a value)
     # or `:missing` (keep only entries that don't). Cycled from the filter modal (`p`);
     # applied by `_rebuild_provider!` alongside the expression query.
-    missingness_filters::Dict{String, Symbol}
+    const missingness_filters::Dict{String, Symbol}
 end
 
 # Persisted browser column selection (the `c` picker). Stored in `LocalPreferences.toml`

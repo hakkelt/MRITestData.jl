@@ -143,8 +143,8 @@ with [`scan_feed!`](@ref); every decompressed chunk is handed to `on_output(buf,
 boundary at or after each `interval` compressed bytes. Finish with [`scan_finish!`](@ref).
 """
 mutable struct ScanState
-    s::ZStream
-    win::Vector{UInt8}     # rolling 32 KiB of decompressed output (the first `winlen` bytes)
+    const s::ZStream
+    const win::Vector{UInt8}     # rolling 32 KiB of decompressed output (the first `winlen` bytes)
     winlen::Int
     consumed_before::Int   # total_in when the current input buffer was installed
     prev_tail::UInt8       # last byte of the previously fed chunk
@@ -158,10 +158,10 @@ mutable struct ScanState
     cb_prev_byte::UInt8
     # The 32 KiB before `cb_unc_off`. `win` cannot stand in for it: a DEFLATE block may span
     # several output chunks, and `win` has then rolled past the boundary.
-    cb_window::Vector{UInt8}
-    checkpoints::Vector{Checkpoint}
+    const cb_window::Vector{UInt8}
+    const checkpoints::Vector{Checkpoint}
     on_output::Function
-    outbuf::Vector{UInt8}
+    const outbuf::Vector{UInt8}
 end
 
 function ScanState(; on_output::Function = (buf, n) -> nothing)
@@ -280,11 +280,11 @@ compressed bytes (starting at `ckpt.comp_off`) with [`extract_feed!`](@ref); the
 `.out`. Stop feeding once [`extract_done`](@ref) is true.
 """
 mutable struct ExtractState
-    s::ZStream
+    const s::ZStream
     skip_remaining::Int
-    want::Int
-    out::Vector{UInt8}
-    outbuf::Vector{UInt8}
+    const want::Int
+    const out::Vector{UInt8}
+    const outbuf::Vector{UInt8}
     done::Bool
 end
 
