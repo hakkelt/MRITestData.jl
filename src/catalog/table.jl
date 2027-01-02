@@ -75,7 +75,7 @@ function _table_entry(table::CatalogTable, row, source::Symbol)
         # A file format that this version does not know must not pass for another one.
         name == "file_format" && return value
         vocabulary = get(_VOCABULARIES, Symbol(name), nothing)
-        return vocabulary === nothing || any(known -> known === value, vocabulary) ? value : nothing
+        return vocabulary === nothing || any(known -> known === value, vocabulary)::Bool ? value : nothing
     end
     id = String(_cell(table, row, "id"))
     size_bytes = cell("size_bytes", Int)
