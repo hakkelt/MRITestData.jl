@@ -41,15 +41,16 @@ with fresh links. For Synapse, regenerate the PAT if it was revoked or scoped wr
 
 Wherever you point `MRITestData.set_download_path!` — a directory of your choice, or the
 per-package [Scratch.jl](https://github.com/JuliaPackaging/Scratch.jl) space
-(`set_download_path!(:cache)`, under `~/.julia/scratchspaces/<MRITestData-UUID>/`). The
+(`MRITestData.set_download_path!(:cache)`, under `~/.julia/scratchspaces/<MRITestData-UUID>/`). The
 choice is kept for later sessions. **Nothing downloads until it is set.**
 The Scratch space persists across sessions and Julia versions but is garbage-collected
 by Pkg if the package is uninstalled. `cache_path(entry)` gives the exact path for one
 entry.
 
 ```julia
-clear_cache()                       # wipe everything
-clear_cache(; source = :ocmr) # one source
+clear_cache(entry)     # one dataset
+clear_cache(:ocmr)     # one source
+clear_cache(:all)
 ```
 
 ### Do I have to download the whole archive?

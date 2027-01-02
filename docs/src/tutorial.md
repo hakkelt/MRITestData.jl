@@ -77,8 +77,8 @@ path = download_original(entry)
 
 The file lands in the configured location and is **not re-downloaded** next time.
 Transfers stream to a `.part` file and are renamed atomically, so an interrupted
-download leaves no incomplete file. `is_cached(entry)` / `cache_path(entry)` query it;
-`clear_cache()` empties it.
+download leaves no incomplete file. `is_cached(entry)` tells whether
+it is there, `cache_path(entry)` where, and `clear_cache(entry)` deletes it.
 
 You can skip this step — [`load_ismrmrd`](@ref) downloads on demand.
 

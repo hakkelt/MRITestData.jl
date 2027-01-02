@@ -44,16 +44,16 @@ function _fetch_file(loc::FileLocation, dest::AbstractString; progress::Bool, de
 end
 
 """
-    download_original(entry; path=nothing, force=false, progress=true, max_bytes=nothing) -> String
+    download_original(entry; dir=nothing, force=false, progress=true, max_bytes=nothing) -> String
 
-Download the file of a dataset as the provider serves it, and return its path. It may be an ISMRMRD file, a MATLAB file or an HDF5 file with the
-layout of fastMRI, see `entry.file_format`; use [`ismrmrd_file`](@ref) to get an ISMRMRD file of any
-dataset. A file that is already there is not downloaded again.
+Download the file of a dataset as the provider serves it, and return its path. It may be an ISMRMRD
+file, a MATLAB file or an HDF5 file with the layout of fastMRI, see `entry.file_format`; use
+[`ismrmrd_file`](@ref) to get an ISMRMRD file of any dataset. A file that is already there is not downloaded again.
 
 Files go to the directory chosen with [`set_download_path!`](@ref). Before one is chosen, this
-function throws unless `path` is given.
+function throws unless `dir` is given.
 
-- `path`: download into this directory instead.
+- `dir`: download into this directory instead.
 - `force`: download again even if the file exists.
 - `progress`: show a progress bar.
 - `max_bytes`: throw if the file is larger than this.
@@ -64,14 +64,14 @@ with calibration lines, which is stored next to the first with `_calib` added to
 """
 function download_original(
         e::DatasetEntry;
-        path::Union{AbstractString, Nothing} = nothing,
+        dir::Union{AbstractString, Nothing} = nothing,
         force::Bool = false,
         progress::Bool = true,
         max_bytes::Union{Integer, Nothing} = nothing,
     )
-    path === nothing && _require_download_path()
-    e.calibration === nothing || download_original(_calibration_entry(e); path, force, progress, max_bytes)
-    dest = path === nothing ? cache_path(e) : joinpath(abspath(path), _cache_basename(e))
+    dir === nothing && _require_download_path()
+    e.calibration === nothing || download_original(_calibration_entry(e); dir, force, progress, max_bytes)
+    dest = dir === nothing ? cache_path(e) : joinpath(abspath(dir), _cache_basename(e))
     isfile(dest) && !force && return dest
     if max_bytes !== nothing && something(e.size_bytes, 0) > max_bytes
         error(

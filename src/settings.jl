@@ -74,7 +74,7 @@ function _require_download_path()
           MRITestData.set_download_path!(:cache)                # use the package Scratch cache
 
         The choice is kept for later sessions. To download one file to another directory, pass
-        `path` to `download_original`.
+        `dir` to `download_original`.
         """,
     )
 end
@@ -89,7 +89,7 @@ sessions: `dir`, which is created if it does not exist, or the Scratch space of 
 
 Nothing is downloaded before a directory is chosen, or after `nothing` removes the choice:
 [`download_original`](@ref), [`ismrmrd_file`](@ref) and [`load_ismrmrd`](@ref) of an entry throw. Only
-`download_original(entry; path)` works without it.
+`download_original(entry; dir)` works without it.
 
 The environment variable `MRITESTDATA_DOWNLOAD_PATH` (a directory or `cache`) takes precedence when
 the package is loaded.

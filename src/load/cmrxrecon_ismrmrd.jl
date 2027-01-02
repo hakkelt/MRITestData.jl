@@ -337,7 +337,7 @@ end
 function _convert(::Union{Val{:cmrxrecon2024}, Val{:cmrxrecon300}}, e::DatasetEntry, original::AbstractString, dest::AbstractString)
     d = load_mat(original)
     if e.calibration !== nothing && !haskey(d, "Calib")
-        calib = load_mat(string(first(splitext(original)), "_calib.mat"))
+        calib = load_mat(_calibration_path(original))
         haskey(calib, "Calib") && (d["Calib"] = calib["Calib"])
     end
     k, calib_data = _cmrxrecon_kspace(d)

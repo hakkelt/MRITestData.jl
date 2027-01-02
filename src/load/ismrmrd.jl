@@ -148,8 +148,8 @@ end
 """
     ismrmrd_file(entry; force=false, progress=true, max_bytes=nothing) -> String
 
-Path of an ISMRMRD file with the data of a dataset. The original is downloaded first if needed, with the same keywords as in
-[`download_original`](@ref).
+Path of an ISMRMRD file with the data of a dataset. The original is downloaded first if needed;
+`force`, `progress` and `max_bytes` are those of [`download_original`](@ref).
 
 Files in another format (CMRxRecon2024, CMRxRecon-300, M4Raw, fastMRI) are converted. Two defects
 of ISMRMRD files are repaired in a copy: the description of the ECG waveforms in OCMR files, which
@@ -162,7 +162,7 @@ function ismrmrd_file(
     )
     dest = _ismrmrd_path(e)
     # The original may have been deleted to save space.
-    made_before = isfile(dest) && (!is_cached(e) || mtime(cache_path(e)) <= mtime(dest))
+    made_before = isfile(dest) && all(path -> !isfile(path) || mtime(path) <= mtime(dest), _original_paths(e))
     made_before && !force && return dest
     original = download_original(e; force, progress, max_bytes)
     e.file_format === :ismrmrd && return _repair(original, dest)

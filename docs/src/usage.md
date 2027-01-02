@@ -140,11 +140,11 @@ pulling a very large file:
 download_original(entry; progress = false, max_bytes = 2_000_000_000)
 ```
 
-Pass `path` for a one-off destination without changing the default (this also works
+Pass `dir` for a one-off destination without changing the default (this also works
 before any default is configured):
 
 ```julia
-download_original(entry; path = "/tmp/mri")   # -> /tmp/mri/<id>.h5
+download_original(entry; dir = "/tmp/mri")   # -> /tmp/mri/<id>.h5
 ```
 
 For archive-backed sources this fetches **only the requested file's bytes** via HTTP
@@ -155,8 +155,9 @@ Cache management:
 
 ```julia
 cache_path(entry); is_cached(entry)
-clear_cache()                       # all sources
-clear_cache(; source = :ocmr) # one source
+clear_cache(entry)     # one dataset
+clear_cache(:ocmr)     # one source
+clear_cache(:all)
 ```
 
 ## Loading the raw data

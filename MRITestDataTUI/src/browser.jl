@@ -832,12 +832,12 @@ function run_browser(; source = missing, offline::Bool = false)
 
     println("\nDownloading to: $(request.dest)")
     try
-        # The browser always names an explicit destination, so it downloads via `path=`
+        # The browser always names an explicit destination, so it downloads via `dir=`
         # (which works even when no default download path has been configured) and then
         # renames to the exact file name the user asked for.
         dir = dirname(request.dest)
         isempty(dir) && (dir = pwd())
-        got = download_original(request.entry; path = dir, progress = true)
+        got = download_original(request.entry; dir, progress = true)
         if abspath(got) != abspath(request.dest)
             mkpath(dirname(request.dest))
             mv(got, request.dest; force = true)

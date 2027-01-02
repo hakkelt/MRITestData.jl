@@ -30,27 +30,48 @@ cache_path(e::DatasetEntry) = joinpath(_download_root(), "original", String(e.so
 _ismrmrd_path(e::DatasetEntry) =
     joinpath(_download_root(), "ismrmrd", "v$(_ISMRMRD_VERSION)", String(e.source), e.id * ".h5")
 
+# Where the calibration file that belongs to the original at `path` is stored.
+function _calibration_path(path::AbstractString)
+    base, extension = splitext(path)
+    return string(base, "_calib", extension)
+end
+
+function _original_paths(e::DatasetEntry)
+    path = cache_path(e)
+    return e.calibration === nothing ? [path] : [path, _calibration_path(path)]
+end
+
 """
     is_cached(entry) -> Bool
 
-Whether the original file of a dataset has been downloaded.
+Whether the original of a dataset has been downloaded, including the calibration file if it has one.
 """
-is_cached(e::DatasetEntry) = isfile(cache_path(e))
+is_cached(e::DatasetEntry) = all(isfile, _original_paths(e))
 
 """
-    clear_cache(; source = nothing)
+    clear_cache(entry::DatasetEntry)
+    clear_cache(source::Symbol)
+    clear_cache(:all)
 
-Delete the downloaded files and the ISMRMRD files made from them, of every source or of the given
-one. These are the folders `original/<source>` and `ismrmrd/*/<source>` in the download
-directory.
+Delete the downloaded files of a dataset, of a source such as `:ocmr`, or of all sources, and the
+ISMRMRD files made from them. Other files in the download directory stay.
 """
-function clear_cache(; source::Union{Symbol, Nothing} = nothing)
-    root = _download_root()
-    versions = joinpath(root, "ismrmrd")
-    parents = [joinpath(root, "original"); isdir(versions) ? readdir(versions; join = true) : String[]]
-    names = source === nothing ? [s.name for s in _SOURCES] : [_source(source).name]
-    for name in names, parent in parents
-        rm(joinpath(parent, String(name)); recursive = true, force = true)
+function clear_cache(e::DatasetEntry)
+    made = [joinpath(folder, String(e.source), e.id * ".h5") for folder in _ismrmrd_folders()]
+    foreach(path -> rm(path; force = true), [_original_paths(e); made])
+    return nothing
+end
+
+function clear_cache(source::Symbol)
+    names = source === :all ? [s.name for s in _SOURCES] : [_source(source).name]
+    for name in names, folder in [joinpath(_download_root(), "original"); _ismrmrd_folders()]
+        rm(joinpath(folder, String(name)); recursive = true, force = true)
     end
     return nothing
+end
+
+# The folders of all versions of the code that makes ISMRMRD files.
+function _ismrmrd_folders()
+    parent = joinpath(_download_root(), "ismrmrd")
+    return isdir(parent) ? readdir(parent; join = true) : String[]
 end

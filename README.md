@@ -74,10 +74,10 @@ MRITestData.set_download_path!(:cache)        # …or use the package Scratch ca
 ```
 
 Until then `download_original`, and `ismrmrd_file` and `load_ismrmrd` of an entry, throw. For a
-one-off destination without changing the default, pass `path`:
+one-off destination without changing the default, pass `dir`:
 
 ```julia
-download_original(entry; path = "/tmp/mri")
+download_original(entry; dir = "/tmp/mri")
 ```
 
 ## Discovering datasets (offline)
@@ -323,8 +323,9 @@ go to a temporary `.part` file and are renamed when they are complete.
 
 ```julia
 cache_path(entry); is_cached(entry)
-clear_cache()                       # all sources
-clear_cache(; source = :ocmr) # one source
+clear_cache(entry)     # one dataset
+clear_cache(:ocmr)     # one source
+clear_cache(:all)
 ```
 
 ## Notes / current limitations (v1)

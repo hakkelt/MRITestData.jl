@@ -20,12 +20,31 @@
             end
             @test is_cached(e)
 
-            clear_cache(; source = :cmrxrecon2024)
+            clear_cache(:cmrxrecon2024)
             @test !any(isfile, (path, made, other_version))
             @test isfile(other_source)
-            clear_cache()
+            clear_cache(:all)
             @test !isfile(other_source)
             @test isfile(mine)
+            @test_throws "unknown source" clear_cache(:nope)
+
+            @testset "one dataset, with a calibration file" begin
+                e, other = filter(e -> e.calibration !== nothing, find_datasets(; source = :cmrxrecon300, offline = true))
+                main, calibration = MRITestData._original_paths(e)
+                made = (_ismrmrd_path(e), joinpath(tmp, "ismrmrd", "v0", "cmrxrecon300", e.id * ".h5"))
+                for f in (main, calibration, made..., cache_path(other))
+                    mkpath(dirname(f))
+                    write(f, "x")
+                end
+                @test calibration == cache_path(MRITestData._calibration_entry(e))
+                @test is_cached(e)
+                rm(calibration)
+                @test !is_cached(e)
+                write(calibration, "x")
+                clear_cache(e)
+                @test !any(isfile, (main, calibration, made...))
+                @test isfile(cache_path(other))
+            end
         finally
             CACHE_DIR[] = old
         end
@@ -126,7 +145,7 @@ end
                 source = :ocmr, id = "nested/file", name = "x",
                 location = MRITestData.FileLocation("file://" * src),
             )
-            out = download_original(e; path = joinpath(tmp, "out"), progress = false)
+            out = download_original(e; dir = joinpath(tmp, "out"), progress = false)
             @test read(out, String) == "payload"
             @test !is_cached(e)
 

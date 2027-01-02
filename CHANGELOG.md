@@ -60,6 +60,10 @@ All notable changes to MRITestData.jl are documented here. The format follows
   sources. `approx_size_bytes` is `size_bytes`. The values of `extra` are strings.
 - **Breaking:** `scanner_model` does not repeat the vendor, and a fast spin echo is a
   `"turbo spin echo"` for all sources.
+- **Breaking:** the keyword `path` of `download_original` is `dir`, because it is a directory.
+- **Breaking:** `clear_cache(:all)` and `clear_cache(:ocmr)` replace `clear_cache()` and
+  `clear_cache(; source)`, and `clear_cache(entry)` deletes the files of one dataset.
+- `is_cached` of a CMRxRecon-300 dataset is `false` if its calibration file is missing.
 - **Breaking:** `refresh_index` is `refresh_catalog` and returns `nothing`; `index_age_days` is
   `catalog_age_days` and throws for an unknown source.
 - **Breaking:** `allowed_values(:anatomy)` replaces the constants `ANATOMIES`, `CONTRASTS`,
