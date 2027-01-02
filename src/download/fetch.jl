@@ -12,14 +12,11 @@ function _with_progress(f, total::Int, desc::AbstractString; progress::Bool)
     end
 end
 
-# Write the file at `location` to `dest`. The bytes go to `<dest>.part`, which is renamed when it
-# is complete.
+# Write the file at `location` to `dest`.
 function _fetch_file(loc::FileLocation, dest::AbstractString; progress::Bool, desc::AbstractString)
     reader = ArchiveReader(loc)
     read_range = (first_byte, last_byte) -> _read_range(reader, first_byte, last_byte)
-    mkpath(dirname(dest))
-    tmp = dest * ".part"
-    try
+    return _write_file(dest) do tmp
         open(tmp, "w") do io
             if loc.packing !== WHOLE_FILE
                 _with_progress(something(loc.size), desc; progress) do update
@@ -29,18 +26,13 @@ function _fetch_file(loc::FileLocation, dest::AbstractString; progress::Bool, de
             end
             url = _part_url!(reader, 1)
             ranges, total = _probe_url(url)
-            if ranges
+            if ranges && total > 0
                 _with_progress(update -> _copy_range(io, read_range, 0, total; update), total, desc; progress)
             else
                 Downloads.download(url, io)
             end
         end
-    catch
-        rm(tmp; force = true)
-        rethrow()
     end
-    mv(tmp, dest; force = true)
-    return dest
 end
 
 """
@@ -56,7 +48,7 @@ function throws unless `dir` is given.
 - `dir`: download into this directory instead.
 - `force`: download again even if the file exists.
 - `progress`: show a progress bar.
-- `max_bytes`: throw if the file is larger than this.
+- `max_bytes`: throw if there is more than this to download.
 
 The first download from a source shows where its terms of use are.
 
@@ -72,21 +64,22 @@ function download_original(
         max_bytes::Union{Integer, Nothing} = nothing,
     )
     dir === nothing && _require_download_path()
-    e.calibration === nothing || download_original(_calibration_entry(e); dir, force, progress, max_bytes)
-    dest = dir === nothing ? cache_path(e) : joinpath(abspath(dir), _cache_basename(e))
-    isfile(dest) && !force && return dest
-    if max_bytes !== nothing && something(e.size_bytes, 0) > max_bytes
+    dest = dir === nothing ? cache_path(e) : joinpath(abspath(expanduser(dir)), _cache_basename(e))
+    files = Pair{String, FileLocation}[dest => e.location]
+    e.calibration === nothing || push!(files, _calibration_path(dest) => e.calibration)
+    force || filter!(file -> !isfile(first(file)), files)
+    isempty(files) && return dest
+
+    nbytes = sum(((_, location),) -> something(location.size, e.size_bytes, 0), files)
+    if max_bytes !== nothing && nbytes > max_bytes
         error(
-            "dataset $(e.id) has $(e.size_bytes) bytes, exceeding max_bytes=$(max_bytes); " *
+            "dataset $(e.id) has $(nbytes) bytes to download, exceeding max_bytes=$(max_bytes); " *
                 "raise max_bytes or set it to `nothing` to download anyway.",
         )
     end
     _show_terms(e.source)
-    return _fetch_file(e.location, dest; progress, desc = "Downloading $(e.name) ")
+    for (path, location) in files
+        _fetch_file(location, path; progress, desc = "Downloading $(path == dest ? e.name : e.name * " (calibration)") ")
+    end
+    return dest
 end
-
-# The separate calibration file of an entry, as an entry of its own to download.
-_calibration_entry(e::DatasetEntry) = _with(
-    e; id = string(e.id, "_calib"), name = string(e.name, " (calibration)"),
-    location = e.calibration, calibration = nothing, size_bytes = e.calibration.size,
-)

@@ -9,13 +9,14 @@ _put_optional!(dict::AbstractDict, key::AbstractString, value) =
 
 # One whole-readout acquisition header. `step` is the 0-based `kspace_encode_step_1`;
 # the other counters are 0-based too. `traj_dims` is 0 for Cartesian data (no per-profile
-# trajectory matrix).
+# trajectory matrix). `swapped` scans have the phase encoding along the first image axis.
 function _acquisition_header(;
         nx::Int, nc::Int, step::Integer, slice::Integer, counter::UInt32,
         step_2::Integer = 0, contrast::Integer = 0, repetition::Integer = 0,
         traj_dims::Int = 0, sample_time_us::Float32 = 0.0f0,
-        flags::UInt64 = UInt64(0),
+        flags::UInt64 = UInt64(0), swapped::Bool = false,
     )
+    x, y = (1.0f0, 0.0f0, 0.0f0), (0.0f0, 1.0f0, 0.0f0)
     return AcquisitionHeader(;
         number_of_samples = UInt16(nx),
         available_channels = UInt16(nc),
@@ -23,8 +24,8 @@ function _acquisition_header(;
         center_sample = UInt16(div(nx, 2)),
         trajectory_dimensions = UInt16(traj_dims),
         sample_time_us = sample_time_us,
-        read_dir = (1.0f0, 0.0f0, 0.0f0),
-        phase_dir = (0.0f0, 1.0f0, 0.0f0),
+        read_dir = swapped ? y : x,
+        phase_dir = swapped ? x : y,
         slice_dir = (0.0f0, 0.0f0, 1.0f0),
         scan_counter = counter,
         idx = EncodingCounters(;
@@ -47,7 +48,8 @@ placeholder for sources that carry no geometry); sources that parse a scanner he
 the real values. `enc_lim_1` defaults to the full centred phase-encode extent, and the
 slice/contrast limit centres are overridable because the conventions differ per source.
 The scanner (`vendor`, `model`, `field_strength_T`) is left out of the header where it is
-not known, and `h1_frequency_hz` follows from the field strength unless given.
+not known, and `h1_frequency_hz` follows from the field strength unless given. So are the values of
+`sequence`, whose names are those of `_sequence_params`.
 """
 function _ismrmrd_params(;
         nx::Int, ny::Int, nz::Int, nt::Int, nc::Int,
@@ -65,6 +67,7 @@ function _ismrmrd_params(;
         enc_lim_2::MRIBase.Limit = MRIBase.Limit(0, 0, 0),
         slice_center::Int = div(nz, 2),
         contrast_center::Int = div(nt, 2),
+        sequence::NamedTuple = (;),
     )
     params = Dict{String, Any}(
         "trajectory" => String(trajectory),
@@ -86,8 +89,27 @@ function _ismrmrd_params(;
     _put_optional!(params, "systemModel", model)
     _put_optional!(params, "systemFieldStrength_T", field_strength_T)
     _put_optional!(params, "H1resonanceFrequency_Hz", h1_frequency_hz)
+    for (key, value) in pairs(sequence)
+        _put_optional!(params, String(key), value)
+    end
     return params
 end
+
+# Parameters of the sequence and the study, under their names in an ISMRMRD header. Times are in ms.
+# Values of `header`, the scanner header of the file, take precedence over the catalog.
+function _sequence_params(e::DatasetEntry, header::NamedTuple = (;))
+    known(key, value) = something(get(header, key, nothing), value, Some(nothing))
+    return (
+        TR = known(:TR, e.repetition_time_ms), TE = known(:TE, e.echo_time_ms), TI = known(:TI, nothing),
+        flipAngle_deg = known(:flipAngle_deg, e.flip_angle_deg),
+        protocolName = known(:protocolName, e.protocol_name),
+        institutionName = known(:institutionName, e.institution),
+    )
+end
+
+# Field of view in mm along the slices, so that it divided by their number is the slice thickness. The
+# number of slices where the thickness is not known.
+_slab_mm(nslices::Int, thickness_mm::Union{Real, Nothing}) = nslices * Float64(something(thickness_mm, 1.0))
 
 # Resonance frequency of hydrogen in Hz: 42.577 MHz per tesla (gyromagnetic ratio over 2π).
 # Siemens magnets run slightly below their nominal field, at 1.494 T and 2.8936 T.
@@ -106,17 +128,5 @@ function _vendor_name(e::DatasetEntry)
     return v === :ge ? "GE" : titlecase(String(v))
 end
 
-# Write `params` + `profiles` to `dest` atomically (via `<dest>.part`), so an interrupted
-# conversion never leaves a half-written file in the cache.
-function _write_ismrmrd(dest::AbstractString, params::Dict{String, Any}, profiles::Vector{Profile})
-    mkpath(dirname(dest))
-    tmp = dest * ".part"
-    try
-        save(ISMRMRDFile(tmp), RawAcquisitionData(params, profiles))
-        mv(tmp, dest; force = true)
-    catch
-        isfile(tmp) && rm(tmp; force = true)
-        rethrow()
-    end
-    return dest
-end
+_write_ismrmrd(dest::AbstractString, params::Dict{String, Any}, profiles::Vector{Profile}) =
+    _write_file(tmp -> save(ISMRMRDFile(tmp), RawAcquisitionData(params, profiles)), dest)

@@ -36,7 +36,7 @@
                     mkpath(dirname(f))
                     write(f, "x")
                 end
-                @test calibration == cache_path(MRITestData._calibration_entry(e))
+                @test calibration == joinpath(tmp, "original", "cmrxrecon300", e.id * "_calib.mat")
                 @test is_cached(e)
                 rm(calibration)
                 @test !is_cached(e)
@@ -208,10 +208,23 @@ end
             @test path == _bundled_catalog_path(:ocmr)
             @test catalog_age_days(:ocmr) === nothing
 
+            # The fetch is not repeated for every search, only on demand.
             write(published, header * "fs_9001_3T\t123\thttps://example.com\tPUBLIC_URL\tWHOLE_FILE\n")
+            @test @test_logs(ensure_catalog(:ocmr)) == _bundled_catalog_path(:ocmr)
+            refresh_catalog(:ocmr)
             e = only(find_datasets(source = :ocmr))
             @test (e.id, e.size_bytes) == ("fs_9001_3T", 123)
             @test catalog_age_days(:ocmr) < 1
+
+            # A catalog is used for `ttl_days`.
+            write(published, header * "fs_9002_3T\t123\thttps://example.com\tPUBLIC_URL\tWHOLE_FILE\n")
+            id() = only(find_datasets(; source = :ocmr, offline = true)).id
+            ensure_catalog(:ocmr; ttl_days = 1)
+            @test id() == "fs_9001_3T"
+            ensure_catalog(:ocmr; ttl_days = -1)
+            @test id() == "fs_9002_3T"
+            write(published, header * "fs_9001_3T\t123\thttps://example.com\tPUBLIC_URL\tWHOLE_FILE\n")
+            ensure_catalog(:ocmr; force = true)
 
             # An unusable table does not replace the one fetched before.
             write(published, header)
@@ -221,6 +234,70 @@ end
             @test readdir(dirname(path)) == ["ocmr.meta.toml", "ocmr.tsv"]
         finally
             CACHE_DIR[], CATALOG_URL[] = old
+        end
+    end
+end
+
+@testitem "catalog: a read-only download directory (offline)" begin
+    using MRITestData
+    using MRITestData: CACHE_DIR
+
+    if !Sys.iswindows()
+        mktempdir() do tmp
+            old = CACHE_DIR[]
+            CACHE_DIR[] = tmp
+            chmod(tmp, 0o500)
+            try
+                @test !isempty(find_datasets(source = :ocmr, offline = true))
+                @test isempty(readdir(tmp))
+            finally
+                chmod(tmp, 0o700)
+                CACHE_DIR[] = old
+            end
+        end
+    end
+end
+
+@testitem "download_original: several writers, size limit, incomplete files (offline)" begin
+    using MRITestData
+    using MRITestData: CACHE_DIR, DatasetEntry, FileLocation, _fetch_file, _write_file
+    using MRITestData.Downloads: Downloads
+
+    withenv("XDG_CONFIG_HOME" => mktempdir()) do
+        mktempdir() do tmp
+            old = CACHE_DIR[]
+            CACHE_DIR[] = joinpath(tmp, "cache")
+            try
+                dest = joinpath(tmp, "a", "x.h5")
+                # Both write at the same time, and each has a file of its own.
+                _write_file(dest) do first_part
+                    write(first_part, "first")
+                    _write_file(second_part -> write(second_part, "second"), dest)
+                    @test read(dest, String) == "second"
+                end
+                @test read(dest, String) == "first"
+                @test_throws "stop" _write_file(part -> (write(part, "x"); error("stop")), dest)
+                @test readdir(dirname(dest)) == ["x.h5"]
+                @test read(dest, String) == "first"
+
+                main, calibration = joinpath(tmp, "main"), joinpath(tmp, "calibration")
+                write(main, "12345")
+                write(calibration, "123")
+                file(path) = FileLocation("file://" * path; size = filesize(path))
+                e = DatasetEntry(; source = :ocmr, id = "x", name = "x", location = file(main), calibration = file(calibration))
+                @test_throws "8 bytes to download" download_original(e; max_bytes = 7, progress = false)
+                @test !ispath(joinpath(tmp, "cache", "original"))
+                path = download_original(e; max_bytes = 8, progress = false)
+                @test is_cached(e) && read(MRITestData._calibration_path(path), String) == "123"
+                @test download_original(e; max_bytes = 0) == path
+
+                left_behind = path * ".jl_123.part"
+                write(left_behind, "x")
+                clear_cache(e)
+                @test !isfile(left_behind) && !is_cached(e)
+            finally
+                CACHE_DIR[] = old
+            end
         end
     end
 end

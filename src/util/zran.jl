@@ -151,7 +151,9 @@ function ExtractState(ckpt::Checkpoint; skip::Integer, nbytes::Integer)
     isempty(ckpt.window) || _set_dictionary!(s, ckpt.window)
     out = Vector{UInt8}(undef, 0)
     sizehint!(out, Int(nbytes))
-    return ExtractState(s, Int(skip), Int(nbytes), out, Vector{UInt8}(undef, 1 << 18), false)
+    state = ExtractState(s, Int(skip), Int(nbytes), out, Vector{UInt8}(undef, 1 << 18), false)
+    # Ending a stream twice does nothing.
+    return finalizer(st -> _inflate_end!(st.s), state)
 end
 
 extract_done(st::ExtractState) = st.done
@@ -168,7 +170,8 @@ function extract_feed!(st::ExtractState, bytes::AbstractVector{UInt8})
     GC.@preserve buf begin
         st.s.next_in = pointer(buf)
         st.s.avail_in = Cuint(length(buf))
-        while st.s.avail_in > 0 && !st.done
+        # With a full output buffer, zlib may hold more output although it has read all input.
+        while (st.s.avail_in > 0 || st.s.avail_out == 0) && !st.done
             GC.@preserve st begin
                 st.s.next_out = pointer(st.outbuf)
                 st.s.avail_out = Cuint(length(st.outbuf))

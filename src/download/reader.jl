@@ -75,11 +75,13 @@ const _ARCHIVE_PARTS = Dict{String, Tuple{Vector{String}, Int}}()
 
 # Synapse entity ids of the parts of an archive, in order, and the size of a part in bytes.
 function _archive_parts(archive::AbstractString)
-    return get!(_ARCHIVE_PARTS, archive) do
-        table = TOML.parsefile(joinpath(_DATA_DIR, "$(archive)_parts.toml"))
-        number(name) = (m = match(r"(\d+)$", name); m === nothing ? 0 : parse(Int, something(m[1])))
-        parts = sort!(collect(table["parts"]); by = p -> number(first(p)))
-        return String[last(p) for p in parts], Int(table["chunk_size"])
+    return lock(_SESSION_LOCK) do
+        get!(_ARCHIVE_PARTS, archive) do
+            table = TOML.parsefile(joinpath(_DATA_DIR, "$(archive)_parts.toml"))
+            number(name) = (m = match(r"(\d+)$", name); m === nothing ? 0 : parse(Int, something(m[1])))
+            parts = sort!(collect(table["parts"]); by = p -> number(first(p)))
+            return String[last(p) for p in parts], Int(table["chunk_size"])
+        end
     end
 end
 
@@ -144,14 +146,15 @@ end
 _drop_url!(r::ArchiveReader, part::Int, url::AbstractString) =
     lock(() -> r.urls[part] == url && (r.urls[part] = ""), r.lock)
 
-# Codes of libcurl for a connection that broke off or came to a halt: CURLE_PARTIAL_FILE,
-# CURLE_OPERATION_TIMEDOUT, CURLE_GOT_NOTHING and CURLE_RECV_ERROR.
-const _BROKEN_TRANSFER = (18, 28, 52, 56)
+# Codes of libcurl for a connection that was not made, broke off or came to a halt:
+# CURLE_COULDNT_CONNECT, CURLE_HTTP2, CURLE_PARTIAL_FILE, CURLE_OPERATION_TIMEDOUT,
+# CURLE_SSL_CONNECT_ERROR, CURLE_GOT_NOTHING, CURLE_SEND_ERROR, CURLE_RECV_ERROR and
+# CURLE_HTTP2_STREAM.
+const _BROKEN_TRANSFER = (7, 16, 18, 28, 35, 52, 55, 56, 92)
 
 # What to do about a failed request: `:wait` and repeat it, repeat it with a `:new_url`, or
 # `:fail`.
-function _reaction(access::Access, err)
-    err isa Downloads.RequestError || return :fail
+function _reaction(access::Access, err::Downloads.RequestError)
     err.code in _BROKEN_TRANSFER && return :wait
     status = err.response.status
     (status == 429 || 500 <= status <= 599) && return :wait
@@ -163,33 +166,49 @@ end
 
 const _ATTEMPTS = 8
 const _FIRST_WAIT_SECONDS = 0.5
+# How often one request may ask a redirecting address for a new URL. mridata.org counts each time as
+# a download.
+const _NEW_URLS = 2
 
-# Bytes `first_byte` to `last_byte` of one part. The wait doubles with every failure. Every second
-# failure also drops the URL, since an expired one cannot be told from other failures on Synapse.
+# `err` without the query of its URLs, which holds the signature of a private link.
+function _without_signature(err::Downloads.RequestError)
+    strip_query(url) = String(first(split(url, '?')))
+    r = err.response
+    response = Downloads.Response(r.proto, strip_query(r.url), r.status, r.message, r.headers)
+    return Downloads.RequestError(strip_query(err.url), err.code, err.message, response)
+end
+
+# Bytes `first_byte` to `last_byte` of one part. The wait doubles with every failure. On Synapse
+# every second failure also drops the URL, since an expired one cannot be told from other failures.
 # `fetch`, `resolve` and `pause` are replaced in tests.
 function _read_part(
         r::ArchiveReader, part::Int, first_byte::Int, last_byte::Int;
         fetch = _download_range, resolve = _resolve_url, pause = sleep,
     )::Vector{UInt8}
-    waits = 0
+    waits = new_urls = 0
     for attempt in 1:_ATTEMPTS
         url = ""
-        try
+        failure = try
             url = _part_url!(r, part, resolve)
             return fetch(url, first_byte, last_byte)
         catch err
-            r.access === SIGNED_URL && err isa Downloads.RequestError && err.response.status == 403 && error(
-                "the server rejected the download link of $(r.parts[part]). The links of fastMRI " *
-                    "expire; request new ones at https://fastmri.med.nyu.edu and register them " *
-                    "with `MRITestData.set_fastmri_urls!`.",
-            )
-            reaction = _reaction(r.access, err)
-            (reaction === :fail || attempt == _ATTEMPTS) && rethrow()
-            if reaction === :wait
-                pause(_FIRST_WAIT_SECONDS * 2.0^waits)
-                waits += 1
-            end
-            (reaction === :new_url || iseven(waits)) && _drop_url!(r, part, url)
+            err isa Downloads.RequestError ? err : rethrow()
+        end
+        # Thrown outside of the `catch` block: an error shows the ones that it was caused by.
+        r.access === SIGNED_URL && failure.response.status == 403 && error(
+            "the server rejected the download link of $(r.parts[part]). The links of fastMRI " *
+                "expire; request new ones at https://fastmri.med.nyu.edu and register them " *
+                "with `MRITestData.set_fastmri_urls!`.",
+        )
+        reaction = _reaction(r.access, failure)
+        (reaction === :fail || attempt == _ATTEMPTS || new_urls == _NEW_URLS) && throw(_without_signature(failure))
+        if reaction === :wait
+            pause(_FIRST_WAIT_SECONDS * 2.0^waits)
+            waits += 1
+            r.access === SYNAPSE_PARTS && iseven(waits) && _drop_url!(r, part, url)
+        else
+            new_urls += 1
+            _drop_url!(r, part, url)
         end
     end
     return error("unreachable")

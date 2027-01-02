@@ -43,6 +43,8 @@ using MRIBase:
 # The directory for downloads, or "" before one is chosen (see settings.jl).
 const CACHE_DIR = Ref{String}("")
 
+const _SESSION_LOCK = ReentrantLock()
+
 # How many days a fetched catalog is used before the package looks for a newer one.
 const CATALOG_TTL_DAYS = 30
 

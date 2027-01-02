@@ -47,6 +47,22 @@
     @test run(REDIRECTING_URL, 1, 403) == (3:7, ["archive1", "archive2"], [])
     @test run(REDIRECTING_URL, 1, 410) == (3:7, ["archive1", "archive2"], [])
 
+    # mridata.org counts every request for a new link, so there are few of them.
+    result, urls, waits = run(REDIRECTING_URL, typemax(Int), 403)
+    @test result isa Downloads.RequestError && length(urls) == 3
+    @test run(REDIRECTING_URL, 3, 503)[2] == fill("archive1", 4)
+    # A connection that was refused or broke off is repeated.
+    @test run(PUBLIC_URL, 1, http_error(0, 7))[1] == 3:7
+
+    # Errors do not show the signature of a link.
+    private = Downloads.RequestError(
+        "https://x/file?Signature=secret", 0, "",
+        Downloads.Response("https", "https://x/file?Signature=secret", 404, "", Pair{String, String}[]),
+    )
+    result, _, _ = run(SIGNED_URL, typemax(Int), private)
+    @test result isa Downloads.RequestError && result.url == "https://x/file"
+    @test !occursin("secret", sprint(dump, result))
+
     # Repeating these requests cannot help.
     for (access, status) in ((PUBLIC_URL, 403), (PUBLIC_URL, 404), (SYNAPSE_PARTS, 404), (SIGNED_URL, 404))
         result, urls, waits = run(access, typemax(Int), status)
@@ -56,6 +72,19 @@
     result, urls, _ = run(SIGNED_URL, typemax(Int), 403)
     @test occursin("set_fastmri_urls!", sprint(showerror, result))
     @test length(urls) == 1
+end
+
+@testitem "transport: a ZIP member that compresses well (offline)" begin
+    using MRITestData: FileLocation, ZIP_MEMBER, CodecZlib, _extract
+
+    # Near multiples of the output buffer, zlib can have read all input before all output is taken.
+    for n in (4 * 2^18 + 28, 4 * 2^18 + 65, 4 * 2^18 + 102, 4 * 2^18 + 176)
+        stored = transcode(CodecZlib.DeflateCompressor, zeros(UInt8, n))
+        location = FileLocation("x"; packing = ZIP_MEMBER, deflated = true, stored_bytes = length(stored), size = n)
+        io = IOBuffer()
+        _extract(io, location, (a, b) -> stored[(a + 1):min(b + 1, end)], nothing)
+        @test take!(io) == zeros(UInt8, n)
+    end
 end
 
 @testitem "transport: byte range responses are checked (offline)" begin

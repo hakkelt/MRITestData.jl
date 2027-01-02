@@ -21,7 +21,6 @@
             load_ismrmrd(_pc_h5)
         finally
             isfile(_pc_h5) && rm(_pc_h5; force = true)
-            isfile(_pc_h5 * ".part") && rm(_pc_h5 * ".part"; force = true)
         end
     end
 

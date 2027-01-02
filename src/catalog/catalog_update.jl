@@ -16,7 +16,7 @@ const CATALOG_URL = Ref("https://raw.githubusercontent.com/hakkelt/MRITestData.j
 
 _bundled_catalog_path(source::Symbol) = joinpath(_DATA_DIR, "$(source).tsv")
 
-_catalog_dir() = mkpath(joinpath(_download_root(), "catalog", _CATALOG_FORMAT))
+_catalog_dir() = joinpath(_download_root(), "catalog", _CATALOG_FORMAT)
 
 # Where the fetched catalog of a source is stored. The file may not exist.
 _fetched_catalog_path(source::Symbol) = joinpath(_catalog_dir(), "$(source).tsv")
@@ -53,17 +53,18 @@ _catalog_url(source::Symbol) = string(CATALOG_URL[], "/", source, ".tsv")
 
 # Replace `dest` by the published catalog, once the download is known to hold entries.
 function _fetch_catalog(source::Symbol, url::AbstractString, dest::AbstractString)
-    tmp = dest * ".part"
-    try
-        Downloads.download(url, tmp; timeout = 30.0)
+    _write_file(dest) do tmp
+        Downloads.download(url, tmp; timeout = 15.0)
         isempty(_read_catalog(tmp, source)) && error("$(url) holds no dataset")
-        mv(tmp, dest; force = true)
-    finally
-        rm(tmp; force = true)
     end
     _write_catalog_meta(source, url)
     return dest
 end
+
+# When fetching from a URL last failed in this session. Computers without a network would
+# otherwise wait for every search.
+const _FAILED_FETCHES = Dict{String, Float64}()
+const _RETRY_SECONDS = 3600
 
 """
     ensure_catalog(source; force=false, ttl_days=CATALOG_TTL_DAYS, offline=false) -> String
@@ -75,7 +76,8 @@ Path of the catalog file to use for `source`:
 - otherwise the published catalog, which is fetched.
 
 If the fetch fails, or if `offline=true`, the result is the catalog fetched before if there is one
-and the shipped one if not. A failed fetch warns and does not throw.
+and the shipped one if not. A failed fetch warns and does not throw, and is not repeated for an
+hour unless `force=true`.
 """
 function ensure_catalog(source::Symbol; force::Bool = false, ttl_days::Real = CATALOG_TTL_DAYS, offline::Bool = false)
     _source(source).updated || return _bundled_catalog_path(source)
@@ -88,9 +90,13 @@ function ensure_catalog(source::Symbol; force::Bool = false, ttl_days::Real = CA
     !force && isfile(cached) && age !== nothing && age < ttl_days && return cached
 
     url = _catalog_url(source)
+    !force && time() - get(_FAILED_FETCHES, url, -Inf) < _RETRY_SECONDS && return fallback
     try
-        return _fetch_catalog(source, url, cached)
+        _fetch_catalog(source, url, cached)
+        delete!(_FAILED_FETCHES, url)
+        return cached
     catch err
+        _FAILED_FETCHES[url] = time()
         which = fallback == cached ? "the copy fetched earlier" : "the copy shipped with the package"
         @warn "Failed to fetch the catalog of $(source); using $(which)" exception = err age_days = age
         return fallback

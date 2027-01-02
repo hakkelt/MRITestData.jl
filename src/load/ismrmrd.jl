@@ -123,10 +123,8 @@ function _repair(original::AbstractString, dest::AbstractString)
     times = readable_header ? _repaired_dwell_times(original) : nothing
     readable_header && times === nothing && return original
 
-    mkpath(dirname(dest))
-    tmp = dest * ".part"
-    try
-        cp(original, tmp; force = true)
+    return _write_file(dest) do tmp
+        cp(original, tmp; follow_symlinks = true)
         chmod(tmp, 0o644)      # `cp` keeps the mode, and the original may be read-only
         if !readable_header
             HDF5.h5open(tmp, "r+") do h
@@ -137,12 +135,7 @@ function _repair(original::AbstractString, dest::AbstractString)
         end
         times === nothing ||
             HDF5.h5open(h -> _write_head_field(h["/dataset/data"]::HDF5.Dataset, "sample_time_us", times), tmp, "r+")
-        mv(tmp, dest; force = true)
-    catch
-        rm(tmp; force = true)
-        rethrow()
     end
-    return dest
 end
 
 """

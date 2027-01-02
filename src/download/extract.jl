@@ -36,7 +36,7 @@ function _copy_range(io::IO, read_range, offset::Int, nbytes::Int; update = Retu
     truncate(io, nbytes)
     next, done = Ref(0), Ref(0)
     failure = Ref{Any}(nothing)
-    @sync for _ in 1:_PARALLEL_REQUESTS
+    requests = map(1:_PARALLEL_REQUESTS) do _
         @async while failure[] === nothing && next[] < nbytes
             start = next[]
             n = min(_BLOCK_BYTES, nbytes - start)
@@ -44,6 +44,7 @@ function _copy_range(io::IO, read_range, offset::Int, nbytes::Int; update = Retu
             try
                 bytes = read_range(offset + start, offset + start + n - 1)
                 length(bytes) == n || error("the file ends after $(offset + start + length(bytes)) bytes")
+                failure[] === nothing || break     # `io` may be closed
                 seek(io, start)
                 write(io, bytes)
                 update(done[] += n)
@@ -52,8 +53,25 @@ function _copy_range(io::IO, read_range, offset::Int, nbytes::Int; update = Retu
             end
         end
     end
+    try
+        _wait_interruptibly(requests)
+    catch err
+        failure[] = err
+        rethrow()
+    end
     failure[] === nothing || throw(failure[])
     return nothing
+end
+
+# Wait for `tasks`. Julia throws the `InterruptException` of Ctrl-C in whichever task happens to run,
+# which can be one that ignores it. It is held back here except at one point of this loop.
+function _wait_interruptibly(tasks)
+    return disable_sigint() do
+        while !all(istaskdone, tasks)
+            sleep(0.05)
+            reenable_sigint(yield)
+        end
+    end
 end
 
 # ── DEFLATE streams (.tar.gz and ZIP) ────────────────────────────────────────────
@@ -68,12 +86,14 @@ function _checkpoint_path(loc::FileLocation)
 end
 
 function _checkpoints(loc::FileLocation)
-    return get!(_CHECKPOINTS, loc.address) do
-        path = _checkpoint_path(loc)
-        isfile(path) || error("the package has no index of $(loc.address) ($(path) is missing)")
-        _, checkpoints = Zran.read_index(IOBuffer(transcode(CodecZlib.GzipDecompressor, read(path))))
-        isempty(checkpoints) && error("the index of $(loc.address) is empty")
-        return checkpoints
+    return lock(_SESSION_LOCK) do
+        get!(_CHECKPOINTS, loc.address) do
+            path = _checkpoint_path(loc)
+            isfile(path) || error("the package has no index of $(loc.address) ($(path) is missing)")
+            _, checkpoints = Zran.read_index(IOBuffer(transcode(CodecZlib.GzipDecompressor, read(path))))
+            isempty(checkpoints) && error("the index of $(loc.address) is empty")
+            return checkpoints
+        end
     end
 end
 
@@ -117,10 +137,12 @@ end
 const _XZ_BLOCKS = Dict{String, Tuple{Vector{UInt8}, Vector{XzIO.BlockRecord}}}()
 
 function _xz_blocks(archive::AbstractString, read_range, read_tail)
-    return get!(_XZ_BLOCKS, archive) do
-        footer, archive_size = read_tail(12)
-        blocks = XzIO.parse_index(read_range(XzIO.index_range(archive_size, footer)...))
-        return read_range(0, 11), blocks
+    return lock(_SESSION_LOCK) do
+        get!(_XZ_BLOCKS, archive) do
+            footer, archive_size = read_tail(12)
+            blocks = XzIO.parse_index(read_range(XzIO.index_range(archive_size, footer)...))
+            return read_range(0, 11), blocks
+        end
     end
 end
 

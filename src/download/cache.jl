@@ -1,11 +1,26 @@
 # Layout of the download directory:
 #   original/<source>/<id>.h5 or .mat   files as the provider serves them, never modified
 #   ismrmrd/v<N>/<source>/<id>.h5       ISMRMRD files made from them
+#   <name>.<random>.part               a file that is being written
 # A file gets its name only when it is complete, so a file that exists can be used.
 
 # Version of the code that makes ISMRMRD files: increase it whenever its output changes, so that
 # files made by another version are not used.
-const _ISMRMRD_VERSION = 1
+const _ISMRMRD_VERSION = 2
+
+# Write the file `dest` with `f(path)`, where `path` is a temporary name in the same folder. The
+# name is random, because several processes may make the same file at the same time.
+function _write_file(f, dest::AbstractString)
+    mkpath(dirname(dest))
+    tmp = string(dest, '.', basename(tempname(; cleanup = false)), ".part")
+    try
+        f(tmp)
+        mv(tmp, dest; force = true)
+    finally
+        rm(tmp; force = true)
+    end
+    return dest
+end
 
 # The download directory. Before one is chosen (see `_require_download_path`), paths are those of
 # the `:cache` setting.
@@ -58,7 +73,14 @@ ISMRMRD files made from them. Other files in the download directory stay.
 """
 function clear_cache(e::DatasetEntry)
     made = [joinpath(folder, String(e.source), e.id * ".h5") for folder in _ismrmrd_folders()]
-    foreach(path -> rm(path; force = true), [_original_paths(e); made])
+    for path in [_original_paths(e); made]
+        rm(path; force = true)
+        # Parts of this file that an interrupted process left behind.
+        isdir(dirname(path)) || continue
+        for name in readdir(dirname(path))
+            startswith(name, basename(path) * ".") && endswith(name, ".part") && rm(joinpath(dirname(path), name); force = true)
+        end
+    end
     return nothing
 end
 
