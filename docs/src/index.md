@@ -17,7 +17,7 @@ Supported sources:
 | [`:fastmri`](https://fastmri.med.nyu.edu) | knee, brain, prostate, breast multi-coil k-space (NYU/FAIR) | fastMRI `.h5` → ISMRMRD | form-gated (90-day signed URLs) |
 
 All sources are exposed through one uniform pipeline —
-[`query`](@ref) → [`download_original`](@ref) →
+[`find_datasets`](@ref) → [`download_original`](@ref) →
 [`load_ismrmrd`](@ref) — yielding a
 [`RawAcquisitionData`](https://magneticresonanceimaging.github.io/MRIReco.jl/latest/acquisitionData/#Raw-Data).
 ISMRMRD files are read via
@@ -68,7 +68,7 @@ reconstruction package.
 using MRITestData
 
 # Discover (works without a network)
-entries = query(source = :ocmr, fully_sampled = true)
+entries = find_datasets(source = :ocmr, fully_sampled = true)
 
 # Pick where downloads go (once per machine; persisted). Required before any download.
 MRITestData.set_download_path!(:cache)   # the package Scratch cache, or pass a directory

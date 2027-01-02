@@ -2,7 +2,7 @@
     Source
 
 A provider of datasets. [`list_sources`](@ref) returns all of them, and functions such as
-[`query`](@ref) take the `name`.
+[`find_datasets`](@ref) take the `name`.
 
 # Fields
 - `name::Symbol`: e.g. `:ocmr`.

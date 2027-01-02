@@ -10,7 +10,7 @@
     end
 
     @testset "catalog loading + fields" begin
-        es = query(; source = :m4raw, offline = true)
+        es = find_datasets(; source = :m4raw, offline = true)
         @test !isempty(es)
         @test es isa Vector{DatasetEntry}
         # M4Raw: 0.3 T 4-channel fully-sampled Cartesian brain k-space.
@@ -29,15 +29,15 @@
         @test all_of(e -> e.location.size == e.size_bytes > 0, es)
     end
 
-    @testset "filtering + query" begin
-        cart = query(; source = :m4raw, offline = true, trajectory = :cartesian)
+    @testset "filters and text" begin
+        cart = find_datasets(; source = :m4raw, offline = true, trajectory = :cartesian)
         @test !isempty(cart)
         @test all_of(e -> e.trajectory === :cartesian, cart)
-        @test !isempty(query(; source = :m4raw, anatomy = :brain, offline = true))
+        @test !isempty(find_datasets(; source = :m4raw, anatomy = :brain, offline = true))
     end
 
     @testset "cache file restores the .h5 extension on the id" begin
-        e = query(; source = :m4raw, offline = true)[1]
+        e = find_datasets(; source = :m4raw, offline = true)[1]
         @test !endswith(e.id, ".h5")
         @test _cache_basename(e) == string(e.id, ".h5")
         @test endswith(cache_path(e), string(e.id, ".h5"))
@@ -48,7 +48,7 @@
         # ids absent from the bundled offset map cannot be extracted.
         @test_throws "has no dataset with the id" dataset(:m4raw, "multicoil_val/nope_T199"; offline = true)
         # A known id round-trips through `dataset`.
-        e = query(; source = :m4raw, offline = true)[1]
+        e = find_datasets(; source = :m4raw, offline = true)[1]
         @test dataset(:m4raw, e.id; offline = true) === e
     end
 end
@@ -57,7 +57,7 @@ end
     using MRITestData
     using MRIBase: numChannels, AcquisitionData
 
-    es = query(; source = :m4raw, offline = true)
+    es = find_datasets(; source = :m4raw, offline = true)
     @test !isempty(es)
     # Smallest member, pulled via Zenodo ZIP range-extraction + DEFLATE inflate, then
     # converted from fastMRI layout to a cached Cartesian ISMRMRD on first load.

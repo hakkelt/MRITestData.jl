@@ -4,7 +4,7 @@
     using Tachikoma.Paged: column_defs, fetch_page, supports_search, supports_filter,
         PageRequest, ColumnFilter, filter_contains, sort_none
 
-    entries = query(; offline = true)
+    entries = find_datasets(; offline = true)
     @test !isempty(entries)
     n = length(entries)
 
@@ -62,7 +62,7 @@ end
     rcol = findfirst(c -> c.name == "R", _COLUMNS)
     @test _COLUMNS[rcol].col_type == :numeric
 
-    entries = query(; offline = true)
+    entries = find_datasets(; offline = true)
     provider, cols = _build_provider(entries)
     prov_rcol = findfirst(c -> c.name == "R", cols)
     req = PageRequest(1, length(entries), prov_rcol, sort_asc, Dict{Int, ColumnFilter}(), "")
@@ -84,7 +84,7 @@ end
     using Tachikoma.Paged: column_defs
 
     # A single-source session gains that source's highlight columns.
-    ocmr_only = query(; source = :ocmr, offline = true)
+    ocmr_only = find_datasets(; source = :ocmr, offline = true)
     cols, keys = _source_columns(ocmr_only)
     @test keys == _BROWSE_HIGHLIGHTS[:ocmr]
     @test all(k -> any(c -> c.name == k, cols), keys)
@@ -99,10 +99,10 @@ end
 
     # A multi-source session (or one with no highlights, e.g. CMRxRecon-300) keeps the
     # base 14 columns — no highlight leaks in from a source not actually present.
-    base_cols, base_keys = _source_columns(query(; offline = true))
+    base_cols, base_keys = _source_columns(find_datasets(; offline = true))
     @test isempty(base_keys)
     @test length(base_cols) == 14
-    cmrx300_cols, cmrx300_keys = _source_columns(query(; source = :cmrxrecon300, offline = true))
+    cmrx300_cols, cmrx300_keys = _source_columns(find_datasets(; source = :cmrxrecon300, offline = true))
     @test isempty(cmrx300_keys)
 end
 
@@ -111,7 +111,7 @@ end
     using MRITestDataTUI: BrowserModel, _update_browse!, _update_details!
     using Tachikoma: KeyEvent
 
-    ocmr_only = query(; source = :ocmr, offline = true)
+    ocmr_only = find_datasets(; source = :ocmr, offline = true)
     m = BrowserModel(ocmr_only)
     m.pdt.selected = 1   # a valid row so `d` finds an entry to show
 
@@ -166,7 +166,7 @@ end
     end
 
     @testset ":token stage accepts input and Esc returns without saving" begin
-        m = BrowserModel(query(; source = :cmrxrecon2024, offline = true))
+        m = BrowserModel(find_datasets(; source = :cmrxrecon2024, offline = true))
         m.stage = :token
         _update_token!(m, KeyEvent('p'))
         _update_token!(m, KeyEvent('w'))
@@ -243,7 +243,7 @@ end
     using MRITestDataTUI: BrowserModel, _update_query!
     using Tachikoma: KeyEvent
 
-    entries = query(; offline = true)
+    entries = find_datasets(; offline = true)
     m = BrowserModel(entries)
     total = m.pdt.total_count
     @test total == length(entries)
@@ -282,7 +282,7 @@ end
     using MRITestDataTUI: BrowserModel, _update_columns!, _selected_entry, _source_columns
     using Tachikoma: KeyEvent
 
-    entries = query(; source = :ocmr, offline = true)
+    entries = find_datasets(; source = :ocmr, offline = true)
     m = BrowserModel(entries)
     m.pdt.selected = 1
     sel_before = _selected_entry(m)
@@ -312,13 +312,13 @@ end
     import Tachikoma: update!
 
     for key in ('s', '/')
-        m = BrowserModel(query(; source = :ocmr, offline = true))
+        m = BrowserModel(find_datasets(; source = :ocmr, offline = true))
         @test m.stage === :browse
         update!(m, KeyEvent(key))
         @test m.stage === :query
     end
 
-    m = BrowserModel(query(; source = :ocmr, offline = true))
+    m = BrowserModel(find_datasets(; source = :ocmr, offline = true))
     update!(m, KeyEvent('c'))
     @test m.stage === :columns
 end
@@ -336,7 +336,7 @@ end
     end
 
     # OCMR carries extra keys with descriptions, so the pane has a populated table.
-    ocmr = query(; source = :ocmr, offline = true)
+    ocmr = find_datasets(; source = :ocmr, offline = true)
     m = BrowserModel(ocmr)
     m.stage = :details
     m.selected = ocmr[1]
@@ -353,7 +353,7 @@ end
     using Tachikoma: KeyEvent
     import Tachikoma: update!
 
-    entries = query(; offline = true)
+    entries = find_datasets(; offline = true)
     m = BrowserModel(entries)
     total = m.pdt.total_count
 
@@ -393,7 +393,7 @@ end
     using MRITestDataTUI: MRITestDataTUI, BrowserModel, _update_query!
     using Tachikoma: KeyEvent
 
-    m = BrowserModel(query(source = :ocmr, offline = true))
+    m = BrowserModel(find_datasets(source = :ocmr, offline = true))
     m.stage = :query
     MRITestDataTUI.set_text!(m.expr_input, "anatomi=knee")
     _update_query!(m, KeyEvent(:enter))

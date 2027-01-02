@@ -30,7 +30,7 @@ the `[workspace] projects = ["test"]` layout, never editing `Manifest.toml`,
 
 ## Architecture (read this first)
 
-- **Catalog** (`src/catalog/`): `DatasetEntry`, `query`, `dataset`. A source is a `Symbol`, with a
+- **Catalog** (`src/catalog/`): `DatasetEntry`, `find_datasets`, `dataset`. A source is a `Symbol`, with a
   `Source` record in `sources.jl`. The package reads one table per source, `data/<source>.tsv`, all
   in the format of `table.jl`. How the metadata of a provider becomes entries is in
   `scripts/catalogs/<source>.jl`, outside of the package: after changing a rule or a map in

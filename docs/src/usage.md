@@ -14,7 +14,7 @@ scripts are in [Internals & maintainer notes](@ref).
 
 ## Discovering datasets
 
-[`query`](@ref) searches all sources, or those given by `source`. Names of sources are in
+[`find_datasets`](@ref) searches all sources, or those given by `source`. Names of sources are in
 [`list_sources`](@ref)`()`, with the address of their terms of use. The result is a
 `Vector` of [`DatasetEntry`](@ref).
 
@@ -22,8 +22,8 @@ scripts are in [Internals & maintainer notes](@ref).
 using MRITestData
 
 list_sources()                                    # every supported source
-query(source = :ocmr, fully_sampled = true)
-query(source = :mridata, anatomy = :knee, field_strength = 3.0)
+find_datasets(source = :ocmr, fully_sampled = true)
+find_datasets(source = :mridata, anatomy = :knee, field_strength = 3.0)
 ```
 
 ### Filters
@@ -32,8 +32,8 @@ A filter is the name of a [`DatasetEntry`](@ref) field with a value, a collectio
 function of the value, which is not called for unknown values:
 
 ```julia
-query(source = :mridata, receiver_channels = >=(8))
-query(source = (:ocmr, :m4raw), field_strength = (0.3, 1.5))
+find_datasets(source = :mridata, receiver_channels = >=(8))
+find_datasets(source = (:ocmr, :m4raw), field_strength = (0.3, 1.5))
 ```
 
 A name that is neither a field nor an `extra` key of the selected sources is an error, and so is a
@@ -50,9 +50,9 @@ entries where something is unknown. To not filter on a field, omit the keyword o
 `missing`:
 
 ```julia
-query(source = :fastmri, receiver_channels = nothing)   # channel count not recorded
-query(source = :ocmr, fully_sampled = nothing)        # sampling status unknown
-query(source = :mridata, vendor = missing)              # no filter — same as omitting it
+find_datasets(source = :fastmri, receiver_channels = nothing)   # channel count not recorded
+find_datasets(source = :ocmr, fully_sampled = nothing)          # sampling status unknown
+find_datasets(source = :mridata, vendor = missing)               # no filter — same as omitting it
 ```
 
 ### Free text and `extra` keys
@@ -61,8 +61,8 @@ query(source = :mridata, vendor = missing)              # no filter — same as 
 values of `extra`. Metadata that only some sources have is in `extra`, and its keys are filters too:
 
 ```julia
-query(text = "prisma")
-query(source = :ocmr, slice_mode = "stack")
+find_datasets(text = "prisma")
+find_datasets(source = :ocmr, slice_mode = "stack")
 ```
 
 The keys of a source and their meaning are in the field `extra` of its [`Source`](@ref). A key that
@@ -75,7 +75,7 @@ The result is a table for every package that supports
 
 ```julia
 using DataFrames
-df = DataFrame(query(anatomy = :knee))
+df = DataFrame(find_datasets(anatomy = :knee))
 ```
 
 ### Compound conditions
@@ -83,7 +83,7 @@ df = DataFrame(query(anatomy = :knee))
 `filter` combines conditions in any way:
 
 ```julia
-filter(e -> e.anatomy === :knee || e.fully_sampled === true, query(source = (:mridata, :fastmri)))
+filter(e -> e.anatomy === :knee || e.fully_sampled === true, find_datasets(source = (:mridata, :fastmri)))
 ```
 
 The [Interactive browser](@ref) has a query language for the same purpose.
@@ -101,7 +101,7 @@ refresh_index(:ocmr)     # fetch the latest table now
 refresh_index()                # every source
 index_age_days(:ocmr)    # nothing if never fetched (shipped table in use)
 
-query(source = :ocmr, offline = true)   # skip the network entirely
+find_datasets(source = :ocmr, offline = true)   # skip the network entirely
 ```
 
 ## Downloading and caching
@@ -125,7 +125,7 @@ where `N` changes when the conversion does. Either can be deleted to save space:
 ISMRMRD file exists is loaded without its original.
 
 ```julia
-entry = first(query(source = :ocmr, fully_sampled = true))
+entry = first(find_datasets(source = :ocmr, fully_sampled = true))
 path  = ismrmrd_file(entry)           # an ISMRMRD file of any dataset
 path  = download_original(entry)      # the file as the provider serves it
 ```
@@ -211,7 +211,7 @@ using MRITestData
 MRITestData.set_fastmri_urls!(read("fastmri_email.txt", String))
 MRITestData.fastmri_url_expires()    # DateTime UTC, or nothing if not stored
 
-entries = query(source = :fastmri, offline = true, anatomy = :knee)
+entries = find_datasets(source = :fastmri, offline = true, anatomy = :knee)
 raw     = load_ismrmrd(first(entries))
 ```
 
@@ -230,7 +230,7 @@ left to a dedicated package such as
 ```julia
 using MRITestData, Ristretto
 
-entry = first(query(source = :ocmr, fully_sampled = true))
+entry = first(find_datasets(source = :ocmr, fully_sampled = true))
 acq   = AcquisitionInfo(load_ismrmrd(entry))
 
 img = reconstruct(acq, DirectReconstruction(; coil_combination = RootSumSquares()))
@@ -251,7 +251,7 @@ by ESPIRiT from the calibration region:
 ```julia
 using MRITestData, Ristretto
 
-entry = first(query(source = :cmrxrecon300, offline = true, orientation = :short_axis))   # R ≈ 3, ships ACS
+entry = first(find_datasets(source = :cmrxrecon300, offline = true, orientation = :short_axis))   # R ≈ 3, ships ACS
 acq   = AcquisitionInfo(load_ismrmrd(entry))
 
 # CMRxRecon-300 files carry the ACS lines, which `AcquisitionInfo` keeps next to the
@@ -276,7 +276,7 @@ Regularized reconstruction adds penalties to the same call, for example
 ```julia
 using MRITestData, MRIReco
 
-entry = first(query(source = :m4raw, offline = true, split = :val))
+entry = first(find_datasets(source = :m4raw, offline = true, split = :val))
 acq   = AcquisitionData(load_ismrmrd(entry))
 
 params = MRIReco.defaultRecoParams()
@@ -292,7 +292,7 @@ ships the BART program for Linux and macOS. Undersampled data, one slice and fra
 using MRITestData, BartIO
 using MRIBase: flag_is_set
 
-entry = first(query(source = :cmrxrecon300, offline = true, orientation = :short_axis))
+entry = first(find_datasets(source = :cmrxrecon300, offline = true, orientation = :short_axis))
 raw   = load_ismrmrd(entry)
 
 # k-space and calibration lines of the first slice and frame, as (x, y, z, coil) arrays

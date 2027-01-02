@@ -10,7 +10,7 @@
     end
 
     @testset "catalog loading + fields" begin
-        es = query(; source = :usc_speech, offline = true)
+        es = find_datasets(; source = :usc_speech, offline = true)
         @test !isempty(es)
         @test es isa Vector{DatasetEntry}
         # USC SPAN: GE 1.5 T 8-channel spiral pharynx/larynx (vocal tract) rtMRI.
@@ -31,22 +31,22 @@
     end
 
     @testset "metadata from CSV columns" begin
-        es = query(; source = :usc_speech, offline = true)
+        es = find_datasets(; source = :usc_speech, offline = true)
         e = first(filter(e -> e.id == "sub001/2drt/01_vcv1_r1", es))
         @test e.subject_id == "sub001"
         @test e.protocol_name == "01_vcv1"
         @test e.repetition == 1
     end
 
-    @testset "filtering + query" begin
-        sp = query(; source = :usc_speech, offline = true, trajectory = :spiral)
+    @testset "filters and text" begin
+        sp = find_datasets(; source = :usc_speech, offline = true, trajectory = :spiral)
         @test !isempty(sp)
         @test all_of(e -> e.trajectory === :spiral, sp)
-        @test !isempty(query(; source = :usc_speech, text = "vcv1", offline = true))
+        @test !isempty(find_datasets(; source = :usc_speech, text = "vcv1", offline = true))
     end
 
     @testset "cache file restores the .h5 extension on the id" begin
-        e = query(; source = :usc_speech, offline = true)[1]
+        e = find_datasets(; source = :usc_speech, offline = true)[1]
         @test !endswith(e.id, ".h5")
         @test _cache_basename(e) == string(e.id, ".h5")
         @test endswith(cache_path(e), string(e.id, ".h5"))
@@ -59,7 +59,7 @@ end
     using MRITestData
     import MRIBase
 
-    es = query(; source = :usc_speech, offline = true)
+    es = find_datasets(; source = :usc_speech, offline = true)
     @test !isempty(es)
     # Smallest member, pulled via figshare ZIP range-extraction + DEFLATE inflate.
     fs = first(sort(es; by = e -> e.location.stored_bytes))

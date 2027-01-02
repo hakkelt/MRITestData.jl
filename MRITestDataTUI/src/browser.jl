@@ -650,7 +650,7 @@ function _wrap_text(s::AbstractString, width::Int)
 end
 
 # Every `extra` key of the selected entry, with its description and its
-# query keyword (`extra` keys and query keywords are the same string — see `query`) — the
+# query keyword (`extra` keys and query keywords are the same string — see `find_datasets`) — the
 # details pane that makes `extra` filtering stop being guess-and-check.
 function _render_details!(m::BrowserModel, area::Rect, buf)
     e = m.selected
@@ -775,12 +775,14 @@ terminal, including from within the Julia REPL.
   selection is restored on the next launch
 - `1`-`9` sort by that column (toggles ascending/descending)
 - `d` open the details pane for the highlighted dataset — a `keyword │ value │ description`
-  table of every `extra` key it carries (the keyword is also its `query` filter name; the description column wraps). `Esc`/`d`/`q` closes it — no download quit
+  table of every `extra` key it carries (the keyword is also its filter name in
+  `find_datasets`). `Esc`/`d`/`q` closes it
 - `Enter` select the highlighted dataset and start the download flow
 - `q` / `Esc` quit without downloading
 
-`source` selects sources as in [`query`](@ref MRITestData.query). With a single source, a couple of that source's most
-useful fields (e.g. OCMR's `scanner_model`) are added as columns.
+`source` selects sources as in [`find_datasets`](@ref MRITestData.find_datasets). With a single
+source, a couple of that source's most useful fields (e.g. OCMR's `scanner_model`) are added as
+columns.
 
 **Search / expression queries (`s`)** have `AND`/`OR` (AND binds tighter), parentheses, `=`/`!=`/`<`/`<=`/`>`/`>=`,
 quoted or bare values, `*` wildcards for string matches, `K`/`M`/`G` size suffixes on
@@ -814,7 +816,7 @@ run_browser(offline = true)              # skip the network
 """
 function run_browser(; source = missing, offline::Bool = false)
     model = BrowserModel(
-        query(; source, offline);
+        find_datasets(; source, offline);
         visible_columns = _load_persisted_columns(),
     )
     app(model; fps = 30)

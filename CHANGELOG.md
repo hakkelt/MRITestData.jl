@@ -12,12 +12,13 @@ All notable changes to MRITestData.jl are documented here. The format follows
   with file sizes), so `offline = true` finds the same datasets as with a network. Newer tables
   are published weekly on the `catalog` branch of the repository, and the package fetches them
   from there. It no longer collects metadata from the two providers on the user's machine.
-- **Breaking:** sources are names: `query(source = :ocmr)`, `dataset(:ocmr, id)`. The types
+- **Breaking:** sources are names: `find_datasets(source = :ocmr)`, `dataset(:ocmr, id)`. The types
   (`OCMR`, …) and constants (`OCMR_SOURCE`, …) of sources are gone. `list_sources()` returns
   `Source` records with the title, homepage, terms and `extra` keys, which replace `source_name`,
   `terms_url` and `extra_schema`. mridata.org is `:mridata`.
-- **Breaking:** `query` is the only search function. `list_datasets(OCMR_SOURCE; …)` is
-  `query(source = :ocmr; …)`, and the keyword `sources` of `query` and `run_browser` is `source`.
+- **Breaking:** `find_datasets` is the only search function. It replaces `query`, whose name clashed
+  with `FileIO.query`, and `list_datasets`: `list_datasets(OCMR_SOURCE; …)` is
+  `find_datasets(source = :ocmr; …)`. The keyword `sources` of `query` and `run_browser` is `source`.
 - **Breaking:** a filter that can never match is an error: an unknown name, a value that is not in the
   vocabulary of the field, or one of a wrong type. The keyword `strict` is gone. A function is not
   called for unknown values, so `receiver_channels = >=(8)` works.

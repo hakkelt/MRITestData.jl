@@ -82,7 +82,7 @@ and uses the copy fetched earlier or the one that it ships with. `offline = true
 attempt:
 
 ```julia
-query(source = :ocmr, offline = true)
+find_datasets(source = :ocmr, offline = true)
 ```
 
 Actual file downloads do need the network and will throw if it is unavailable.
@@ -128,8 +128,9 @@ over 630 samples. If you read such a file with `MRIFiles` directly instead, set
 ### Why is `entry.receiver_channels` (or TE, TR, FOV…) `nothing`?
 
 The source does not publish it. `nothing` is the honest value, and it is treated as a
-*value to match* in filters, not a wildcard — `query(receiver_channels = nothing)` returns exactly the entries where it is unknown. Pass `missing` (or omit the
-keyword) to not filter on it. Some fields (coil counts for OCMR) become known only after
+*value to match* in filters, not a wildcard — `find_datasets(receiver_channels = nothing)`
+returns exactly the entries where it is unknown. Pass `missing` (or omit the keyword) to not
+filter on it. Some fields (coil counts for OCMR) become known only after
 `load_ismrmrd` reads the file.
 
 ### A new dataset of mridata.org or OCMR is missing

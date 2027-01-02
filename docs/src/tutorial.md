@@ -30,7 +30,7 @@ using MRITestData
 # [:mridata, :ocmr, :cmrxrecon2024, :cmrxrecon300, :usc_speech, :m4raw, :fastmri]
 
 # Fully-sampled OCMR cine acquisitions at 1.5 T:
-entries = query(source = :ocmr, fully_sampled = true, field_strength = 1.5)
+entries = find_datasets(source = :ocmr, fully_sampled = true, field_strength = 1.5)
 entry   = first(entries)
 ```
 
@@ -53,8 +53,8 @@ julia> entry.scanner_model
 Filters accept a scalar (`==`), a tuple/vector (membership) or a function:
 
 ```julia
-query(source = :ocmr, field_strength = (1.5, 3.0))
-query(source = :ocmr, num_slices = >(1))
+find_datasets(source = :ocmr, field_strength = (1.5, 3.0))
+find_datasets(source = :ocmr, num_slices = >(1))
 ```
 
 See [Discovering datasets](@ref) for free-text search and filters on `extra` keys.
@@ -150,7 +150,7 @@ sensitivity maps from an ESPIRiT calibration. Full runnable example:
 ```julia
 using MRITestData, Ristretto
 
-entry = first(query(source = :cmrxrecon300, offline = true, orientation = :short_axis))   # R ≈ 3, ships ACS
+entry = first(find_datasets(source = :cmrxrecon300, offline = true, orientation = :short_axis))   # R ≈ 3, ships ACS
 acq   = AcquisitionInfo(load_ismrmrd(entry))
 
 # CMRxRecon-300 files carry the ACS lines, which `AcquisitionInfo` keeps next to the

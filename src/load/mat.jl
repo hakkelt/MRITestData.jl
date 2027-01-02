@@ -10,7 +10,7 @@ CMRxRecon-300 have `.mat` files) is downloaded first, with the keywords of
 [`download_original`](@ref).
 
 ```julia
-e = first(query(source = :cmrxrecon2024))
+e = first(find_datasets(source = :cmrxrecon2024))
 data = load_mat(e)            # downloads + reads
 keys(data)                    # e.g. "kspace_full", "kspace_sub", ...
 ```

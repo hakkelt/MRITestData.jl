@@ -29,7 +29,7 @@ function recon_sense(acq)
 end
 
 smallest(es) = first(sort(es; by = e -> something(e.size_bytes, typemax(Int))))
-pick(src, pred) = smallest(filter(pred, query(; source = src, offline = true)))
+pick(src, pred) = smallest(filter(pred, find_datasets(; source = src, offline = true)))
 
 using Statistics: quantile
 
@@ -76,7 +76,7 @@ zk = round.(Int, range(size(mr, 3) ÷ 4, 3 * size(mr, 3) ÷ 4; length = 6))
 save_montage(mr[:, :, zk], "mridata_3d.png", "mridata.org (3-D volume slices)"; rotate = true)
 
 # OCMR: one cardiac cine frame.
-oc = recon_rss(AcquisitionInfo(load_ismrmrd(first(filter(e -> e.fully_sampled === true, query(; source = :ocmr, offline = true))))))
+oc = recon_rss(AcquisitionInfo(load_ismrmrd(first(filter(e -> e.fully_sampled === true, find_datasets(; source = :ocmr, offline = true))))))
 save_montage(oc[:, :, 1:1], "ocmr_cine.png", "OCMR (cardiac cine frame)")
 
 println("done → ", outdir)

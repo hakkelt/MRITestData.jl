@@ -6,7 +6,8 @@ A terminal browser for the datasets of [MRITestData.jl](https://github.com/hakke
 """
 module MRITestDataTUI
 
-using MRITestData: MRITestData, DatasetEntry, cache_path, download_original, is_cached, list_sources, query
+using MRITestData:
+    MRITestData, DatasetEntry, cache_path, download_original, find_datasets, is_cached, list_sources
 using PrecompileTools: @compile_workload
 using Scratch: @get_scratch!
 using Tachikoma:

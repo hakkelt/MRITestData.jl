@@ -3,13 +3,13 @@
 
 Find and download free MRI k-space datasets, and load them for reconstruction.
 
-[`query`](@ref) searches the catalog of all sources ([`list_sources`](@ref)), and
+[`find_datasets`](@ref) searches the catalog of all sources ([`list_sources`](@ref)), and
 [`load_ismrmrd`](@ref) downloads a dataset and returns its raw data, whatever the format of the
 file. [`ismrmrd_file`](@ref) returns the path of an ISMRMRD file instead.
 
 ```julia
 using MRITestData
-entries = query(source = :ocmr, field_strength = 1.5)
+entries = find_datasets(source = :ocmr, field_strength = 1.5)
 MRITestData.set_download_path!(:cache)  # once per machine: where downloads go
 raw = load_ismrmrd(first(entries))
 ```
@@ -60,7 +60,7 @@ include("catalog/table.jl")
 include("download/cache.jl")
 include("download/reader.jl")
 include("catalog/index_cache.jl")
-include("catalog/query.jl")
+include("catalog/find_datasets.jl")
 include("download/extract.jl")
 include("download/fetch.jl")
 include("load/ismrmrd.jl")
@@ -90,7 +90,7 @@ end
 
 export Source
 export DatasetEntry
-export list_sources, dataset, query
+export list_sources, dataset, find_datasets
 export CONTRASTS, TRAJECTORIES, ANATOMIES, CARDIAC_SYNC, ECHO_TYPES,
     COIL_DATA, SPLITS, COHORTS, UNDERSAMPLING_PATTERNS, ORIENTATIONS
 export download_original, ismrmrd_file, cache_path, is_cached, clear_cache

@@ -4,7 +4,7 @@ const ExtraMetadata = Base.ImmutableDict{String, String}
 """
     DatasetEntry
 
-Description of one downloadable MRI dataset, as returned by [`query`](@ref) and
+Description of one downloadable MRI dataset, as returned by [`find_datasets`](@ref) and
 [`dataset`](@ref). Pass it to [`load_ismrmrd`](@ref), [`ismrmrd_file`](@ref) or
 [`download_original`](@ref).
 

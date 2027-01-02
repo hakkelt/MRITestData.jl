@@ -8,48 +8,48 @@
         @test allunique(s.name for s in sources)
         @test all(s -> startswith(s.terms, "http"), sources)
         @test all(s -> contains(MRITestData.terms_notice(), s.terms), sources)
-        @test_throws "the sources are :mridata, :ocmr" query(source = :nope)
+        @test_throws "the sources are :mridata, :ocmr" find_datasets(source = :nope)
         @test_throws "unknown source :nope" dataset(:nope, "x")
     end
 
     @testset "mridata catalog + filtering" begin
-        all = query(; source = :mridata, offline = true)
+        all = find_datasets(; source = :mridata, offline = true)
         @test !isempty(all)
         @test all isa Vector{DatasetEntry}
         @test endswith(all[1].location.address, "mridata.org/download/$(all[1].id)")
 
-        knees = query(; source = :mridata, offline = true, anatomy = :knee)
+        knees = find_datasets(; source = :mridata, offline = true, anatomy = :knee)
         @test all_of(e -> e.anatomy === :knee, knees)
 
         # `missing` means "no filter"; `nothing` is a value, and selects the entries
         # whose vendor the catalog does not record.
-        @test length(query(; source = :mridata, offline = true, vendor = missing)) == length(all)
-        unset = query(; source = :mridata, offline = true, vendor = nothing)
+        @test length(find_datasets(; source = :mridata, offline = true, vendor = missing)) == length(all)
+        unset = find_datasets(; source = :mridata, offline = true, vendor = nothing)
         @test all_of(e -> e.vendor === nothing, unset)
         @test length(unset) == count(e -> e.vendor === nothing, all)
     end
 
     @testset "ocmr catalog + filtering" begin
-        all = query(; source = :ocmr, offline = true)
+        all = find_datasets(; source = :ocmr, offline = true)
         @test !isempty(all)
         @test all_of(e -> e.anatomy === :heart, all)
         @test all_of(e -> startswith(e.location.address, "https://ocmr.s3.amazonaws.com/data/"), all)
 
-        fs = query(; source = :ocmr, offline = true, fully_sampled = true)
+        fs = find_datasets(; source = :ocmr, offline = true, fully_sampled = true)
         @test !isempty(fs)
         @test all_of(e -> e.fully_sampled === true, fs)
         # field strength + slices are derived from the file name / CSV
         @test all_of(e -> e.field_strength !== nothing, fs)
 
-        us = query(; source = :ocmr, offline = true, fully_sampled = false)
+        us = find_datasets(; source = :ocmr, offline = true, fully_sampled = false)
         @test all_of(e -> e.fully_sampled === false, us)
 
         # membership filter
-        @test all_of(e -> e.field_strength in (1.5, 3.0), query(; source = :ocmr, offline = true, field_strength = (1.5, 3.0)))
+        @test all_of(e -> e.field_strength in (1.5, 3.0), find_datasets(; source = :ocmr, offline = true, field_strength = (1.5, 3.0)))
     end
 
     @testset "dataset lookup" begin
-        e = query(; source = :mridata, offline = true)[1]
+        e = find_datasets(; source = :mridata, offline = true)[1]
         @test dataset(:mridata, e.id; offline = true) === e
         for s in list_sources()
             @test_throws "has no dataset with the id" dataset(s.name, "not/an/id"; offline = true)
@@ -107,7 +107,7 @@ end
 
 @testitem "catalog: mridata.org scans in two and three dimensions" begin
     using MRITestData
-    scan(id) = only(filter(e -> startswith(e.id, id), query(; source = :mridata, offline = true)))
+    scan(id) = only(filter(e -> startswith(e.id, id), find_datasets(; source = :mridata, offline = true)))
     geometry(e) = (e.acquisition_dim, e.num_slices, e.matrix_size, e.fov_mm, e.slice_thickness_mm)
     # Slices in the third number of the matrix, slices stated separately, partitions in the
     # matrix, and partitions stated as slices.
@@ -196,27 +196,27 @@ end
 
     # Whole-catalog behaviour: unknown-value selection is expressible, and the two
     # sentinels partition the catalog.
-    every = query(; source = :fastmri, offline = true)
-    unset = query(; source = :fastmri, offline = true, receiver_channels = nothing)
-    known = query(; source = :fastmri, offline = true, receiver_channels = Returns(true))
-    @test length(query(; source = :fastmri, offline = true, receiver_channels = missing)) == length(every)
+    every = find_datasets(; source = :fastmri, offline = true)
+    unset = find_datasets(; source = :fastmri, offline = true, receiver_channels = nothing)
+    known = find_datasets(; source = :fastmri, offline = true, receiver_channels = Returns(true))
+    @test length(find_datasets(; source = :fastmri, offline = true, receiver_channels = missing)) == length(every)
     @test length(unset) + length(known) == length(every)
     @test all(e -> e.receiver_channels === nothing, unset)
 end
 
-@testitem "query: extra filters and text share the same sentinels" begin
+@testitem "find_datasets: extra filters and text share the same sentinels" begin
     using MRITestData
 
-    base = query(; source = :ocmr, offline = true)
+    base = find_datasets(; source = :ocmr, offline = true)
     @test !isempty(base)
 
     # `missing` (the default) and an explicit `missing` text filter are both no-ops.
-    @test length(query(; source = :ocmr, offline = true, text = missing)) == length(base)
-    @test length(query(; source = :ocmr, offline = true, cohort = missing)) == length(base)
+    @test length(find_datasets(; source = :ocmr, offline = true, text = missing)) == length(base)
+    @test length(find_datasets(; source = :ocmr, offline = true, cohort = missing)) == length(base)
 
     # A key of `extra` that an entry does not have reads as `nothing`.
-    with_coil = query(; source = :mridata, offline = true, coil_name = Returns(true))
-    without = query(; source = :mridata, offline = true, coil_name = nothing)
+    with_coil = find_datasets(; source = :mridata, offline = true, coil_name = Returns(true))
+    without = find_datasets(; source = :mridata, offline = true, coil_name = nothing)
     @test length(without) == 2
-    @test length(with_coil) + length(without) == length(query(; source = :mridata, offline = true))
+    @test length(with_coil) + length(without) == length(find_datasets(; source = :mridata, offline = true))
 end

@@ -4,7 +4,7 @@
     _ = terms_notice()
 
     # ── Catalog parsing from bundled files ───────────────────────────────────────
-    # Not through `query`, which needs CACHE_DIR.
+    # Not through `find_datasets`, which needs CACHE_DIR.
     for s in _SOURCES
         _read_catalog(_bundled_index_path(s.name), s.name)
     end

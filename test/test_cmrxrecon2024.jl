@@ -10,7 +10,7 @@
     end
 
     @testset "catalog loading + fields" begin
-        es = query(; source = :cmrxrecon2024, offline = true)
+        es = find_datasets(; source = :cmrxrecon2024, offline = true)
         @test !isempty(es)
         @test es isa Vector{DatasetEntry}
         # All CMRxRecon2024 files are Siemens cardiac Cartesian, sizes known.
@@ -32,7 +32,7 @@
     end
 
     @testset "metadata from CSV annotations" begin
-        es = query(; source = :cmrxrecon2024, offline = true)
+        es = find_datasets(; source = :cmrxrecon2024, offline = true)
         # Spot-check a known FullSample entry using the simplified id.
         fs = first(filter(e -> e.id == "Cine/TrainingSet/P001/cine_sax", es))
         @test fs.contrast === :mixed
@@ -61,20 +61,20 @@
         @test :test in splits
     end
 
-    @testset "filtering + query" begin
-        fs = query(; source = :cmrxrecon2024, offline = true, fully_sampled = true)
+    @testset "filters and text" begin
+        fs = find_datasets(; source = :cmrxrecon2024, offline = true, fully_sampled = true)
         @test !isempty(fs)
         @test all_of(e -> e.fully_sampled === true, fs)
 
-        cine = query(; source = :cmrxrecon2024, contrast = :mixed, offline = true)
+        cine = find_datasets(; source = :cmrxrecon2024, contrast = :mixed, offline = true)
         @test !isempty(cine)
         @test all_of(e -> e.contrast === :mixed, cine)
 
-        @test !isempty(query(; source = :cmrxrecon2024, text = "cine_sax", offline = true))
+        @test !isempty(find_datasets(; source = :cmrxrecon2024, text = "cine_sax", offline = true))
     end
 
     @testset "cache file restores the .mat extension on the id" begin
-        e = query(; source = :cmrxrecon2024, offline = true)[1]
+        e = find_datasets(; source = :cmrxrecon2024, offline = true)[1]
         @test !endswith(e.id, ".mat")
         @test _cache_basename(e) == string(e.id, ".mat")
         @test endswith(cache_path(e), string(e.id, ".mat"))
@@ -85,7 +85,7 @@
         # Files absent from the offset map cannot be extracted.
         @test_throws "has no dataset with the id" dataset(:cmrxrecon2024, "Cine/Nope/x.mat"; offline = true)
         # A known id round-trips through `dataset`.
-        e = query(; source = :cmrxrecon2024, offline = true)[1]
+        e = find_datasets(; source = :cmrxrecon2024, offline = true)[1]
         @test dataset(:cmrxrecon2024, e.id; offline = true) === e
     end
 end
@@ -93,7 +93,7 @@ end
 @testitem "CMRxRecon2024 sampling/ids (offline)" begin
     using MRITestData
 
-    es = query(; source = :cmrxrecon2024, offline = true)
+    es = find_datasets(; source = :cmrxrecon2024, offline = true)
 
     @testset "sampling annotation present" begin
         @test all(e -> e.fully_sampled === true, es)
@@ -187,7 +187,7 @@ end
 @testitem "CMRxRecon2024 transparent load — TrainingSet (network)" tags = [:network] begin
     using MRITestData
 
-    es = query(; source = :cmrxrecon2024, offline = true)
+    es = find_datasets(; source = :cmrxrecon2024, offline = true)
     training = filter(e -> e.split === :train, es)
     @test !isempty(training)
     fs = first(sort(training; by = e -> something(e.size_bytes, typemax(Int))))
@@ -207,7 +207,7 @@ end
 @testitem "CMRxRecon2024 transparent load — AfterCompetition (network)" tags = [:network] begin
     using MRITestData
 
-    es = query(; source = :cmrxrecon2024, offline = true)
+    es = find_datasets(; source = :cmrxrecon2024, offline = true)
     aftercomp = filter(e -> e.location.address == "cmrxrecon2024_aftercompetition", es)
     @test !isempty(aftercomp)
     # Smallest entry across ValidationSet and TestSet, fetched via Synapse range requests.

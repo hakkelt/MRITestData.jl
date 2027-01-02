@@ -1,5 +1,5 @@
 """
-    query(; source = missing, text = missing, offline = false, filters...) -> Vector{DatasetEntry}
+    find_datasets(; source = missing, text = missing, offline = false, filters...) -> Vector{DatasetEntry}
 
 The datasets that match all filters. A filter is the name of a [`DatasetEntry`](@ref) field, or a key
 of its `extra` (see [`Source`](@ref)), with
@@ -20,16 +20,16 @@ An unknown name, and a value that the field cannot have, are errors.
 
 # Examples
 ```julia
-query(anatomy = :knee, fully_sampled = true)
-query(source = :ocmr, field_strength = (1.5, 3.0))
-query(text = "prisma")
-query(receiver_channels = >=(8))
-query(source = :ocmr, slice_mode = "stack")      # a key of `extra`
+find_datasets(anatomy = :knee, fully_sampled = true)
+find_datasets(source = :ocmr, field_strength = (1.5, 3.0))
+find_datasets(text = "prisma")
+find_datasets(receiver_channels = >=(8))
+find_datasets(source = :ocmr, slice_mode = "stack")      # a key of `extra`
 ```
 
-The result is a table for packages that support Tables.jl: `DataFrame(query(anatomy = :knee))`.
+The result is a table for packages that support Tables.jl: `DataFrame(find_datasets(anatomy = :knee))`.
 """
-function query(;
+function find_datasets(;
         source = missing, text::Union{Missing, AbstractString, Regex} = missing, offline::Bool = false,
         filters...,
     )
@@ -42,7 +42,7 @@ function query(;
         elseif any(s -> haskey(s.extra, String(name)), sources)
             push!(extras, String(name) => filter)
         else
-            throw(ArgumentError("query: no field and no `extra` key of the selected sources has the name $(name)"))
+            throw(ArgumentError("find_datasets: no field and no `extra` key of the selected sources has the name $(name)"))
         end
     end
     needle = text isa AbstractString ? lowercase(text) : text
@@ -85,9 +85,9 @@ function _check_filter(name::Symbol, filter)
         _source(filter)
     elseif haskey(_VOCABULARIES, name)
         filter in _VOCABULARIES[name] ||
-            throw(ArgumentError("query: $(name) = $(repr(filter)) is not one of $(_VOCABULARIES[name])"))
+            throw(ArgumentError("find_datasets: $(name) = $(repr(filter)) is not one of $(_VOCABULARIES[name])"))
     elseif !_fits_field(F, filter)
-        throw(ArgumentError("query: $(name) = $(repr(filter)) has the wrong type, the field has $(F)"))
+        throw(ArgumentError("find_datasets: $(name) = $(repr(filter)) has the wrong type, the field has $(F)"))
     end
     return nothing
 end

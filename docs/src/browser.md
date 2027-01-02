@@ -34,8 +34,7 @@ Inside the browser:
 - **`1`-`9`** — sort by that column (toggles ascending/descending).
 - **`d`** — open the details pane: a `keyword │ value │ description` table of every
   `extra` key the highlighted dataset carries (the keyword is also its
-  `query` filter name; the description column wraps). `Esc`, `d`, or `q`
-  closes it (no download quit from the details pane).
+  filter name in `find_datasets`). `Esc`, `d`, or `q` closes it.
 - **Enter** — select the highlighted dataset and start the download flow.
 - **`q` / Esc** — quit without downloading.
 

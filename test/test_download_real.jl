@@ -19,7 +19,7 @@
 
             candidates = filter(
                 e -> e.fully_sampled === true && e.num_slices == 1,
-                query(source = :ocmr),
+                find_datasets(source = :ocmr),
             )
             @test !isempty(candidates)
 
@@ -57,7 +57,7 @@ end
         try
             # Smallest files first, 2D before 3D. Retry downloads on timeout (mridata.org is
             # sometimes unstable) and skip on any recon failure.
-            entries = query(source = :mridata)
+            entries = find_datasets(source = :mridata)
             @test !isempty(entries)
 
             entries_2d = filter(

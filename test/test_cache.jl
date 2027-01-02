@@ -6,7 +6,7 @@
         old = CACHE_DIR[]
         CACHE_DIR[] = tmp
         try
-            e = first(query(; source = :cmrxrecon2024, offline = true))
+            e = first(find_datasets(; source = :cmrxrecon2024, offline = true))
             path = cache_path(e)
             @test path == joinpath(tmp, "original", "cmrxrecon2024", e.id * ".mat")
             made = _ismrmrd_path(e)
@@ -153,7 +153,7 @@ end
             for (source, n) in (:ocmr => 377, :mridata => 256)
                 @test ensure_index(source; offline = true) == _bundled_index_path(source)
                 @test index_age_days(source) === nothing
-                entries = query(; source, offline = true)
+                entries = find_datasets(; source, offline = true)
                 @test length(entries) >= n
                 @test allunique(e.id for e in entries)
                 @test all(e -> something(e.size_bytes, 0) > 0, entries)
@@ -181,7 +181,7 @@ end
             @test index_age_days(:ocmr) === nothing
 
             write(published, header * "fs_9001_3T\t123\thttps://example.com\tPUBLIC_URL\tWHOLE_FILE\n")
-            e = only(query(source = :ocmr))
+            e = only(find_datasets(source = :ocmr))
             @test (e.id, e.size_bytes) == ("fs_9001_3T", 123)
             @test index_age_days(:ocmr) < 1
 
@@ -189,7 +189,7 @@ end
             write(published, header)
             path = @test_logs (:warn, r"fetched earlier") refresh_index(:ocmr)
             @test path == index_path(:ocmr)
-            @test only(query(; source = :ocmr, offline = true)).id == "fs_9001_3T"
+            @test only(find_datasets(; source = :ocmr, offline = true)).id == "fs_9001_3T"
             @test readdir(dirname(path)) == ["ocmr.index_meta.toml", "ocmr.tsv"]
         finally
             CACHE_DIR[], INDEX_URL[] = old
@@ -212,11 +212,11 @@ end
                 @test startswith(_settings_path(), dir)
                 Sys.iswindows() || @test filemode(_settings_path()) & 0o077 == 0
                 @test withenv(_synapse_token, "SYNAPSE_AUTH_TOKEN" => "variable") == "variable"
-                private = first(query(source = :cmrxrecon2024, offline = true))
+                private = first(find_datasets(source = :cmrxrecon2024, offline = true))
                 @test !MRITestData.needs_synapse_token(private)
                 set_synapse_token!("")
                 @test MRITestData.needs_synapse_token(private)
-                @test !MRITestData.needs_synapse_token(first(query(source = :ocmr, offline = true)))
+                @test !MRITestData.needs_synapse_token(first(find_datasets(source = :ocmr, offline = true)))
                 set_synapse_token!("stored")
 
                 downloads = joinpath(dir, "downloads")
@@ -232,7 +232,7 @@ end
                 set_download_path!(nothing)
                 _init_download_path()
                 @test CACHE_DIR[] == ""
-                e = first(query(source = :ocmr, offline = true))
+                e = first(find_datasets(source = :ocmr, offline = true))
                 @test_throws "No download path" download_original(e)
                 @test_throws ArgumentError set_download_path!(:elsewhere)
                 @test_throws ArgumentError set_download_path!("")

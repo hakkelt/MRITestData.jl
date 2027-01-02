@@ -5,7 +5,7 @@
     # exercises the Base.invokelatest dispatch paths that app() uses internally —
     # the key gap that the direct view()/update!() calls below cannot reach.
 
-    _pc_entries = query(source = (:ocmr, :cmrxrecon2024), offline = true)[[1, end]]
+    _pc_entries = find_datasets(source = (:ocmr, :cmrxrecon2024), offline = true)[[1, end]]
 
     # BrowserModel construction (covers _build_provider → InMemoryPagedProvider,
     # PagedDataTable, TextInput).

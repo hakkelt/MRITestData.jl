@@ -1,13 +1,13 @@
-@testitem "query (offline)" begin
+@testitem "find_datasets (offline)" begin
     using MRITestData
 
     all_of(f, xs) = all(f, xs)
 
-    @testset "query across all sources" begin
-        both = query(; offline = true)
+    @testset "across all sources" begin
+        both = find_datasets(; offline = true)
         @test both isa Vector{DatasetEntry}
         # union of every per-source catalog
-        n = sum(s -> length(query(; source = s.name, offline = true)), list_sources())
+        n = sum(s -> length(find_datasets(; source = s.name, offline = true)), list_sources())
         @test length(both) == n
         @test any(e -> e.source === :mridata, both)
         @test any(e -> e.source === :ocmr, both)
@@ -15,41 +15,41 @@
     end
 
     @testset "single source argument" begin
-        only_ocmr = query(; source = :ocmr, offline = true)
+        only_ocmr = find_datasets(; source = :ocmr, offline = true)
         @test !isempty(only_ocmr)
         @test all_of(e -> e.source === :ocmr, only_ocmr)
-        two = query(; source = (:ocmr, :m4raw), offline = true)
+        two = find_datasets(; source = (:ocmr, :m4raw), offline = true)
         @test Set(e.source for e in two) == Set([:ocmr, :m4raw])
     end
 
     @testset "field filters" begin
-        knees = query(; source = :mridata, anatomy = :knee, offline = true)
+        knees = find_datasets(; source = :mridata, anatomy = :knee, offline = true)
         @test all_of(e -> e.anatomy === :knee, knees)
 
-        fs = query(; source = :ocmr, fully_sampled = true, offline = true)
+        fs = find_datasets(; source = :ocmr, fully_sampled = true, offline = true)
         @test !isempty(fs)
         @test all_of(e -> e.fully_sampled === true, fs)
 
         # predicate + membership
-        strong = query(; field_strength = f -> f !== nothing && f >= 3.0, offline = true)
+        strong = find_datasets(; field_strength = f -> f !== nothing && f >= 3.0, offline = true)
         @test all_of(e -> e.field_strength >= 3.0, strong)
-        mem = query(; source = :ocmr, field_strength = (1.5, 3.0), offline = true)
+        mem = find_datasets(; source = :ocmr, field_strength = (1.5, 3.0), offline = true)
         @test all_of(e -> e.field_strength in (1.5, 3.0), mem)
     end
 
     @testset "extra-field filters" begin
         # OCMR decodes cohort (volunteer/patient) as a core field, not `extra`.
-        withcohort = filter(e -> e.cohort !== nothing, query(; source = :ocmr, offline = true))
+        withcohort = filter(e -> e.cohort !== nothing, find_datasets(; source = :ocmr, offline = true))
         if !isempty(withcohort)
             want = withcohort[1].cohort
-            res = query(; source = :ocmr, cohort = want, offline = true)
+            res = find_datasets(; source = :ocmr, cohort = want, offline = true)
             @test !isempty(res)
             @test all_of(e -> e.cohort == want, res)
         end
-        withmodel = filter(e -> haskey(e.extra, "slice_mode"), query(; source = :ocmr, offline = true))
+        withmodel = filter(e -> haskey(e.extra, "slice_mode"), find_datasets(; source = :ocmr, offline = true))
         if !isempty(withmodel)
             want = withmodel[1].extra["slice_mode"]
-            res = query(; source = :ocmr, slice_mode = want, offline = true)
+            res = find_datasets(; source = :ocmr, slice_mode = want, offline = true)
             @test !isempty(res)
             @test all_of(e -> get(e.extra, "slice_mode", nothing) == want, res)
         end
@@ -57,17 +57,17 @@
 
     @testset "free-text search" begin
         # every OCMR entry's name contains "OCMR"
-        @test !isempty(query(; source = :ocmr, text = "ocmr", offline = true))
+        @test !isempty(find_datasets(; source = :ocmr, text = "ocmr", offline = true))
         # case-insensitive, and a nonsense needle matches nothing
-        @test isempty(query(; text = "definitely-not-a-dataset-zzz", offline = true))
+        @test isempty(find_datasets(; text = "definitely-not-a-dataset-zzz", offline = true))
         # regex needle
-        @test !isempty(query(; source = :ocmr, text = r"OCMR"i, offline = true))
+        @test !isempty(find_datasets(; source = :ocmr, text = r"OCMR"i, offline = true))
     end
 end
 
-@testitem "query: filters that can never match are errors" begin
+@testitem "find_datasets: filters that can never match are errors" begin
     using MRITestData
-    q(; filters...) = query(; offline = true, filters...)
+    q(; filters...) = find_datasets(; offline = true, filters...)
 
     @test_throws "has the name anatomi" q(anatomi = :knee)
     @test_throws "has the name slice_mode" q(source = :fastmri, slice_mode = "stack")
@@ -85,10 +85,10 @@ end
     @test !isempty(q(id = "fs_0001_1_5T"))
 end
 
-@testitem "query: the result is a table" begin
+@testitem "find_datasets: the result is a table" begin
     using MRITestData
     using DataFrames: DataFrame, nrow
-    entries = query(source = :ocmr, offline = true)
+    entries = find_datasets(source = :ocmr, offline = true)
     df = DataFrame(entries)
     @test nrow(df) == length(entries)
     @test df.field_strength == [e.field_strength for e in entries]

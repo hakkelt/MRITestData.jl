@@ -69,7 +69,7 @@ end
     using MRITestData
     using MRITestDataTUI: _compile_query_expr, parse_query_expr
 
-    search(text) = filter(_compile_query_expr(parse_query_expr(text), list_sources()), query(offline = true))
+    search(text) = filter(_compile_query_expr(parse_query_expr(text), list_sources()), find_datasets(offline = true))
 
     @testset "field aliases match the browser's column headers" begin
         fastmri_r = search("dataset=fastmri AND R<3")
@@ -78,7 +78,7 @@ end
         @test all(e -> e.acceleration !== nothing && e.acceleration < 3, fastmri_r)
 
         # keyword and string forms agree
-        kw = query(; source = :fastmri, acceleration = <(3), offline = true)
+        kw = find_datasets(; source = :fastmri, acceleration = <(3), offline = true)
         @test Set(e.id for e in fastmri_r) == Set(e.id for e in kw)
 
         b0 = search("b0=3")
@@ -93,7 +93,7 @@ end
     end
 
     @testset "nothing / not-nothing" begin
-        all_e = query(; offline = true)
+        all_e = find_datasets(; offline = true)
         with_r = search("R != nothing")
         without_r = search("R = nothing")
         @test all(e -> e.acceleration !== nothing, with_r)
@@ -120,13 +120,13 @@ end
         a = search("(anatomy=knee AND R<3) OR fully_sampled=true")
         b = filter(
             e -> (e.anatomy === :knee && e.acceleration !== nothing && e.acceleration < 3) ||
-                e.fully_sampled === true, query(; offline = true),
+                e.fully_sampled === true, find_datasets(; offline = true),
         )
         @test Set(e.id for e in a) == Set(e.id for e in b)
     end
 
     @testset "extra-key field resolution" begin
-        withmodel = filter(e -> haskey(e.extra, "slice_mode"), query(; source = :ocmr, offline = true))
+        withmodel = filter(e -> haskey(e.extra, "slice_mode"), find_datasets(; source = :ocmr, offline = true))
         if !isempty(withmodel)
             want = withmodel[1].extra["slice_mode"]
             res = search("slice_mode='$(want)' AND source=ocmr")

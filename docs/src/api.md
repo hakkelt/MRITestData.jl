@@ -20,7 +20,7 @@ terms_notice
 
 ```@docs
 DatasetEntry
-query
+find_datasets
 dataset
 ```
 

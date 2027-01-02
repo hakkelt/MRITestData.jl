@@ -42,7 +42,7 @@ The CMRxRecon sources ship MATLAB v7.3 `.mat` k-space (read via
 [`MAT.jl`](https://github.com/JuliaIO/MAT.jl)); M4Raw and fastMRI ship fastMRI-layout
 `.h5` (`kspace`/`reconstruction_rss`/`ismrmrd_header`); all are converted to a cached
 ISMRMRD file on first load, so every source flows through the same
-`query` → [`load_ismrmrd`](#working-with-the-raw-data)
+`find_datasets` → [`load_ismrmrd`](#working-with-the-raw-data)
 pipeline and yields a `RawAcquisitionData`.
 
 Full documentation: **<https://hakkelt.github.io/MRITestData.jl/dev/>** — start with
@@ -86,15 +86,15 @@ download_original(entry; path = "/tmp/mri")
 using MRITestData
 
 [s.name for s in list_sources()]                # [:mridata, :ocmr, :cmrxrecon2024, …]
-query(source = :ocmr, fully_sampled = true)
-query(source = :mridata, anatomy = :knee, field_strength = 3.0)
+find_datasets(source = :ocmr, fully_sampled = true)
+find_datasets(source = :mridata, anatomy = :knee, field_strength = 3.0)
 
 # Filters: a value, a collection of values, or a function
-query(source = :mridata, receiver_channels = >=(8))
+find_datasets(source = :mridata, receiver_channels = >=(8))
 
 # All sources, and free text:
-query(anatomy = :knee, fully_sampled = true)
-query(text = "prisma")
+find_datasets(anatomy = :knee, fully_sampled = true)
+find_datasets(text = "prisma")
 ```
 
 ## Interactive browser
@@ -127,7 +127,7 @@ cached on first use) and returns a
 ```julia
 using MRITestData
 
-entry = first(query(source = :ocmr, fully_sampled = true))
+entry = first(find_datasets(source = :ocmr, fully_sampled = true))
 raw   = load_ismrmrd(entry)      # RawAcquisitionData (profiles + XML header)
 ```
 
@@ -149,7 +149,7 @@ Reconstruction is left to a dedicated package such as
 ```julia
 using MRITestData, Ristretto
 
-raw = load_ismrmrd(first(query(source = :ocmr, fully_sampled = true)))
+raw = load_ismrmrd(first(find_datasets(source = :ocmr, fully_sampled = true)))
 acq = AcquisitionInfo(raw)
 
 # Inverse FFT and root-sum-of-squares over the coils — for fully-sampled data
@@ -196,9 +196,9 @@ using MRITestData
 MRITestData.set_synapse_token!("your-synapse-pat")   # persisted across sessions
 # …or set ENV["SYNAPSE_AUTH_TOKEN"] (takes precedence)
 
-query(source = :cmrxrecon2024, offline = true, fully_sampled = true)
+find_datasets(source = :cmrxrecon2024, offline = true, fully_sampled = true)
 
-entry = first(query(source = :cmrxrecon2024, offline = true))
+entry = first(find_datasets(source = :cmrxrecon2024, offline = true))
 path  = download_original(entry)     # range-extracts + inflates just this .mat
 data  = MRITestData.load_mat(entry)             # downloads (cached) then reads via MAT.jl
 ```
@@ -227,7 +227,7 @@ other source:
 ```julia
 MRITestData.set_synapse_token!("your-synapse-pat")     # a free Synapse account suffices
 
-entry = first(query(source = :cmrxrecon300, offline = true))
+entry = first(find_datasets(source = :cmrxrecon300, offline = true))
 raw   = load_ismrmrd(entry)             # zran-extracts the .mat, converts to ISMRMRD, loads
 ```
 
@@ -252,7 +252,7 @@ figshare's `ndownloader` 302-redirects to a short-lived presigned S3 URL that su
 ranges. Loading is identical to every other source:
 
 ```julia
-entry = first(query(source = :usc_speech, offline = true))
+entry = first(find_datasets(source = :usc_speech, offline = true))
 raw   = load_ismrmrd(entry)             # ZIP range-extracts + inflates the .h5, then loads
 ```
 
@@ -276,7 +276,7 @@ member, `MRITestData` reads each archive's ZIP central directory once (committed
 identical to every other source:
 
 ```julia
-entry = first(query(source = :m4raw, offline = true))
+entry = first(find_datasets(source = :m4raw, offline = true))
 raw   = load_ismrmrd(entry)             # ZIP range-extracts + inflates the .h5, then converts + loads
 ```
 
@@ -311,7 +311,7 @@ breast via the **zran** checkpoint approach used for CMRxRecon-300 (`scripts/ind
 Loading is identical to every other source:
 
 ```julia
-entries = query(source = :fastmri, offline = true)
+entries = find_datasets(source = :fastmri, offline = true)
 raw     = load_ismrmrd(first(entries))    # range-extracts the .h5, converts to ISMRMRD, loads
 ```
 

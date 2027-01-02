@@ -31,7 +31,7 @@ end
 
 @testitem "FastMRI: catalog (offline)" tags = [] begin
     using MRITestData
-    entries = query(; source = :fastmri, offline = true)
+    entries = find_datasets(; source = :fastmri, offline = true)
     @test entries isa Vector{DatasetEntry}
     # If the map has been populated by scripts/index_fastmri.jl, entries will be non-empty.
     # If only the placeholder header row is present, the catalog is empty — both are valid.
@@ -50,7 +50,7 @@ end
 
 @testitem "FastMRI: single-coil receiver_channels is inferred as 1" tags = [] begin
     using MRITestData
-    entries = query(; source = :fastmri, offline = true)
+    entries = find_datasets(; source = :fastmri, offline = true)
     singlecoil = filter(e -> e.coil_data === :derived, entries)
     multicoil = filter(e -> e.coil_data === :original && e.anatomy === :knee, entries)
     if !isempty(singlecoil)
@@ -64,7 +64,7 @@ end
 
 @testitem "FastMRI: breast subjects are numbered by patient" tags = [] begin
     using MRITestData
-    breast = filter(e -> e.anatomy === :breast, query(; source = :fastmri, offline = true))
+    breast = filter(e -> e.anatomy === :breast, find_datasets(; source = :fastmri, offline = true))
     @test length(breast) == 100
     @test length(unique(e.subject_id for e in breast)) == 50
     @test all(e -> parse(Int, e.subject_id) == parse(Int, match(r"breast_(\d+)_\d+$", e.id)[1]), breast)
@@ -73,7 +73,7 @@ end
 @testitem "FastMRI: only masked test files are undersampled" tags = [] begin
     using MRITestData
     test = filter(
-        e -> e.anatomy in (:knee, :brain) && e.split === :test, query(; source = :fastmri, offline = true),
+        e -> e.anatomy in (:knee, :brain) && e.split === :test, find_datasets(; source = :fastmri, offline = true),
     )
     full = filter(e -> startswith(e.id, "multicoil_test_full/"), test)
     @test length(full) == 558
@@ -82,7 +82,7 @@ end
 
 @testitem "FastMRI: brain contrast is read from the file name" tags = [] begin
     using MRITestData
-    brain = filter(e -> e.anatomy === :brain, query(; source = :fastmri, offline = true))
+    brain = filter(e -> e.anatomy === :brain, find_datasets(; source = :fastmri, offline = true))
     @test !any(e -> e.contrast === nothing, brain)
     for (token, contrast, agent) in (
             ("AXT1POST", :t1, true), ("AXT1PRE", :t1, false), ("AXT1", :t1, false),
@@ -152,7 +152,7 @@ end
         end
         return load_ismrmrd(e)
     end
-    entries = query(; source = :fastmri, offline = true)
+    entries = find_datasets(; source = :fastmri, offline = true)
     find_entry(pred) = entries[findfirst(pred, entries)]
 
     mktempdir() do tmp
@@ -224,7 +224,7 @@ end
     # Requires:
     #   1. set_fastmri_urls!(email_text) called with valid credentials
     #   2. a catalog with entries
-    entries = query(; source = :fastmri, offline = true)
+    entries = find_datasets(; source = :fastmri, offline = true)
     if isempty(entries)
         @warn "FastMRI network test skipped: no entries"
     elseif something(MRITestData.fastmri_url_expires(), now(UTC)) <= now(UTC)
