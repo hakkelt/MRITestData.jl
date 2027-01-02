@@ -136,17 +136,18 @@ Key obligations:
     > Zbontar J, Knoll F, Sriram A, et al. *fastMRI: An Open Dataset and Benchmarks for
     > Accelerated MRI.* arXiv:1811.08839, 2018.
 
-  - **fastMRI+ annotations (knee)**:
-    > Zhao R, Yaman B, Zhang Y, et al. *fastMRI+: Clinical Pathology Annotations for
-    > Knee and Brain Fully Sampled Multi-Coil MRI Data.* Scientific Data, 2022, 9: 717.
+  - **fastMRI+ annotations (knee + brain)**:
+    > Zhao R, Yaman B, Zhang Y, et al. *fastMRI+, Clinical pathology annotations for knee and brain
+    > fully sampled magnetic resonance imaging data.* Scientific Data, 2022, 9: 152.
 
   - **fastMRI prostate**:
-    > Tibrewala R, Tamir JI, Sriram A, et al. *fastMRI Prostate: A Publicly Available,
-    > Multimodal Dataset for Prostate MRI.* arXiv:2304.09254, 2023.
+    > Tibrewala R, Dutt T, Tong A, et al. *FastMRI Prostate: A public, biparametric MRI dataset to
+    > advance machine learning for prostate cancer imaging.* Scientific Data, 2024, 11: 404.
 
   - **fastMRI breast**:
-    > Steinhardt J, Fabian MS, Liu S, et al. *The fastMRI Breast Dataset.* ISMRM, 2024.
-    > (Check fastmri.med.nyu.edu for the current citation.)
+    > Solomon E, Johnson PM, Tan Z, et al. *FastMRI Breast: A Publicly Available Radial k-Space
+    > Dataset of Breast Dynamic Contrast-enhanced MRI.* Radiology: Artificial Intelligence, 2025,
+    > 7(1): e240345.
 
 Compliance with the Dataset Agreement is your responsibility. The MRITestData.jl
 maintainers cannot grant rights to the fastMRI data.
