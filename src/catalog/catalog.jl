@@ -10,7 +10,10 @@ Description of one downloadable MRI dataset, as returned by [`find_datasets`](@r
 
 Every field except `source`, `id`, `name`, `file_format` and `location` is `nothing` if the source
 does not state the value. Names, values and units follow DICOM where it has the concept; the
-[Taxonomy](@ref) page has the details.
+[Taxonomy](@ref) page has the details. [`allowed_values`](@ref) lists the values of the fields of
+type `Symbol`, except `source` and `vendor`.
+
+Entries come from the catalog. The constructor and the type `FileLocation` are internal.
 
 # Fields
 ## Identity
@@ -20,8 +23,8 @@ does not state the value. Names, values and units follow DICOM where it has the 
 
 ## Subject
 - `subject_id::String`
-- `cohort::Symbol`: one of [`COHORTS`](@ref).
-- `split::Symbol`: one of [`SPLITS`](@ref).
+- `cohort::Symbol`: e.g. `:volunteer`.
+- `split::Symbol`: e.g. `:train`.
 - `repetition::Int`: number of this scan among repeated scans.
 
 ## System
@@ -32,15 +35,16 @@ does not state the value. Names, values and units follow DICOM where it has the 
 - `measured_field_strength::Float64`: value reported by the scanner, e.g. 2.89362, where it
   differs from the nominal one.
 - `receiver_channels::Int`: number of channels in the file.
-- `coil_data::Symbol`: one of [`COIL_DATA`](@ref).
+- `coil_data::Symbol`: `:original` for the channels of the coil, `:derived` for channels computed from
+  them.
 
 ## What was imaged
-- `anatomy::Symbol`: one of [`ANATOMIES`](@ref).
-- `contrast::Symbol`: one of [`CONTRASTS`](@ref).
-- `orientation::Symbol`: one of [`ORIENTATIONS`](@ref).
+- `anatomy::Symbol`: e.g. `:knee`.
+- `contrast::Symbol`: e.g. `:t1`.
+- `orientation::Symbol`: e.g. `:axial`.
 - `protocol_name::String`: as named at the scanner, or the task of the subject.
 - `sequence::String`: spelled out, e.g. `"turbo spin echo"`.
-- `echo_type::Symbol`: one of [`ECHO_TYPES`](@ref).
+- `echo_type::Symbol`: e.g. `:spin`.
 - `quantitative::Bool`: whether the scan is for a parameter map (T1, T2).
 - `repetition_time_ms::Float64`, `echo_time_ms::Float64` (the first echo), `flip_angle_deg::Float64`
 
@@ -53,15 +57,15 @@ does not state the value. Names, values and units follow DICOM where it has the 
 - `slice_thickness_mm::Float64`: of a slice or partition.
 
 ## Sampling
-- `trajectory::Symbol`: one of [`TRAJECTORIES`](@ref).
+- `trajectory::Symbol`: e.g. `:radial`.
 - `fully_sampled::Bool`
 - `acceleration::Float64`: fully sampled lines over acquired lines.
-- `undersampling_pattern::Symbol`: one of [`UNDERSAMPLING_PATTERNS`](@ref).
+- `undersampling_pattern::Symbol`: e.g. `:vista`.
 - `partial_fourier::Bool`: whether part of k-space is left out on one side.
 - `has_acs::Bool`: whether there are fully sampled lines for coil calibration.
 
 ## Preparation
-- `cardiac_sync::Symbol`: one of [`CARDIAC_SYNC`](@ref).
+- `cardiac_sync::Symbol`: e.g. `:retrospective`, or `:none`.
 - `phase_contrast::Bool`, `blood_signal_nulling::Bool`, `contrast_agent::Bool`
 
 ## File

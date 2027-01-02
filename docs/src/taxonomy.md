@@ -47,6 +47,29 @@ or identity fields, not imaging metadata, and are not DICOM-anchored.
 A field is `nothing` when the source does not state its value. A fast spin echo (GE) and a turbo
 spin echo (Siemens) are the same sequence, and `sequence` has "turbo spin echo" for both.
 
+## Allowed values
+
+These fields have a fixed list of values, which [`allowed_values`](@ref) returns:
+
+| Field | Values | Defined by |
+|---|---|---|
+| `cohort` | `:volunteer`, `:patient`, `:phantom` | this package |
+| `split` | `:train`, `:val`, `:test`, `:demo` | this package |
+| `coil_data` | `:original`, `:derived` (virtual coils) | DICOM Image Type, value 1 |
+| `anatomy` | `:heart`, `:aorta`, `:brain`, `:knee`, `:breast`, `:prostate`, `:pharynx_larynx`, `:neck`, `:chest`, `:abdomen`, `:other` | DICOM PS3.16 Annex L |
+| `contrast` | `:t1`, `:t2`, `:t2_star`, `:proton_density`, `:diffusion`, `:fluid_attenuated`, `:perfusion`, `:stir`, `:tagging`, `:tof`, `:flow_encoded`, `:mixed` | DICOM PS3.3 §C.8.13.3 |
+| `orientation` | `:axial`, `:sagittal`, `:coronal`, `:oblique`, `:short_axis`, `:long_axis`, `:lvot` (left ventricular outflow tract) | this package |
+| `echo_type` | `:spin`, `:gradient`, `:both` | DICOM Echo Pulse Sequence |
+| `acquisition_dim` | `1`, `2`, `3` | DICOM MR Acquisition Type |
+| `trajectory` | `:cartesian`, `:epi`, `:radial`, `:goldenangle`, `:spiral`, `:other` | ISMRMRD `trajectoryType` |
+| `undersampling_pattern` | `:uniform`, `:pseudo_random`, `:vista`, `:kt_gaussian`, `:kt_radial`, `:poisson_disc`, `:golden_angle` | this package |
+| `cardiac_sync` | `:none`, `:realtime`, `:prospective`, `:retrospective`, `:paced` | DICOM PS3.3 §C.7.6.18 |
+| `file_format` | `:ismrmrd`, `:fastmri_h5`, `:matlab_v73` | this package |
+
+The anatomy `:other` stands for regions of mridata.org without a term here, such as hip and spine.
+Cine, mapping and black-blood are not contrasts: they are in `cardiac_sync`, `quantitative` and
+`blood_signal_nulling`.
+
 ## Extensions
 
 Each exists because DICOM has no attribute for the concept:

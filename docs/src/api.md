@@ -21,26 +21,8 @@ terms_notice
 ```@docs
 DatasetEntry
 find_datasets
+allowed_values
 dataset
-```
-
-## Vocabularies
-
-Field names, value vocabularies and units are anchored in the DICOM standard where a term
-exists; see [Taxonomy](@ref) for the full mapping, the extensions, and the external
-references consulted.
-
-```@docs
-CONTRASTS
-TRAJECTORIES
-ANATOMIES
-CARDIAC_SYNC
-ECHO_TYPES
-COIL_DATA
-SPLITS
-COHORTS
-UNDERSAMPLING_PATTERNS
-ORIENTATIONS
 ```
 
 ## Dataset index

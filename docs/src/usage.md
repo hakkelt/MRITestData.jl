@@ -37,7 +37,8 @@ find_datasets(source = (:ocmr, :m4raw), field_strength = (0.3, 1.5))
 ```
 
 A name that is neither a field nor an `extra` key of the selected sources is an error, and so is a
-value that the field cannot have, such as `anatomy = :kne`.
+value that the field cannot have, such as `anatomy = :kne`. `allowed_values(:anatomy)` lists the
+valid ones, see [`allowed_values`](@ref).
 
 Field names, value vocabularies and units follow the **DICOM** standard wherever DICOM
 has an attribute for the concept (`anatomy` is Body Part Examined, `contrast` is

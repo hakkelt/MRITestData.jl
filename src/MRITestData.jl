@@ -88,18 +88,15 @@ function __init__()
     return nothing
 end
 
-export Source
 export DatasetEntry
-export list_sources, dataset, find_datasets
-export CONTRASTS, TRAJECTORIES, ANATOMIES, CARDIAC_SYNC, ECHO_TYPES,
-    COIL_DATA, SPLITS, COHORTS, UNDERSAMPLING_PATTERNS, ORIENTATIONS
+export list_sources, dataset, find_datasets, allowed_values
 export download_original, ismrmrd_file, cache_path, is_cached, clear_cache
 export refresh_index, index_age_days
 export load_ismrmrd
 @static if VERSION >= v"1.11"
     eval(
         Expr(
-            :public, :load_mat, :terms_notice, :dismiss_terms_notice!, :enable_terms_notice!,
+            :public, :Source, :load_mat, :terms_notice, :dismiss_terms_notice!, :enable_terms_notice!,
             :set_download_path!, :set_synapse_token!, :needs_synapse_token, :set_fastmri_urls!, :fastmri_url_expires,
         )
     )

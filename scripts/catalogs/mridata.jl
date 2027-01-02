@@ -49,7 +49,7 @@ function _normalize_vendor(s::AbstractString)
     return v
 end
 
-# Map mridata's anatomy label onto ANATOMIES. mridata.org's site lists dozens of anatomy
+# Map mridata's anatomy label onto the allowed values. mridata.org's site lists dozens of anatomy
 # labels beyond this package's curated DICOM Body Part Examined subset (hip, shoulder,
 # spine, phantom, "Fruits/Vegetables" test scans, ...); anything not recognised becomes
 # "other" (a real, queryable value — see taxonomy.jl) rather than failing validation.

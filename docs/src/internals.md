@@ -33,13 +33,12 @@ something to do opportunistically while adding a source.
 
 ### Controlled vocabularies
 
-Every `Symbol`-typed core field is validated against a fixed tuple in
-`src/catalog/taxonomy.jl` (`CONTRASTS`, `TRAJECTORIES`, `ANATOMIES`, etc.) by
-`DatasetEntry`'s inner constructor. A typo in a committed map fails at parse time
+The constructor of `DatasetEntry` checks the fields that have a fixed list of values against
+`_VOCABULARIES` in `src/catalog/taxonomy.jl`. A typo in a committed map fails at parse time
 instead of producing an entry that queries can never match. When adding a value to a
 vocabulary: for the DICOM-defined ones, add only terms the standard actually defines
-(lowercased, not abbreviated); for the extension ones (`SPLITS`, `COHORTS`,
-`UNDERSAMPLING_PATTERNS`, `ORIENTATIONS`), add a value only when a source actually
+(lowercased, not abbreviated); for the extension ones (`split`, `cohort`,
+`undersampling_pattern`, `orientation`), add a value only when a source actually
 needs it, with the same one-line-justification bar as a new extension field.
 
 `sequence` deliberately stays a free-text `String`, spelled out in full, rather than a

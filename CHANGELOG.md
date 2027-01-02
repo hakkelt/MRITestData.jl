@@ -52,14 +52,17 @@ All notable changes to MRITestData.jl are documented here. The format follows
   longer recorded.
 - **Breaking:** `dataset` returns a `DatasetEntry`; `DatasetHandle` is gone. An id that is not in the
   catalog gives an `ArgumentError`, also for mridata.org and OCMR.
-- **Breaking:** unknown values are always `nothing`, and `:unknown` is no longer in `ANATOMIES`,
-  `CONTRASTS` and `TRAJECTORIES`. `cardiac_sync` is `:none` only for scans known to have none.
+- **Breaking:** unknown values are always `nothing`, and no longer `:unknown`. `cardiac_sync` is
+  `:none` only for scans known to have none.
 - **Breaking:** `DatasetEntry` has the new fields `protocol_name`, `repetition_time_ms`,
   `echo_time_ms`, `flip_angle_deg`, `matrix_size`, `fov_mm`, `slice_thickness_mm` and
   `measured_field_strength`, which were in `extra` under different names and as text for some
   sources. `approx_size_bytes` is `size_bytes`. The values of `extra` are strings.
 - **Breaking:** `scanner_model` does not repeat the vendor, and a fast spin echo is a
   `"turbo spin echo"` for all sources.
+- **Breaking:** `allowed_values(:anatomy)` replaces the constants `ANATOMIES`, `CONTRASTS`,
+  `TRAJECTORIES`, `CARDIAC_SYNC`, `ECHO_TYPES`, `COIL_DATA`, `SPLITS`, `COHORTS`,
+  `UNDERSAMPLING_PATTERNS` and `ORIENTATIONS`. `Source` is not exported.
 
 ### Removed
 

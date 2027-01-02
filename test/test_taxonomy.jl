@@ -1,20 +1,14 @@
 @testitem "taxonomy: every entry of every source obeys the controlled vocabularies" begin
     using MRITestData
 
-    # The regression net for the committed maps: a typo in a map value would already fail
-    # at parse time (DatasetEntry's inner constructor validates), and this test names it.
-    for s in list_sources(), e in find_datasets(; source = s.name, offline = true)
-        for (value, vocabulary) in (
-                (e.anatomy, ANATOMIES), (e.contrast, CONTRASTS), (e.trajectory, TRAJECTORIES),
-                (e.coil_data, COIL_DATA), (e.cardiac_sync, CARDIAC_SYNC), (e.echo_type, ECHO_TYPES),
-                (e.cohort, COHORTS), (e.split, SPLITS), (e.orientation, ORIENTATIONS),
-                (e.undersampling_pattern, UNDERSAMPLING_PATTERNS),
-            )
-            value === nothing || @test value in vocabulary
-        end
+    fields = keys(MRITestData._VOCABULARIES)
+    for s in list_sources(), e in find_datasets(; source = s.name, offline = true), field in fields
+        value = getfield(e, field)
+        value === nothing || @test value in allowed_values(field)
     end
     # A vocabulary has no second way to say "unknown".
-    @test !any(v -> :unknown in v, (ANATOMIES, CONTRASTS, TRAJECTORIES))
+    @test !any(field -> :unknown in allowed_values(field), fields)
+    @test_throws "the fields that have one are :cohort, :split" allowed_values(:vendor)
 end
 
 @testitem "taxonomy: DatasetEntry rejects an out-of-vocabulary value" begin
@@ -41,5 +35,10 @@ end
     not_imaging = (:source, :id, :size_bytes, :location, :calibration, :extra)
     for field in fieldnames(DatasetEntry)
         field in not_imaging || @test contains(page, "`$(field)`")
+    end
+    for field in keys(MRITestData._VOCABULARIES)
+        values = join(("`$(repr(value))`" for value in allowed_values(field)), ", ")
+        row = replace(page, r" \([^)|]*\)" => "")
+        @test contains(row, "| `$(field)` | $(values) |")
     end
 end
