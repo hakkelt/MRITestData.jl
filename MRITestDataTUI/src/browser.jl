@@ -461,7 +461,7 @@ function _update_confirm!(m::BrowserModel, evt::KeyEvent)
     if evt.key == :char && (evt.char == 'y' || evt.char == 'Y')
         # Synapse-backed sources need a PAT first; otherwise go straight to the path.
         e = m.selected
-        m.stage = e !== nothing && MRITestData.needs_synapse_token(e) ? :token : :path
+        m.stage = e !== nothing && MRITestData.lacks_synapse_token(e) ? :token : :path
     elseif evt.key == :escape || (evt.key == :char && (evt.char == 'n' || evt.char == 'N'))
         m.selected = nothing
         m.stage = :browse
@@ -754,7 +754,7 @@ end
 # ── Entry point ───────────────────────────────────────────────────────────────
 
 """
-    run_browser(; source = missing, offline = false)
+    run_browser(; offline = false, filters...)
 
 Open a full-screen interactive browser for MRI datasets.
 
@@ -780,9 +780,9 @@ terminal, including from within the Julia REPL.
 - `Enter` select the highlighted dataset and start the download flow
 - `q` / `Esc` quit without downloading
 
-`source` selects sources as in [`find_datasets`](@ref MRITestData.find_datasets). With a single
-source, a couple of that source's most useful fields (e.g. OCMR's `scanner_model`) are added as
-columns.
+The browser shows the datasets that [`find_datasets`](@ref MRITestData.find_datasets) returns for
+`filters`. With a single source, a couple of that source's most useful fields (e.g. OCMR's
+`scanner_model`) are added as columns.
 
 **Search / expression queries (`s`)** have `AND`/`OR` (AND binds tighter), parentheses, `=`/`!=`/`<`/`<=`/`>`/`>=`,
 quoted or bare values, `*` wildcards for string matches, `K`/`M`/`G` size suffixes on
@@ -800,8 +800,8 @@ per-column filter/sort state (column indices move underneath it); an expression 
 keeps it.
 
 After selecting a dataset you are asked to confirm (`y`/`n`) and to choose a
-destination path. The default is `<current directory>/<id>.h5`; press Enter to
-accept it. CMRxRecon downloads need a Synapse access token; if none is
+destination path. The default is a file in the current directory with the name of the
+dataset; press Enter to accept it. CMRxRecon downloads need a Synapse access token; if none is
 configured you are prompted for one (stored in your settings for reuse).
 
 Returns the path of the downloaded file, or `nothing` if you quit without downloading.
@@ -811,12 +811,13 @@ A failed download is reported and then rethrown, so the cause reaches the REPL.
 using MRITestDataTUI
 run_browser()                             # browse all sources
 run_browser(source = :ocmr)              # one source only
+run_browser(anatomy = :knee, fully_sampled = true)
 run_browser(offline = true)              # skip the network
 ```
 """
-function run_browser(; source = missing, offline::Bool = false)
+function run_browser(; offline::Bool = false, filters...)
     model = BrowserModel(
-        find_datasets(; source, offline);
+        find_datasets(; offline, filters...);
         visible_columns = _load_persisted_columns(),
     )
     app(model; fps = 30)

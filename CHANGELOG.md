@@ -60,6 +60,12 @@ All notable changes to MRITestData.jl are documented here. The format follows
   sources. `approx_size_bytes` is `size_bytes`. The values of `extra` are strings.
 - **Breaking:** `scanner_model` does not repeat the vendor, and a fast spin echo is a
   `"turbo spin echo"` for all sources.
+- The terms of use are shown at the first download from each source, not whenever the package is
+  loaded. **Breaking:** `dismiss_terms_notice!` and `enable_terms_notice!` are gone.
+- **Breaking:** `fastmri_url_expires` is `fastmri_urls_expire`, and `needs_synapse_token` is
+  `lacks_synapse_token`. `set_synapse_token!(nothing)` and `set_fastmri_urls!(nothing)` remove the
+  stored values; an empty token is an error.
+- `run_browser` takes every filter of `find_datasets`.
 - **Breaking:** the keyword `path` of `download_original` is `dir`, because it is a directory.
 - **Breaking:** `clear_cache(:all)` and `clear_cache(:ocmr)` replace `clear_cache()` and
   `clear_cache(; source)`, and `clear_cache(entry)` deletes the files of one dataset.

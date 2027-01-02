@@ -58,6 +58,8 @@ function throws unless `dir` is given.
 - `progress`: show a progress bar.
 - `max_bytes`: throw if the file is larger than this.
 
+The first download from a source shows where its terms of use are.
+
 Only the requested file is transferred, also when the provider has it inside a large archive.
 Requests that fail for a temporary reason are repeated. A CMRxRecon-300 dataset has a second file
 with calibration lines, which is stored next to the first with `_calib` added to its name.
@@ -79,6 +81,7 @@ function download_original(
                 "raise max_bytes or set it to `nothing` to download anyway.",
         )
     end
+    _show_terms(e.source)
     return _fetch_file(e.location, dest; progress, desc = "Downloading $(e.name) ")
 end
 

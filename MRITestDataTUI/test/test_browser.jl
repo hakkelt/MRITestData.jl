@@ -196,6 +196,13 @@ end
     @test m2.request.entry.id == "x"
 end
 
+@testitem "browse: filters are those of find_datasets" begin
+    using MRITestDataTUI
+    # Errors before the terminal is opened.
+    @test_throws "has the name nope" run_browser(offline = true, nope = 1)
+    @test_throws "is not one of" run_browser(offline = true, anatomy = :nope)
+end
+
 @testitem "browse: arguments of the app" begin
     using MRITestData: list_sources
     using MRITestDataTUI: _USAGE, _parse_arguments

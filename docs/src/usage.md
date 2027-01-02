@@ -8,9 +8,8 @@ scripts are in [Internals & maintainer notes](@ref).
 !!! warning "Data source terms of use"
     MRITestData downloads files from external repositories. Each source has its own
     terms you must agree to **before** using the data in your work — see
-    [Licensing & legal](@ref) for the full list and citations. Call
-    `MRITestData.dismiss_terms_notice!()` to suppress the startup reminder once you
-    have reviewed them.
+    [Licensing & legal](@ref) for the full list and citations. The first download from a
+    source shows a link to its terms.
 
 ## Discovering datasets
 
@@ -66,7 +65,7 @@ find_datasets(text = "prisma")
 find_datasets(source = :ocmr, slice_mode = "stack")
 ```
 
-The keys of a source and their meaning are in the field `extra` of its [`Source`](@ref). A key that
+The keys of a source and their meaning are in the field `extra` of its [`Source`](@ref MRITestData.Source). A key that
 an entry does not have reads as `nothing`.
 
 ### As a table
@@ -211,14 +210,14 @@ or just the `curl` block:
 using MRITestData
 
 MRITestData.set_fastmri_urls!(read("fastmri_email.txt", String))
-MRITestData.fastmri_url_expires()    # DateTime UTC, or nothing if not stored
+MRITestData.fastmri_urls_expire()    # DateTime UTC, or nothing if not stored
 
 entries = find_datasets(source = :fastmri, offline = true, anatomy = :knee)
 raw     = load_ismrmrd(first(entries))
 ```
 
 When credentials expire, request new links and
-call `set_fastmri_urls!` again.
+call `MRITestData.set_fastmri_urls!` again.
 
 ## Reconstruction with Ristretto
 
@@ -395,8 +394,9 @@ Settings are kept for all later sessions of the user, whatever project is active
 MRITestData.set_download_path!(:cache)               # or a directory
 MRITestData.set_synapse_token!("your-synapse-pat")   # CMRxRecon2024 and CMRxRecon-300
 MRITestData.set_fastmri_urls!(email_text)            # the whole access email of fastMRI
-MRITestData.dismiss_terms_notice!()                  # after reading the terms
 ```
+
+`nothing` removes a setting, as in `MRITestData.set_synapse_token!(nothing)`.
 
 Environment variables take precedence, for example on a CI server:
 

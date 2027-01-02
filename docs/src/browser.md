@@ -16,7 +16,8 @@ Pkg.add("MRITestDataTUI")
 using MRITestDataTUI
 run_browser()                          # browse all sources
 run_browser(source = :ocmr)            # one source only
-run_browser(offline = true)          # skip the network
+run_browser(anatomy = :knee)           # any filter of find_datasets
+run_browser(offline = true)            # skip the network
 ```
 
 Inside the browser:
@@ -42,7 +43,7 @@ Narrowing `run_browser(source = ...)` to a single source adds a couple of that
 source's most useful fields as columns (e.g. OCMR gets a `scanner_model` column), see
 [`run_browser`](@ref). After
 selecting a dataset you confirm the download (`y`/`n`) and choose a destination path
-(default `<current directory>/<id>.h5`). The browser downloads to the path you give
+(by default a file in the current directory). The browser downloads to the path you give
 regardless of whether a default download path is configured.
 
 ## Standalone shell command

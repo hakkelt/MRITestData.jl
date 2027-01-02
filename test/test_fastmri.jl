@@ -102,16 +102,16 @@ end
 
 @testitem "FastMRI: stored links" begin
     using MRITestData
-    using MRITestData: set_fastmri_urls!, fastmri_url_expires, _fastmri_url
+    using MRITestData: set_fastmri_urls!, fastmri_urls_expire, _fastmri_url
     using Dates: DateTime
 
     link(expires, file) = "curl -C - \"https://example.com/$(file)?Expires=$(expires)&Signature=x\" --output $(file)\n"
     mktempdir() do dir
         withenv("XDG_CONFIG_HOME" => dir, "MRITESTDATA_FASTMRI_EMAIL" => nothing) do
-            @test fastmri_url_expires() === nothing
+            @test fastmri_urls_expire() === nothing
             @test_throws "fastmri.med.nyu.edu" _fastmri_url("a.tar.xz")
             set_fastmri_urls!(link(4102444800, "a.tar.xz") * link(946684800, "b.tar.xz"))
-            @test fastmri_url_expires() == DateTime(2000)
+            @test fastmri_urls_expire() == DateTime(2000)
             @test startswith(_fastmri_url("a.tar.xz"), "https://example.com/a.tar.xz?")
             @test_throws "expired on 2000-01-01" _fastmri_url("b.tar.xz")
             @test_throws "No fastMRI signed URL" _fastmri_url("c.tar.xz")
@@ -121,6 +121,8 @@ end
             withenv("MRITESTDATA_FASTMRI_EMAIL" => email) do
                 @test startswith(_fastmri_url("c.tar.xz"), "https://example.com/c.tar.xz?")
             end
+            set_fastmri_urls!(nothing)
+            @test fastmri_urls_expire() === nothing
         end
     end
 end
@@ -227,7 +229,7 @@ end
     entries = find_datasets(; source = :fastmri, offline = true)
     if isempty(entries)
         @warn "FastMRI network test skipped: no entries"
-    elseif something(MRITestData.fastmri_url_expires(), now(UTC)) <= now(UTC)
+    elseif something(MRITestData.fastmri_urls_expire(), now(UTC)) <= now(UTC)
         @test_skip "no valid fastMRI download links stored"
     else
         e = first(entries)

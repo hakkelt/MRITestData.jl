@@ -351,7 +351,7 @@ curl-command block) into Julia:
 ```julia
 using MRITestData
 MRITestData.set_fastmri_urls!("<content of the email>")
-MRITestData.fastmri_url_expires()   # check expiry date
+MRITestData.fastmri_urls_expire()   # check expiry date
 ```
 
 The 114 URLs in

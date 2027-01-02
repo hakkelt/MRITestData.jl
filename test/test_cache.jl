@@ -69,94 +69,103 @@ end
         [p.traj for p in a.profiles] == [p.traj for p in b.profiles]
     dwell_times(raw) = [p.head.sample_time_us for p in raw.profiles]
 
-    mktempdir() do tmp
-        old = CACHE_DIR[]
-        CACHE_DIR[] = joinpath(tmp, "cache")
-        try
-            function entry_of(file)
-                return MRITestData.DatasetEntry(;
-                    source = :ocmr, id = first(splitext(basename(file))), name = "x",
-                    location = MRITestData.FileLocation("file://" * file),
-                )
+    # The first download stores in the settings that the terms were shown.
+    withenv("XDG_CONFIG_HOME" => mktempdir()) do
+        mktempdir() do tmp
+            old = CACHE_DIR[]
+            CACHE_DIR[] = joinpath(tmp, "cache")
+            try
+                function entry_of(file)
+                    return MRITestData.DatasetEntry(;
+                        source = :ocmr, id = first(splitext(basename(file))), name = "x",
+                        location = MRITestData.FileLocation("file://" * file),
+                    )
+                end
+
+                @testset "no defect: the original is used" begin
+                    e = entry_of(write_cartesian_fixture(joinpath(tmp, "good.h5")))
+                    @test ismrmrd_file(e; progress = false) == cache_path(e)
+                    @test !isfile(_ismrmrd_path(e))
+                end
+
+                @testset "description of the ECG waveforms" begin
+                    src = write_cartesian_fixture(joinpath(tmp, "ecg.h5"))
+                    expected = load_ismrmrd(src)
+                    add_ecg_description(src)
+                    before = read(src)
+                    @test_throws Exception RawAcquisitionData(ISMRMRDFile(src))
+                    @test same_data(load_ismrmrd(src), expected)
+                    @test load_ismrmrd(src).params == expected.params
+                    @test read(src) == before
+
+                    e = entry_of(src)
+                    made = ismrmrd_file(e; progress = false)
+                    @test made == _ismrmrd_path(e)
+                    @test read(cache_path(e)) == before
+                    # Any ISMRMRD reader can read the copy.
+                    @test same_data(RawAcquisitionData(ISMRMRDFile(made)), expected)
+
+                    # Used again without the original, made again when the original is newer.
+                    rm(cache_path(e))
+                    @test ismrmrd_file(e; progress = false) == made
+                    @test !is_cached(e)
+                    ismrmrd_file(e; force = true, progress = false)
+                    @test is_cached(e)
+                end
+
+                @testset "missing dwell time" begin
+                    description = Dict{String, Any}("identifier" => "x", "readTime_ns" => 64, "simplingTime_ns" => 2)
+                    src = write_radial_fixture(
+                        joinpath(tmp, "dwell.h5"); nsamp = 32, sample_time_us = 0, trajectory_description = description
+                    )
+                    before = read(src)
+                    e = entry_of(src)
+                    made = ismrmrd_file(e; progress = false)
+                    raw = RawAcquisitionData(ISMRMRDFile(made))
+                    @test all(==(2.0f0), dwell_times(raw))
+                    @test same_data(raw, RawAcquisitionData(ISMRMRDFile(src)))
+                    @test dwell_times(load_ismrmrd(src)) == dwell_times(raw)
+                    @test read(src) == read(cache_path(e)) == before
+                end
+            finally
+                CACHE_DIR[] = old
             end
-
-            @testset "no defect: the original is used" begin
-                e = entry_of(write_cartesian_fixture(joinpath(tmp, "good.h5")))
-                @test ismrmrd_file(e; progress = false) == cache_path(e)
-                @test !isfile(_ismrmrd_path(e))
-            end
-
-            @testset "description of the ECG waveforms" begin
-                src = write_cartesian_fixture(joinpath(tmp, "ecg.h5"))
-                expected = load_ismrmrd(src)
-                add_ecg_description(src)
-                before = read(src)
-                @test_throws Exception RawAcquisitionData(ISMRMRDFile(src))
-                @test same_data(load_ismrmrd(src), expected)
-                @test load_ismrmrd(src).params == expected.params
-                @test read(src) == before
-
-                e = entry_of(src)
-                made = ismrmrd_file(e; progress = false)
-                @test made == _ismrmrd_path(e)
-                @test read(cache_path(e)) == before
-                # Any ISMRMRD reader can read the copy.
-                @test same_data(RawAcquisitionData(ISMRMRDFile(made)), expected)
-
-                # Used again without the original, made again when the original is newer.
-                rm(cache_path(e))
-                @test ismrmrd_file(e; progress = false) == made
-                @test !is_cached(e)
-                ismrmrd_file(e; force = true, progress = false)
-                @test is_cached(e)
-            end
-
-            @testset "missing dwell time" begin
-                description = Dict{String, Any}("identifier" => "x", "readTime_ns" => 64, "simplingTime_ns" => 2)
-                src = write_radial_fixture(
-                    joinpath(tmp, "dwell.h5"); nsamp = 32, sample_time_us = 0, trajectory_description = description
-                )
-                before = read(src)
-                e = entry_of(src)
-                made = ismrmrd_file(e; progress = false)
-                raw = RawAcquisitionData(ISMRMRDFile(made))
-                @test all(==(2.0f0), dwell_times(raw))
-                @test same_data(raw, RawAcquisitionData(ISMRMRDFile(src)))
-                @test dwell_times(load_ismrmrd(src)) == dwell_times(raw)
-                @test read(src) == read(cache_path(e)) == before
-            end
-        finally
-            CACHE_DIR[] = old
         end
     end
 end
 
-@testitem "download to an explicit path leaves the cache alone (offline)" begin
+@testitem "download_original: directory, cache and terms of use (offline)" begin
     using MRITestData
     using MRITestData: CACHE_DIR
 
-    mktempdir() do tmp
-        old = CACHE_DIR[]
-        CACHE_DIR[] = joinpath(tmp, "cache")
-        try
-            src = joinpath(tmp, "source.bin")
-            write(src, "payload")
-            e = MRITestData.DatasetEntry(;
-                source = :ocmr, id = "nested/file", name = "x",
-                location = MRITestData.FileLocation("file://" * src),
-            )
-            out = download_original(e; dir = joinpath(tmp, "out"), progress = false)
-            @test read(out, String) == "payload"
-            @test !is_cached(e)
+    # The first download stores in the settings that the terms were shown.
+    withenv("XDG_CONFIG_HOME" => mktempdir()) do
+        mktempdir() do tmp
+            old = CACHE_DIR[]
+            CACHE_DIR[] = joinpath(tmp, "cache")
+            try
+                src = joinpath(tmp, "source.bin")
+                write(src, "payload")
+                e = MRITestData.DatasetEntry(;
+                    source = :ocmr, id = "nested/file", name = "x",
+                    location = MRITestData.FileLocation("file://" * src),
+                )
+                download_to(dir) = download_original(e; dir, progress = false)
+                terms = (:info, r"First download from OCMR.*https://www.ocmr.info/download/"s)
+                out = @test_logs terms download_to(joinpath(tmp, "out"))
+                @test read(out, String) == "payload"
+                @test !is_cached(e)
 
-            cached = download_original(e; progress = false)
-            @test cached == cache_path(e)
-            # An existing file is kept unless `force` is set.
-            write(src, "changed")
-            @test read(download_original(e; progress = false), String) == "payload"
-            @test read(download_original(e; force = true, progress = false), String) == "changed"
-        finally
-            CACHE_DIR[] = old
+                # The terms are shown once.
+                cached = @test_logs download_original(e; progress = false)
+                @test cached == cache_path(e)
+                # An existing file is kept unless `force` is set.
+                write(src, "changed")
+                @test read(download_original(e; progress = false), String) == "payload"
+                @test read(download_original(e; force = true, progress = false), String) == "changed"
+            finally
+                CACHE_DIR[] = old
+            end
         end
     end
 end
@@ -232,10 +241,11 @@ end
                 Sys.iswindows() || @test filemode(_settings_path()) & 0o077 == 0
                 @test withenv(_synapse_token, "SYNAPSE_AUTH_TOKEN" => "variable") == "variable"
                 private = first(find_datasets(source = :cmrxrecon2024, offline = true))
-                @test !MRITestData.needs_synapse_token(private)
-                set_synapse_token!("")
-                @test MRITestData.needs_synapse_token(private)
-                @test !MRITestData.needs_synapse_token(first(find_datasets(source = :ocmr, offline = true)))
+                @test !MRITestData.lacks_synapse_token(private)
+                @test_throws ArgumentError set_synapse_token!("")
+                set_synapse_token!(nothing)
+                @test MRITestData.lacks_synapse_token(private)
+                @test !MRITestData.lacks_synapse_token(first(find_datasets(source = :ocmr, offline = true)))
                 set_synapse_token!("stored")
 
                 downloads = joinpath(dir, "downloads")
@@ -255,11 +265,6 @@ end
                 @test_throws "No download path" download_original(e)
                 @test_throws ArgumentError set_download_path!(:elsewhere)
                 @test_throws ArgumentError set_download_path!("")
-
-                MRITestData.dismiss_terms_notice!()
-                @test MRITestData._read_settings()["terms_notice_dismissed"]
-                MRITestData.enable_terms_notice!()
-                @test !haskey(MRITestData._read_settings(), "terms_notice_dismissed")
             end
         finally
             CACHE_DIR[] = old

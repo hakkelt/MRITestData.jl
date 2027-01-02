@@ -76,15 +76,6 @@ include("precompile.jl")
 function __init__()
     _SCRATCH_DIR[] = @get_scratch!("datasets")
     _init_download_path()
-    if !get(_read_settings(), "terms_notice_dismissed", false)
-        @warn """
-        MRITestData downloads data from external sources that have their own terms of use.
-        Please review the terms before using downloaded data:
-        $(terms_notice())
-        To stop showing this notice, call:
-          MRITestData.dismiss_terms_notice!()
-        """
-    end
     return nothing
 end
 
@@ -96,8 +87,8 @@ export load_ismrmrd
 @static if VERSION >= v"1.11"
     eval(
         Expr(
-            :public, :Source, :load_mat, :terms_notice, :dismiss_terms_notice!, :enable_terms_notice!,
-            :set_download_path!, :set_synapse_token!, :needs_synapse_token, :set_fastmri_urls!, :fastmri_url_expires,
+            :public, :Source, :load_mat, :terms_notice,
+            :set_download_path!, :set_synapse_token!, :lacks_synapse_token, :set_fastmri_urls!, :fastmri_urls_expire,
         )
     )
 end

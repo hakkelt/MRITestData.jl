@@ -302,7 +302,7 @@ using MRITestData
 # Paste the entire confirmation email (or just the curl-command block) as a string:
 MRITestData.set_fastmri_urls!(read("fastmri_email.txt", String))  # persisted across sessions
 
-MRITestData.fastmri_url_expires()   # check when credentials expire (DateTime UTC)
+MRITestData.fastmri_urls_expire()   # check when credentials expire (DateTime UTC)
 ```
 
 Individual `.h5` scan files are extracted without downloading the archive whole: knee and

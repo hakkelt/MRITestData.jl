@@ -117,4 +117,4 @@ Two practical rules:
   unknown entries. To *not* filter on a field, omit it or pass `missing`.
 - **Optional detail lives in `entry.extra`** — a `Dict` of strings with
   metadata that only some sources have (project, slice mode, …). The `extra` of a
-  [`Source`](@ref) describes the keys.
+  [`Source`](@ref MRITestData.Source) describes the keys.

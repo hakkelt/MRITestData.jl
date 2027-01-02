@@ -85,7 +85,8 @@ end
 """
     terms_notice() -> String
 
-The name of every source with the address of its terms of use.
+The name of every source with the address of its terms of use. The first download from a source also
+shows the address.
 """
 function terms_notice()
     width = maximum(s -> length(string(s.name)), _SOURCES)

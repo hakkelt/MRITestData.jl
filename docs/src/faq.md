@@ -26,7 +26,7 @@ The token is stored in a file that only you can read (see [Settings](@ref)). Nev
 ### fastMRI: I filled the form but the download fails
 
 Register the signed URLs of the confirmation email with [`set_fastmri_urls!`](@ref MRITestData.set_fastmri_urls!): paste the whole
-email or only the `curl` block. They are valid for 90 days, until `MRITestData.fastmri_url_expires()`; then
+email or only the `curl` block. They are valid for 90 days, until `MRITestData.fastmri_urls_expire()`; then
 request new ones. See [fastMRI: form-gated credentials](@ref).
 
 ### "403 Forbidden" partway through a download

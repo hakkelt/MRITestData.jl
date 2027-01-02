@@ -29,23 +29,26 @@ function _store_setting(key::String, value)
     return nothing
 end
 
-# ── Terms-of-use notice ────────────────────────────────────────────────────────
+# ── Terms of use ───────────────────────────────────────────────────────────────
 
-"""
-    MRITestData.dismiss_terms_notice!()
-
-Do not show the notice about the terms of use of the data when the package is loaded. Call this
-after you have read the terms, which `MRITestData.terms_notice()` lists.
-[`enable_terms_notice!`](@ref) shows the notice again.
-"""
-dismiss_terms_notice!() = _store_setting("terms_notice_dismissed", true)
-
-"""
-    MRITestData.enable_terms_notice!()
-
-Show the notice about the terms of use again when the package is loaded.
-"""
-enable_terms_notice!() = _store_setting("terms_notice_dismissed", nothing)
+# Show the terms of use of a source before the first download from it, once per user. If the settings
+# cannot be written, they are shown once per session.
+function _show_terms(source::Symbol)
+    shown = String[name for name in get(_read_settings(), "terms_shown", String[])]
+    String(source) in shown && return nothing
+    s = _source(source)
+    @info """
+    First download from $(s.title). The data have their own terms of use:
+      $(s.terms)
+    What to cite: https://hakkelt.github.io/MRITestData.jl/stable/legal/
+    """ _id = Symbol("terms_of_", source) maxlog = 1
+    try
+        _store_setting("terms_shown", push!(shown, String(source)))
+    catch err
+        @debug "The settings cannot be written" exception = err
+    end
+    return nothing
+end
 
 # ── Download path ──────────────────────────────────────────────────────────────
 
@@ -120,14 +123,20 @@ end
 
 """
     MRITestData.set_synapse_token!(token::AbstractString)
+    MRITestData.set_synapse_token!(nothing)
 
-Store the Synapse Personal Access Token for downloads of `:cmrxrecon2024` and `:cmrxrecon300`. The
-environment variable `SYNAPSE_AUTH_TOKEN` takes precedence.
+Store the Synapse Personal Access Token for downloads of `:cmrxrecon2024` and `:cmrxrecon300`, or
+remove it. The environment variable `SYNAPSE_AUTH_TOKEN` takes precedence.
 
 CMRxRecon-300 needs a free Synapse account. CMRxRecon2024 also needs a completed registration for
 the CMRxRecon2024 challenge, without which the token has no permission to download the data.
 """
-set_synapse_token!(token::AbstractString) = _store_setting("synapse_token", String(token))
+function set_synapse_token!(token::AbstractString)
+    isempty(token) && throw(ArgumentError("the token is empty; `nothing` removes the stored one"))
+    return _store_setting("synapse_token", String(token))
+end
+
+set_synapse_token!(::Nothing) = _store_setting("synapse_token", nothing)
 
 # The Synapse token, or "" if there is none.
 function _synapse_token()::String
@@ -136,12 +145,12 @@ function _synapse_token()::String
 end
 
 """
-    MRITestData.needs_synapse_token(entry) -> Bool
+    MRITestData.lacks_synapse_token(entry) -> Bool
 
 Whether a download of `entry` needs a Synapse token and none is set, see
 [`set_synapse_token!`](@ref).
 """
-needs_synapse_token(e::DatasetEntry) = e.location.access === SYNAPSE_PARTS && isempty(_synapse_token())
+lacks_synapse_token(e::DatasetEntry) = e.location.access === SYNAPSE_PARTS && isempty(_synapse_token())
 
 # The `file name => signed URL` pairs in the access email of fastMRI.
 function _parse_fastmri_email(text::AbstractString)
@@ -154,19 +163,21 @@ end
 
 """
     MRITestData.set_fastmri_urls!(email::AbstractString)
+    MRITestData.set_fastmri_urls!(nothing)
 
 Store the signed download URLs in `email`, the text of the email that
-[fastmri.med.nyu.edu](https://fastmri.med.nyu.edu) sends after you request access. Only its lines of
-this form are used:
+[fastmri.med.nyu.edu](https://fastmri.med.nyu.edu) sends after you request access, or remove the
+stored ones. Only lines of this form are used:
 
 ```
 curl -C - "https://fastmri-dataset.s3.amazonaws.com/..." --output filename.tar.xz
 ```
 
-The URLs are valid for 90 days, see [`fastmri_url_expires`](@ref). The environment variable
+The URLs are valid for 90 days, see [`fastmri_urls_expire`](@ref). The environment variable
 `MRITESTDATA_FASTMRI_EMAIL`, the path of a text file with the email, takes precedence.
 """
 set_fastmri_urls!(email::AbstractString) = _store_setting("fastmri_urls", _parse_fastmri_email(email))
+set_fastmri_urls!(::Nothing) = _store_setting("fastmri_urls", nothing)
 
 function _fastmri_urls()::Dict{String, String}
     path = get(ENV, "MRITESTDATA_FASTMRI_EMAIL", "")
@@ -197,11 +208,11 @@ function _fastmri_url(archive::AbstractString)::String
 end
 
 """
-    MRITestData.fastmri_url_expires() -> Union{DateTime, Nothing}
+    MRITestData.fastmri_urls_expire() -> Union{DateTime, Nothing}
 
 When the first of the stored fastMRI URLs expires (UTC), or `nothing` if none are stored.
 """
-function fastmri_url_expires()::Union{Dates.DateTime, Nothing}
+function fastmri_urls_expire()::Union{Dates.DateTime, Nothing}
     dates = Dates.DateTime[d for d in map(_url_expires, collect(values(_fastmri_urls()))) if d !== nothing]
     return isempty(dates) ? nothing : minimum(dates)
 end

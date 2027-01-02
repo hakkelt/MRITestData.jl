@@ -61,10 +61,8 @@ MRITestData.load_mat
 These functions are not exported: call them as `MRITestData.set_download_path!(…)`.
 
 ```@docs
-dismiss_terms_notice!
-enable_terms_notice!
 set_synapse_token!
-needs_synapse_token
+lacks_synapse_token
 ```
 
 ### fastMRI credentials
@@ -75,6 +73,6 @@ Register them once with [`set_fastmri_urls!`](@ref MRITestData.set_fastmri_urls!
 
 ```@docs
 set_fastmri_urls!
-fastmri_url_expires
+fastmri_urls_expire
 ```
 

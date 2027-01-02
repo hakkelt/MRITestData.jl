@@ -47,8 +47,7 @@ page does not repeat it.
     This package's MIT license covers **its code only**. Downloaded **data is governed
     by each provider's own license and terms**, which you must review and comply with
     **before** using, redistributing, or publishing results derived from the data. See
-    [Licensing & legal](@ref). Call `MRITestData.dismiss_terms_notice!()` to suppress
-    the startup reminder once you have reviewed the terms.
+    [Licensing & legal](@ref).
 
 ## Installation
 
