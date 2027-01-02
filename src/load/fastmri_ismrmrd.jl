@@ -25,7 +25,8 @@ function _fastmri_parse_header(xml::AbstractString)
         m === nothing && return nothing, nothing
         return parse(Int, m.captures[1]), parse(Int, m.captures[2])
     end
-    # Thickness of a slice: field of view over matrix size in z, of the encoded space.
+    # Thickness of a slice: field of view over matrix size in z. The reconstructed space has it; the
+    # encoded space of some scans is 1.5 times as thick.
     function _thickness(s)
         size_z = match(r"<matrixSize>.*?<z>(\d+)</z>"s, s)
         fov_z = match(r"<fieldOfView_mm>.*?<z>([\d.]+)</z>"s, s)
@@ -73,7 +74,10 @@ function _fastmri_parse_header(xml::AbstractString)
         vendor = _tag(xml, "systemVendor"), model = _tag(xml, "systemModel"),
         field_strength = _num(Float64, _tag(xml, "systemFieldStrength_T")),
         h1_frequency = _num(Int, _tag(xml, "H1resonanceFrequency_Hz")),
-        thickness = enc_m === nothing ? nothing : _thickness(enc_m.match),
+        thickness = something(
+            recon_m === nothing ? nothing : _thickness(recon_m.match),
+            enc_m === nothing ? nothing : _thickness(enc_m.match), Some(nothing),
+        ),
         sequence = (
             TR = _positive("TR"), TE = _positive("TE"), TI = _positive("TI"), flipAngle_deg = _positive("flipAngle_deg"),
             protocolName = _tag(xml, "protocolName"), institutionName = _tag(xml, "institutionName"),

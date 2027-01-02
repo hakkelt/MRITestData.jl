@@ -134,13 +134,13 @@ end
 
     function header(; enc, recon, limits)
         size_xml(s) = "<matrixSize><x>$(s[1])</x><y>$(s[2])</y><z>1</z></matrixSize>"
-        fov_xml(f) = "<fieldOfView_mm><x>$(f[1])</x><y>$(f[2])</y><z>3.0</z></fieldOfView_mm>"
+        fov_xml(f, z) = "<fieldOfView_mm><x>$(f[1])</x><y>$(f[2])</y><z>$(z)</z></fieldOfView_mm>"
         return """<ismrmrdHeader><acquisitionSystemInformation><systemVendor>SIEMENS</systemVendor>
         <systemModel>Vida</systemModel><systemFieldStrength_T>2.893620</systemFieldStrength_T>
         </acquisitionSystemInformation><experimentalConditions>
         <H1resonanceFrequency_Hz>123201823</H1resonanceFrequency_Hz></experimentalConditions>
-        <encoding><encodedSpace>$(size_xml(enc[1]))$(fov_xml(enc[2]))</encodedSpace>
-        <reconSpace>$(size_xml(recon[1]))$(fov_xml(recon[2]))</reconSpace>
+        <encoding><encodedSpace>$(size_xml(enc[1]))$(fov_xml(enc[2], 4.5))</encodedSpace>
+        <reconSpace>$(size_xml(recon[1]))$(fov_xml(recon[2], 3.0))</reconSpace>
         <encodingLimits><kspace_encoding_step_1><minimum>$(limits[1])</minimum>
         <maximum>$(limits[2])</maximum><center>$(limits[3])</center></kspace_encoding_step_1>
         </encodingLimits></encoding></ismrmrdHeader>"""
@@ -174,7 +174,8 @@ end
                 end
                 # 12 stored lines of 20 mm / 10 pixels.
                 @test raw.params["encodedSize"][1:2] == [8, 12]
-                @test raw.params["encodedFOV"][1:2] ≈ [400, 240]
+                @test raw.params["encodedFOV"] ≈ [400, 240, 3 * 3.0]
+                @test raw.params["reconFOV"] ≈ [200, 200, 3 * 3.0]
                 @test raw.params["systemVendor"] == "SIEMENS"
                 @test raw.params["systemModel"] == "Vida"
                 @test raw.params["systemFieldStrength_T"] ≈ 2.89362
