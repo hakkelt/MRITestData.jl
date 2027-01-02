@@ -63,7 +63,9 @@ include("download/cache.jl")
 include("download/reader.jl")
 include("catalog/catalog_update.jl")
 include("catalog/find_datasets.jl")
+include("catalog/selection.jl")
 include("download/extract.jl")
+include("download/batch.jl")
 include("download/fetch.jl")
 include("load/ismrmrd.jl")
 include("load/mat.jl")
@@ -82,7 +84,7 @@ function __init__()
 end
 
 export DatasetEntry
-export list_sources, dataset, find_datasets, allowed_values
+export list_sources, dataset, find_datasets, allowed_values, list_archives, save_selection, load_selection
 export download_original, ismrmrd_file, cache_path, is_cached, clear_cache
 export refresh_catalog, catalog_age_days
 export load_ismrmrd
@@ -90,7 +92,7 @@ export load_ismrmrd
     eval(
         Expr(
             :public, :Source, :load_mat, :terms_notice,
-            :set_download_path!, :set_synapse_token!, :lacks_synapse_token, :set_fastmri_urls!, :fastmri_urls_expire,
+            :BatchError, :set_download_path!, :set_shared_paths!, :set_synapse_token!, :lacks_synapse_token, :set_fastmri_urls!, :fastmri_urls_expire,
         )
     )
 end

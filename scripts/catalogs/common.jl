@@ -4,7 +4,7 @@
 using MRITestData
 using MRITestData: Access, DatasetEntry, FileLocation, PUBLIC_URL, REDIRECTING_URL, SIGNED_URL,
     SYNAPSE_PARTS, TARGZ_MEMBER, TARXZ_MEMBER, WHOLE_FILE, ZIP_MEMBER, _NUMERIC_EXTRA,
-    _archive_parts
+    _archive_parts, _catalog_table
 
 # ── Maps ───────────────────────────────────────────────────────────────
 # Text of a cell, "" when there is no such column.
@@ -176,58 +176,4 @@ function _cardiac_series(stem::AbstractString)
             phase_contrast = nothing, blood_signal_nulling = nothing, anatomy = :heart,
         ),
     )
-end
-
-
-# ── Tables ─────────────────────────────────────────────────────────────
-
-_cell_text(::Nothing) = ""
-_cell_text(v::Tuple) = join(v, 'x')
-_cell_text(v) = string(v)
-
-function _location_cells(prefix, l::FileLocation)
-    cells = Pair{String, Any}["address" => l.address, "access" => l.access, "packing" => l.packing]
-    l.packing === WHOLE_FILE ||
-        append!(cells, Pair{String, Any}["offset" => l.offset, "stored_bytes" => l.stored_bytes, "deflated" => l.deflated])
-    return [prefix * name => _cell_text(v) for (name, v) in cells]
-end
-
-function _entry_cells(e::DatasetEntry)
-    cells = Pair{String, String}[]
-    for field in fieldnames(DatasetEntry)
-        field in (:source, :location, :calibration, :extra) && continue
-        value = getfield(e, field)
-        field === :name && value == e.id && continue
-        push!(cells, String(field) => _cell_text(value))
-    end
-    append!(cells, _location_cells("location.", e.location))
-    if e.calibration !== nothing
-        append!(cells, _location_cells("calibration.", e.calibration))
-        push!(cells, "calibration.size" => _cell_text(e.calibration.size))
-    end
-    return append!(cells, sort!(["extra." * k => _cell_text(v) for (k, v) in e.extra]))
-end
-
-"""
-    catalog_table(entries) -> String
-
-The table with `entries`, in the format that the package reads.
-"""
-function catalog_table(entries::AbstractVector{DatasetEntry})
-    isempty(entries) && error("no entries")
-    allunique(e.id for e in entries) || error("an id occurs more than once")
-    rows = [Dict(_entry_cells(e)) for e in entries]
-    names = unique(first(cell) for e in entries for cell in _entry_cells(e))
-    constants, columns = String[], String[]
-    for name in names
-        values = unique(get(row, name, "") for row in rows)
-        any(v -> contains(v, r"[\t\r\n]"), values) && error("a value of $(name) has a tab or a line break")
-        if name == "id" || length(values) > 1
-            push!(columns, name)
-        elseif values != [""]
-            push!(constants, string('#', name, '\t', only(values)))
-        end
-    end
-    lines = [join((get(row, name, "") for name in columns), '\t') for row in rows]
-    return join([constants; join(columns, '\t'); lines], '\n') * '\n'
 end

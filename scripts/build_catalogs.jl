@@ -22,7 +22,7 @@ function build_catalogs(outdir)
             "m4raw" => _m4raw_entries(map_path("m4raw")),
             "fastmri" => _fastmri_entries(map_path("fastmri")),
         )
-        write(joinpath(outdir, source * ".tsv"), catalog_table(entries))
+        write(joinpath(outdir, source * ".tsv"), _catalog_table(entries))
         @info "$(source): $(length(entries)) entries"
     end
     return nothing

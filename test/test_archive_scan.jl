@@ -158,10 +158,12 @@ end
     ck = first(ArchiveScan.scan_finish!(st))
     read_range(first_byte, last_byte) = gz[(first_byte + 1):min(first_byte + 1_000, last_byte + 1, end)]
     offset = 512 + 3_072 + 512
-    @test _inflate_member(ck, offset, length(b), read_range) == b
-    @test _inflate_member(ck, 0, 512, read_range) == tar[1:512]
-    @test_throws "corrupted data" _inflate_member(ck, offset + 1, length(b) - 1, read_range)
-    @test_throws "expected" _inflate_member(ck, offset, 10^6, read_range)
+    member(args...) = (io = IOBuffer(); _inflate_member(io, ck, args..., read_range); take!(io))
+    @test member(offset, length(b)) == b
+    @test member(0, 512) == tar[1:512]
+    @test_throws "corrupted data" member(offset + 1, length(b) - 1)
+    @test_throws "no valid tar header" member(offset, 10^6)
+    @test_throws "expected" member(0, 10^6)
 end
 
 @testitem "CMRxRecon-300 tar parsing (offline)" begin

@@ -17,11 +17,11 @@ function _extract(io::IO, loc::FileLocation, read_range, read_tail; update = Ret
         _extract_xz(io, loc.address, loc.offset, size, read_range, read_tail; update)
     elseif loc.packing === TARGZ_MEMBER
         ck = Zran.nearest_checkpoint(_checkpoints(loc), loc.offset)
-        write(io, _inflate_member(ck, loc.offset - ck.unc_off, size, read_range; update))
+        _inflate_member(io, ck, loc.offset - ck.unc_off, size, read_range; update)
     elseif loc.packing === ZIP_MEMBER && loc.deflated
         # The compressed bytes of a ZIP member are a DEFLATE stream of their own.
         ck = Zran.Checkpoint(loc.offset, 0, 0, 0x00, UInt8[])
-        write(io, _inflate_member(ck, 0, size, read_range; update, stop = loc.offset + loc.stored_bytes))
+        _inflate_member(io, ck, 0, size, read_range; update, stop = loc.offset + loc.stored_bytes)
     elseif loc.packing === ZIP_MEMBER
         _copy_range(io, read_range, loc.offset, size; update)
     else
@@ -98,38 +98,40 @@ function _checkpoints(loc::FileLocation)
     end
 end
 
-# `nbytes` bytes of a DEFLATE stream, from `skip` bytes after the checkpoint `ck` on. Compressed
-# bytes are read up to `stop`.
+# Write `nbytes` bytes of a DEFLATE stream to `io`, from `skip` bytes after the checkpoint `ck` on.
+# Compressed bytes are read up to `stop`. Only a block is in memory, as members can have 10 GB.
 #
 # A checkpoint with a wrong dictionary window decodes without an error from zlib, so the tar
 # header in front of the member is decoded too and has to be valid for `nbytes`. This detects
 # only damage that reaches the header, and a member closer than one tar block to its checkpoint
 # is not checked.
 function _inflate_member(
-        ck::Zran.Checkpoint, skip::Int, nbytes::Int, read_range;
+        io::IO, ck::Zran.Checkpoint, skip::Int, nbytes::Int, read_range;
         stop::Int = typemax(Int), update = Returns(nothing),
-    )::Vector{UInt8}
+    )
     header = skip >= TarIO.BLOCK ? TarIO.BLOCK : 0
     state = Zran.ExtractState(ck; skip = skip - header, nbytes = header + nbytes)
-    pos = ck.comp_off
+    pos, written = ck.comp_off, 0
     while !Zran.extract_done(state) && pos < stop
         bytes = read_range(pos, min(pos + _BLOCK_BYTES, stop) - 1)
         isempty(bytes) && break
         Zran.extract_feed!(state, bytes)
         pos += length(bytes)
-        update(max(length(state.out) - header, 0))
+        out = state.out
+        length(out) < header && continue
+        if header > 0
+            TarIO.header_matches(view(out, 1:header), nbytes) || error(
+                "the archive index leads to corrupted data: no valid tar header in front of the " *
+                    "file. Please report this at $(_ISSUES_URL)",
+            )
+        end
+        written += write(io, view(out, (header + 1):length(out)))
+        empty!(out)
+        header = 0
+        update(written)
     end
-    out = state.out
-    length(out) == header + nbytes ||
-        error("extracted $(max(length(out) - header, 0)) bytes, expected $nbytes — the index may be stale")
-    if header > 0
-        TarIO.header_matches(view(out, 1:header), nbytes) || error(
-            "the archive index leads to corrupted data: no valid tar header in front of the " *
-                "file. Please report this at $(_ISSUES_URL)",
-        )
-        deleteat!(out, 1:header)
-    end
-    return out
+    written == nbytes || error("extracted $(written) bytes, expected $nbytes — the index may be stale")
+    return nothing
 end
 
 # ── .tar.xz ──────────────────────────────────────────────────────────────────────

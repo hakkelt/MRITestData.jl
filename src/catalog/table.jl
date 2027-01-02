@@ -152,9 +152,60 @@ end
 # `_SESSION_LOCK` protects this and the other tables that are filled in the course of a session.
 const _CATALOG_CACHE = Dict{Tuple{String, Float64, Int}, Vector{DatasetEntry}}()
 
-function _catalog_entries(s::Source; offline::Bool = false)
+function _catalog_entries(s::Source; offline::Bool = _offline_mode())
     return lock(_SESSION_LOCK) do
         path = ensure_catalog(s.name; offline)
         get!(() -> _read_catalog(path, s.name), _CATALOG_CACHE, (path, mtime(path), filesize(path)))
     end
+end
+
+# ── Writing ──────────────────────────────────────────────────────────────────────
+
+_cell_text(::Nothing) = ""
+_cell_text(v::Tuple) = join(v, 'x')
+_cell_text(v) = string(v)
+
+function _location_cells(prefix, l::FileLocation)
+    cells = Pair{String, Any}["address" => l.address, "access" => l.access, "packing" => l.packing]
+    l.packing === WHOLE_FILE ||
+        append!(cells, Pair{String, Any}["offset" => l.offset, "stored_bytes" => l.stored_bytes, "deflated" => l.deflated])
+    return [prefix * name => _cell_text(v) for (name, v) in cells]
+end
+
+function _entry_cells(e::DatasetEntry)
+    cells = Pair{String, String}[]
+    for field in fieldnames(DatasetEntry)
+        field in (:source, :location, :calibration, :extra) && continue
+        value = getfield(e, field)
+        field === :name && value == e.id && continue
+        push!(cells, String(field) => _cell_text(value))
+    end
+    append!(cells, _location_cells("location.", e.location))
+    if e.calibration !== nothing
+        append!(cells, _location_cells("calibration.", e.calibration))
+        push!(cells, "calibration.size" => _cell_text(e.calibration.size))
+    end
+    return append!(cells, sort!(["extra." * k => _cell_text(v) for (k, v) in e.extra]))
+end
+
+# The text of a table with `entries`. The column `source` is for entries of several sources.
+function _catalog_table(entries::AbstractVector{DatasetEntry}; source::Bool = false)
+    isempty(entries) && error("no entries")
+    allunique((e.source, e.id) for e in entries) || error("an id occurs more than once")
+    cells = [_entry_cells(e) for e in entries]
+    source && foreach((c, e) -> pushfirst!(c, "source" => String(e.source)), cells, entries)
+    rows = Dict.(cells)
+    names = unique(first(cell) for c in cells for cell in c)
+    constants, columns = String[], String[]
+    for name in names
+        values = unique(get(row, name, "") for row in rows)
+        any(v -> contains(v, r"[\t\r\n]"), values) && error("a value of $(name) has a tab or a line break")
+        if name == "id" || length(values) > 1
+            push!(columns, name)
+        elseif values != [""]
+            push!(constants, string('#', name, '\t', only(values)))
+        end
+    end
+    lines = [join((get(row, name, "") for name in columns), '\t') for row in rows]
+    return sprint(io -> foreach(line -> println(io, line), [constants; join(columns, '\t'); lines]))
 end

@@ -63,6 +63,9 @@ function _init_download_path()
     setting = get(ENV, "MRITESTDATA_DOWNLOAD_PATH", "")
     isempty(setting) && (setting = get(_read_settings(), "download_path", "")::String)
     CACHE_DIR[] = _download_dir(setting)
+    shared = get(ENV, "MRITESTDATA_SHARED_PATH", "")
+    SHARED_DIRS[] = isempty(shared) ? String[dir for dir in get(_read_settings(), "shared_paths", String[])] :
+        abspath.(expanduser.(split(shared, Sys.iswindows() ? ';' : ':'; keepempty = false)))
     return nothing
 end
 
@@ -75,6 +78,8 @@ function _require_download_path()
 
           MRITestData.set_download_path!("/path/to/directory")  # download into this folder
           MRITestData.set_download_path!(:cache)                # use the package Scratch cache
+
+        or set the environment variable MRITESTDATA_DOWNLOAD_PATH before the package is loaded.
 
         The choice is kept for later sessions. To download one file to another directory, pass
         `dir` to `download_original`.
@@ -116,6 +121,27 @@ end
 function set_download_path!(::Nothing)
     _store_setting("download_path", nothing)
     CACHE_DIR[] = ""
+    return nothing
+end
+
+"""
+    MRITestData.set_shared_paths!(dirs::AbstractString...)
+
+Also look for downloaded and converted files in these directories, for this and later sessions. They
+are the download directories of other users, such as one that a research group keeps on a cluster.
+Files are read from there, and nothing is written to them or deleted from them. Without an argument
+this removes the setting.
+
+The environment variable `MRITESTDATA_SHARED_PATH` (directories separated by `:`, on Windows by `;`)
+takes precedence when the package is loaded.
+"""
+function set_shared_paths!(dirs::AbstractString...)
+    paths = String[abspath(expanduser(dir)) for dir in dirs]
+    for path in paths
+        isdir(path) || throw(ArgumentError("there is no directory $(path)"))
+    end
+    _store_setting("shared_paths", isempty(paths) ? nothing : paths)
+    SHARED_DIRS[] = paths
     return nothing
 end
 

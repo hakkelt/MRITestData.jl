@@ -29,7 +29,7 @@
     let
         _pc_gz = transcode(CodecZlib.GzipCompressor, rand(UInt8, 60_000))
         _pc_read = (first_byte, last_byte) -> _pc_gz[(first_byte + 1):min(last_byte + 1, end)]
-        _inflate_member(Zran.Checkpoint(10, 0, 0, 0x00, UInt8[]), 0, 16, _pc_read)
+        _inflate_member(IOBuffer(), Zran.Checkpoint(10, 0, 0, 0x00, UInt8[]), 0, 16, _pc_read)
         Zran.read_index(IOBuffer([Zran._INDEX_MAGIC; zeros(UInt8, 16)]))
         TarIO.header_matches(zeros(UInt8, TarIO.BLOCK), 0)
     end

@@ -73,7 +73,7 @@ end
         ),
         DatasetEntry(; source = :ocmr, id = "2", name = "2", location = FileLocation("http://x/2"), size_bytes = 7, anatomy = :knee),
     ]
-    table = catalog_table(entries)
+    table = _catalog_table(entries)
     @test contains(table, "#anatomy\tknee\n")
     back = mktemp() do path, io
         write(io, table)
@@ -92,7 +92,7 @@ end
     @test_throws "2 cells instead of 5" read_text(header * "1\tu\n")
     @test_throws "unknown Access" read_text(header * "1\tu\tFTP\tWHOLE_FILE\tx\n")
     @test_throws "no address" read_text(header * "1\t\tPUBLIC_URL\tWHOLE_FILE\tx\n")
-    @test_throws "a tab or a line break" catalog_table([DatasetEntry(; source = :ocmr, id = "1", name = "a\tb", location = member(1))])
+    @test_throws "a tab or a line break" _catalog_table([DatasetEntry(; source = :ocmr, id = "1", name = "a\tb", location = member(1))])
 end
 
 @testitem "catalog: tables agree with the maps and rules" begin

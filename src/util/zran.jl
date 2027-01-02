@@ -130,12 +130,13 @@ end
 Push-style random-access decoder seeded from `ckpt`. After construction, feed
 compressed bytes (starting at `ckpt.comp_off`) with [`extract_feed!`](@ref); the first
 `skip` decompressed bytes are discarded and the next `nbytes` are collected into
-`.out`. Stop feeding once [`extract_done`](@ref) is true.
+`.out`, which the caller may empty between two calls. Stop feeding once [`extract_done`](@ref) is
+true.
 """
 mutable struct ExtractState
     const s::ZStream
     skip_remaining::Int
-    const want::Int
+    want::Int                 # bytes that are still to be collected
     const out::Vector{UInt8}
     const outbuf::Vector{UInt8}
     done::Bool
@@ -149,9 +150,7 @@ function ExtractState(ckpt::Checkpoint; skip::Integer, nbytes::Integer)
     s = _inflate_init!(ZStream(), WBITS_RAW)
     ckpt.bits != 0 && _prime!(s, ckpt.bits, ckpt.prev_byte >> (8 - ckpt.bits))
     isempty(ckpt.window) || _set_dictionary!(s, ckpt.window)
-    out = Vector{UInt8}(undef, 0)
-    sizehint!(out, Int(nbytes))
-    state = ExtractState(s, Int(skip), Int(nbytes), out, Vector{UInt8}(undef, 1 << 18), false)
+    state = ExtractState(s, Int(skip), Int(nbytes), UInt8[], Vector{UInt8}(undef, 1 << 18), false)
     # Ending a stream twice does nothing.
     return finalizer(st -> _inflate_end!(st.s), state)
 end
@@ -183,11 +182,12 @@ function extract_feed!(st::ExtractState, bytes::AbstractVector{UInt8})
                     st.skip_remaining -= drop
                     off += drop
                 end
-                if off <= produced && length(st.out) < st.want
-                    take = min(produced - off + 1, st.want - length(st.out))
+                if off <= produced && st.want > 0
+                    take = min(produced - off + 1, st.want)
                     append!(st.out, view(st.outbuf, off:(off + take - 1)))
+                    st.want -= take
                 end
-                length(st.out) >= st.want && (st.done = true)
+                st.want == 0 && (st.done = true)
                 if ret == Z_STREAM_END
                     st.done = true
                     break

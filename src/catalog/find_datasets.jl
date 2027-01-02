@@ -1,5 +1,5 @@
 """
-    find_datasets(; source = missing, text = missing, offline = false, filters...) -> Vector{DatasetEntry}
+    find_datasets(; source = missing, text = missing, archive = missing, offline, filters...) -> Vector{DatasetEntry}
 
 The datasets that match all filters. A filter is the name of a [`DatasetEntry`](@ref) field, or a key
 of its `extra` (see [`Source`](@ref)), with
@@ -18,8 +18,10 @@ has.
 # Keywords
 - `text`: a string (upper and lower case are the same) or a `Regex` to find in any field that holds a
   string, or in `extra`.
+- `archive`: the file name of an archive of the provider, see [`list_archives`](@ref).
 - `offline`: whether to use the catalog on this computer. Otherwise the catalogs of OCMR and
-  mridata.org are fetched on first use and then every $(CATALOG_TTL_DAYS) days.
+  mridata.org are fetched on first use and then every $(CATALOG_TTL_DAYS) days. The default is `false`
+  unless the environment variable `MRITESTDATA_OFFLINE` is `true`.
 
 # Examples
 ```julia
@@ -34,7 +36,8 @@ find_datasets(source = :mridata, contrasts = >=(2))
 The result is a table for packages that support Tables.jl: `DataFrame(find_datasets(anatomy = :knee))`.
 """
 function find_datasets(;
-        source = missing, text::Union{Missing, AbstractString, Regex} = missing, offline::Bool = false,
+        source = missing, text::Union{Missing, AbstractString, Regex} = missing, archive = missing,
+        offline::Bool = _offline_mode(),
         filters...,
     )
     sources = _select_sources(source)
@@ -47,7 +50,7 @@ function find_datasets(;
             _check_extra_filter(String(name), filter)
             push!(extras, String(name) => filter)
         else
-            throw(ArgumentError("find_datasets: no field and no `extra` key of the selected sources has the name $(name)"))
+            throw(ArgumentError("find_datasets: no field and no `extra` key of the selected sources has the name $(name)$(_similar_name(name, sources))"))
         end
     end
     needle = text isa AbstractString ? lowercase(text) : text
@@ -55,9 +58,33 @@ function find_datasets(;
     for s in sources, e in _catalog_entries(s; offline)
         all(((name, filter),) -> _filter_hit(getfield(e, name), filter), fields) || continue
         all(((key, filter),) -> _filter_hit(get(e.extra, key, nothing), filter), extras) || continue
+        _filter_hit(_archive_name(e.location), archive) || continue
         _matches_text(e, needle) && push!(entries, e)
     end
+    if archive isa AbstractString && isempty(entries)
+        any(e -> _archive_name(e.location) == archive, Iterators.flatten(_catalog_entries(s; offline) for s in _SOURCES)) ||
+            throw(ArgumentError("find_datasets: there is no archive $(repr(archive)), see `list_archives()`"))
+    end
     return entries
+end
+
+# The end of an error message, with the filter that `name` may be a misspelling of.
+function _similar_name(name::Symbol, sources)
+    names = [String.(fieldnames(DatasetEntry))...; (collect(keys(s.extra)) for s in sources)...]
+    distance, i = findmin(known -> _edit_distance(String(name), known), names)
+    return distance <= 2 ? "; did you mean `$(names[i])`?" : ""
+end
+
+function _edit_distance(a::AbstractString, b::AbstractString)
+    previous = collect(0:length(b))
+    for (i, x) in enumerate(a)
+        current = [i]
+        for (j, y) in enumerate(b)
+            push!(current, min(previous[j + 1] + 1, current[j] + 1, previous[j] + (x != y)))
+        end
+        previous = current
+    end
+    return last(previous)
 end
 
 # The sources whose name passes `filter`.

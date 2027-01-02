@@ -69,7 +69,7 @@ const _FAILED_FETCHES = Dict{String, Float64}()
 const _RETRY_SECONDS = 3600
 
 """
-    ensure_catalog(source; force=false, ttl_days=CATALOG_TTL_DAYS, offline=false) -> String
+    ensure_catalog(source; force=false, ttl_days=CATALOG_TTL_DAYS, offline) -> String
 
 Path of the catalog file to use for `source`:
 
@@ -81,7 +81,7 @@ If the fetch fails, or if `offline=true`, the result is the catalog fetched befo
 and the shipped one if not. A failed fetch warns and does not throw, and is not repeated for an
 hour unless `force=true`.
 """
-function ensure_catalog(source::Symbol; force::Bool = false, ttl_days::Real = CATALOG_TTL_DAYS, offline::Bool = false)
+function ensure_catalog(source::Symbol; force::Bool = false, ttl_days::Real = CATALOG_TTL_DAYS, offline::Bool = _offline_mode())
     _source(source).updated || return _bundled_catalog_path(source)
 
     cached = _fetched_catalog_path(source)

@@ -172,8 +172,7 @@ The package reads one table for each source, `data/<source>.tsv`, with one row f
 columns are the fields of `DatasetEntry`, `location.*`, `calibration.*` and `extra.*`. Lines
 `#column<tab>value` at the top state the columns that are the same for all rows. Empty cells are
 unknown values, and columns with unknown names are ignored, so that a new field does not need a new
-version of the format. `src/catalog/table.jl` reads the tables and `catalog_table` in
-`scripts/catalogs/common.jl` writes them.
+version of the format. `src/catalog/table.jl` reads and writes the tables.
 
 The rules that turn the metadata of a provider into entries are in `scripts/catalogs/`, one file for
 each source. They are not part of the package. For the sources that do not change,

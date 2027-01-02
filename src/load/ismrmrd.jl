@@ -139,10 +139,12 @@ function _repair(original::AbstractString, dest::AbstractString)
 end
 
 """
-    ismrmrd_file(entry; force=false, progress=true, max_bytes=nothing) -> String
+    ismrmrd_file(entry; dir=nothing, force=false, progress=true, max_bytes=nothing) -> String
+    ismrmrd_file(entries; ntasks=$(_PARALLEL_FILES), kwargs...) -> Vector{String}
 
-Path of an ISMRMRD file with the data of a dataset. The original is downloaded first if needed;
-`force`, `progress` and `max_bytes` are those of [`download_original`](@ref).
+Path of an ISMRMRD file with the data of a dataset, or of each of several datasets. The original is
+downloaded first if needed; the keywords are those of [`download_original`](@ref), and a failure among
+several datasets is treated as described there.
 
 Files in another format (CMRxRecon2024, CMRxRecon-300, M4Raw, fastMRI) are converted. Two defects
 of ISMRMRD files are repaired in a copy: the description of the ECG waveforms in OCMR files, which
@@ -150,14 +152,33 @@ MRIFiles cannot read, and the missing dwell time of USC Speech files. The path o
 that of the original. Files that were made are kept and used again.
 """
 function ismrmrd_file(
-        e::DatasetEntry; force::Bool = false, progress::Bool = true,
-        max_bytes::Union{Integer, Nothing} = nothing,
+        e::DatasetEntry; dir::Union{AbstractString, Nothing} = nothing, force::Bool = false,
+        progress::Bool = true, max_bytes::Union{Integer, Nothing} = nothing,
     )
-    dest = _ismrmrd_path(e)
-    # The original may have been deleted to save space.
-    made_before = isfile(dest) && all(path -> !isfile(path) || mtime(path) <= mtime(dest), _original_paths(e))
-    made_before && !force && return dest
-    original = download_original(e; force, progress, max_bytes)
+    made = force ? nothing : _stored_ismrmrd(e, dir)
+    made === nothing || return made
+    return _make_ismrmrd(e, download_original(e; dir, force, progress, max_bytes), dir)
+end
+
+function ismrmrd_file(
+        entries::AbstractVector{DatasetEntry}; dir::Union{AbstractString, Nothing} = nothing, force::Bool = false, kwargs...,
+    )
+    made = [force ? nothing : _stored_ismrmrd(e, dir) for e in entries]
+    plans = [
+        m === nothing ? _missing_files(e, dir, force) : (m, Pair{String, FileLocation}[])
+            for (e, m) in zip(entries, made)
+    ]
+    done = Set(m for m in made if m !== nothing)
+    # One conversion at a time, because it holds the whole dataset in memory.
+    conversion = ReentrantLock()
+    return _batch(entries, plans; dir, kwargs...) do e, path
+        path in done ? path : lock(() -> _make_ismrmrd(e, path, dir), conversion)
+    end
+end
+
+function _make_ismrmrd(e::DatasetEntry, original::AbstractString, dir::Union{AbstractString, Nothing})
+    dir === nothing && _require_download_path()
+    dest = first(_places(e, dir)).made
     e.file_format === :ismrmrd && return _repair(original, dest)
     return _convert(Val(e.source), e, original, dest)
 end

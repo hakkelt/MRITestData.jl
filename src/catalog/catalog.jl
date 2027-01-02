@@ -187,15 +187,16 @@ function Base.show(io::IO, e::DatasetEntry)
 end
 
 """
-    dataset(source::Symbol, id::AbstractString; offline=false) -> DatasetEntry
+    dataset(source::Symbol, id::AbstractString; offline) -> DatasetEntry
 
 The dataset of `source` with the given `id`. Throws if there is none.
+`offline` is that of [`find_datasets`](@ref).
 
 ```julia
 dataset(:mridata, "52c2fd53-d233-4444-8bfd-7c454240d314")
 ```
 """
-function dataset(source::Symbol, id::AbstractString; offline::Bool = false)
+function dataset(source::Symbol, id::AbstractString; offline::Bool = _offline_mode())
     s = _source(source)
     entries = _catalog_entries(s; offline)
     i = findfirst(e -> e.id == id, entries)

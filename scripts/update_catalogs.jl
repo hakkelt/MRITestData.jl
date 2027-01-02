@@ -49,7 +49,7 @@ function checked_table(entries, n)
     sized = count(e -> e.size_bytes !== nothing, entries)
     sized >= 0.9n || error("only $(sized) of $(n) files have a size")
     @info "$(n) entries, $(n - sized) without a size"
-    return catalog_table(entries)
+    return _catalog_table(entries)
 end
 
 function make_ocmr()
