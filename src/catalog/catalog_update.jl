@@ -57,6 +57,8 @@ function _fetch_catalog(source::Symbol, url::AbstractString, dest::AbstractStrin
         Downloads.download(url, tmp; timeout = 15.0)
         isempty(_read_catalog(tmp, source)) && error("$(url) holds no dataset")
     end
+    # Two versions can have the same size and, on a file system with coarse times, the same time.
+    lock(() -> filter!(((key, _),) -> first(key) != dest, _CATALOG_CACHE), _SESSION_LOCK)
     _write_catalog_meta(source, url)
     return dest
 end

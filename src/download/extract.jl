@@ -64,7 +64,8 @@ function _copy_range(io::IO, read_range, offset::Int, nbytes::Int; update = Retu
 end
 
 # Wait for `tasks`. Julia throws the `InterruptException` of Ctrl-C in whichever task happens to run,
-# which can be one that ignores it. It is held back here except at one point of this loop.
+# which can be one that ignores it. Holding it back here except at one point of this loop is enough in
+# scripts, but not always in the REPL, where a task of Downloads can still get it.
 function _wait_interruptibly(tasks)
     return disable_sigint() do
         while !all(istaskdone, tasks)

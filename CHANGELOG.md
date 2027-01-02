@@ -109,7 +109,7 @@ All notable changes to MRITestData.jl are documented here. The format follows
   the right phase-encoding direction.
 - Converted files state TR, TE, TI, flip angle, slice thickness, protocol and institution where they
   are known.
-- Ctrl-C stops a download.
+- Ctrl-C stops a download in scripts. In the REPL it can still fail to.
 - The browser never replaces a file or deletes a folder: choosing an existing folder as the destination
   deleted it with its content. `~` stands for the home directory, and the calibration file gets the
   name of the main file.
