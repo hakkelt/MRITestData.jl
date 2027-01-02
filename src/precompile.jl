@@ -18,7 +18,7 @@
         _pc_h5 = tempname() * ".h5"
         try
             _cmrxrecon_to_ismrmrd(_pc_k, _pc_mask, _pc_h5)
-            load_ismrmrd(_pc_h5)
+            load_kspace(_pc_h5)
         finally
             isfile(_pc_h5) && rm(_pc_h5; force = true)
         end

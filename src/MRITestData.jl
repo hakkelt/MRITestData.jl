@@ -68,12 +68,15 @@ include("download/extract.jl")
 include("download/batch.jl")
 include("download/fetch.jl")
 include("load/ismrmrd.jl")
+include("load/profiles.jl")
+include("load/kspace.jl")
 include("load/mat.jl")
 include("load/ismrmrd_build.jl")
 include("load/fastmri_layout.jl")
 include("load/cmrxrecon_ismrmrd.jl")
 include("load/m4raw_ismrmrd.jl")
 include("load/fastmri_ismrmrd.jl")
+include("load/reference_image.jl")
 include("settings.jl")
 include("precompile.jl")
 
@@ -87,7 +90,7 @@ export DatasetEntry
 export list_sources, dataset, find_datasets, allowed_values, list_archives, save_selection, load_selection
 export download_original, ismrmrd_file, cache_path, is_cached, clear_cache
 export refresh_catalog, catalog_age_days
-export load_ismrmrd
+export load_ismrmrd, load_kspace, reference_image, KSpace
 @static if VERSION >= v"1.11"
     eval(
         Expr(

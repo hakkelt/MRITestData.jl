@@ -7,8 +7,8 @@
 
 const _WAVEFORM_INFORMATION = r"<waveformInformation>.*?</waveformInformation>"s
 
-# Read an ISMRMRD file with MRIFiles. `kwargs` select the profiles.
-_read_ismrmrd(path::AbstractString; kwargs...) = RawAcquisitionData(ISMRMRDFile(path); kwargs...)
+# The parsed header of an ISMRMRD file. No profile has the slice -1, so that MRIFiles reads none.
+_read_params(path::AbstractString) = RawAcquisitionData(ISMRMRDFile(path); slice = -1).params
 
 # Plausible receiver dwell times, in microseconds: 0.1 µs is a 10 MHz receiver, 1 ms a 1 kHz
 # one. A value derived from the header outside this range means the header was misread, not
@@ -111,8 +111,7 @@ function _repaired_dwell_times(path::AbstractString)
         _read_head_field(data, "sample_time_us", Float32), _read_head_field(data, "number_of_samples", UInt16)
     end
     any(iszero, times) || return nothing
-    params = _read_ismrmrd(path; slice = -1).params      # no profile has this slice
-    return _dwell_times(params, times, nsamples)
+    return _dwell_times(_read_params(path), times, nsamples)
 end
 
 # Write a copy of the ISMRMRD file `original` without the defects to `dest`, and return the path
@@ -184,24 +183,34 @@ function _make_ismrmrd(e::DatasetEntry, original::AbstractString, dir::Union{Abs
 end
 
 """
-    load_ismrmrd(path; slice=nothing, repetition=nothing, contrast=nothing) -> RawAcquisitionData
-    load_ismrmrd(entry; slice, repetition, contrast, kwargs...) -> RawAcquisitionData
+    load_ismrmrd(path; slice=nothing, contrast=nothing, phase=nothing, repetition=nothing) -> RawAcquisitionData
+    load_ismrmrd(entry; slice, contrast, phase, repetition, kwargs...) -> RawAcquisitionData
 
 Read an ISMRMRD file into an `MRIBase.RawAcquisitionData`: the profiles, and the parsed XML header
-in `params`. `slice`, `repetition` and `contrast` select which profiles are loaded.
+in `params`.
+
+`slice`, `contrast`, `phase` and `repetition` select which profiles are loaded. Each is a number, a
+range or a collection, and counts from 0 as in the profile headers (`profile.head.idx`). The noise
+scan is always loaded too, and so are the calibration lines of the selected slices if there are none
+for the selection itself. A selection without any imaging profile throws.
 
 Given a [`DatasetEntry`](@ref), this loads its
-[`ismrmrd_file`](@ref), which also takes the other keywords. The file at `path` is not modified: if
-it has one of the defects described there, a temporary copy is repaired and read.
+[`ismrmrd_file`](@ref), which also takes the other keywords, such as `dir`. The file at `path` is not
+modified: if it has one of the defects described there, a temporary copy is repaired and read.
 
 To reconstruct, hand the result to a reconstruction package such as Ristretto.jl — see the
 "Reconstruction with Ristretto" section of the documentation.
 """
-function load_ismrmrd(path::AbstractString; slice = nothing, repetition = nothing, contrast = nothing)
+function load_ismrmrd(path::AbstractString; slice = nothing, contrast = nothing, phase = nothing, repetition = nothing)
+    isfile(path) || throw(ArgumentError("there is no file $(path)"))
+    open(io -> read(io, 8), path) == b"\x89HDF\r\n\x1a\n" && HDF5.h5open(h -> haskey(h, "dataset/xml") && haskey(h, "dataset/data"), path) ||
+        throw(ArgumentError("$(path) is not an ISMRMRD file. `ismrmrd_file(entry)` converts the file of a catalog entry."))
+    selection = filter(s -> last(s) !== nothing, Pair{Symbol, Any}[:slice => slice, :contrast => contrast, :phase => phase, :repetition => repetition])
     return mktempdir() do dir
-        _read_ismrmrd(_repair(path, joinpath(dir, "repaired.h5")); slice, repetition, contrast)
+        file = _repair(path, joinpath(dir, "repaired.h5"))
+        RawAcquisitionData(_read_params(file), _read_profiles(file, selection))
     end
 end
 
-load_ismrmrd(e::DatasetEntry; slice = nothing, repetition = nothing, contrast = nothing, kwargs...) =
-    load_ismrmrd(ismrmrd_file(e; kwargs...); slice, repetition, contrast)
+load_ismrmrd(e::DatasetEntry; slice = nothing, contrast = nothing, phase = nothing, repetition = nothing, kwargs...) =
+    load_ismrmrd(ismrmrd_file(e; kwargs...); slice, contrast, phase, repetition)

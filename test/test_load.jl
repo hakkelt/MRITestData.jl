@@ -42,7 +42,7 @@
         @testset "load_ismrmrd from a DatasetEntry path and with filters" begin
             f = write_cartesian_fixture(joinpath(tmp, "cart2.h5"))
             @test load_ismrmrd(f) isa RawAcquisitionData
-            @test load_ismrmrd(f; slice = 1) isa RawAcquisitionData
+            @test load_ismrmrd(f; slice = 0) isa RawAcquisitionData
         end
     end
 end

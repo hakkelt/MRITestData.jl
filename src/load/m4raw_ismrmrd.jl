@@ -15,10 +15,14 @@
 # the axis of the image that is the readout in the other files.
 function _m4raw_canonical_kspace(a::AbstractArray)
     ndims(a) == 4 || error("expected 4-D M4Raw kspace (phase, freq, coils, slices), got $(ndims(a))-D")
-    has_empty_line(dim) = any(i -> all(iszero, selectdim(a, dim, i)), axes(a, dim))
-    swapped = has_empty_line(2) && !has_empty_line(1)
+    swapped = _m4raw_is_swapped(a)
     k = swapped ? a : permutedims(a, (2, 1, 3, 4))
     return reshape(k, size(k)..., 1), swapped
+end
+
+function _m4raw_is_swapped(a::AbstractArray)
+    has_empty_line(dim) = any(i -> all(iszero, selectdim(a, dim, i)), axes(a, dim))
+    return has_empty_line(2) && !has_empty_line(1)
 end
 
 function _convert(::Val{:m4raw}, e::DatasetEntry, original::AbstractString, dest::AbstractString)
