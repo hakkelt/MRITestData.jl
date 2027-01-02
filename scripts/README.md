@@ -134,10 +134,7 @@ Each `.mat` row is tagged with an `archive` column (`training` / `aftercompetiti
 that selects the entity-ID map at download time. Mask files and withdrawn/abnormal
 files are dropped.
 
-After regenerating, refresh the in-memory catalog:
-```julia
-using MRITestData; MRITestData.refresh_index(:cmrxrecon2024)
-```
+After regenerating a map, run `scripts/build_catalogs.jl`.
 
 ---
 

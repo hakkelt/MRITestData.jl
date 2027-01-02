@@ -43,8 +43,8 @@ using MRIBase:
 # The directory for downloads, or "" before one is chosen (see settings.jl).
 const CACHE_DIR = Ref{String}("")
 
-# How many days a fetched index is used before the package looks for a newer one.
-const INDEX_TTL_DAYS = 30
+# How many days a fetched catalog is used before the package looks for a newer one.
+const CATALOG_TTL_DAYS = 30
 
 include("util/zran.jl")
 using .Zran: Zran
@@ -59,7 +59,7 @@ include("catalog/catalog.jl")
 include("catalog/table.jl")
 include("download/cache.jl")
 include("download/reader.jl")
-include("catalog/index_cache.jl")
+include("catalog/catalog_update.jl")
 include("catalog/find_datasets.jl")
 include("download/extract.jl")
 include("download/fetch.jl")
@@ -91,7 +91,7 @@ end
 export DatasetEntry
 export list_sources, dataset, find_datasets, allowed_values
 export download_original, ismrmrd_file, cache_path, is_cached, clear_cache
-export refresh_index, index_age_days
+export refresh_catalog, catalog_age_days
 export load_ismrmrd
 @static if VERSION >= v"1.11"
     eval(

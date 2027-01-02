@@ -142,17 +142,17 @@ end
     end
 end
 
-@testitem "index: shipped tables are complete (offline)" begin
+@testitem "catalog: shipped tables are complete (offline)" begin
     using MRITestData
-    using MRITestData: CACHE_DIR, ensure_index, _bundled_index_path
+    using MRITestData: CACHE_DIR, ensure_catalog, _bundled_catalog_path
 
     mktempdir() do tmp
         old = CACHE_DIR[]
         CACHE_DIR[] = tmp
         try
             for (source, n) in (:ocmr => 377, :mridata => 256)
-                @test ensure_index(source; offline = true) == _bundled_index_path(source)
-                @test index_age_days(source) === nothing
+                @test ensure_catalog(source; offline = true) == _bundled_catalog_path(source)
+                @test catalog_age_days(source) === nothing
                 entries = find_datasets(; source, offline = true)
                 @test length(entries) >= n
                 @test allunique(e.id for e in entries)
@@ -164,35 +164,35 @@ end
     end
 end
 
-@testitem "index: fetched table replaces the shipped one (offline)" begin
+@testitem "catalog: fetched table replaces the shipped one (offline)" begin
     using MRITestData
-    using MRITestData: CACHE_DIR, INDEX_URL, ensure_index, index_path, _bundled_index_path
+    using MRITestData: CACHE_DIR, CATALOG_URL, ensure_catalog, _fetched_catalog_path, _bundled_catalog_path
 
     mktempdir() do tmp
-        old = (CACHE_DIR[], INDEX_URL[])
+        old = (CACHE_DIR[], CATALOG_URL[])
         CACHE_DIR[] = joinpath(tmp, "cache")
-        INDEX_URL[] = "file://" * tmp
-        published = joinpath(tmp, basename(_bundled_index_path(:ocmr)))
+        CATALOG_URL[] = "file://" * tmp
+        published = joinpath(tmp, basename(_bundled_catalog_path(:ocmr)))
         header = "id\tsize_bytes\tlocation.address\tlocation.access\tlocation.packing\n"
         try
             # Nothing is published: the shipped table is used, and the failure is not cached.
-            path = @test_logs (:warn, r"shipped with the package") ensure_index(:ocmr)
-            @test path == _bundled_index_path(:ocmr)
-            @test index_age_days(:ocmr) === nothing
+            path = @test_logs (:warn, r"shipped with the package") ensure_catalog(:ocmr)
+            @test path == _bundled_catalog_path(:ocmr)
+            @test catalog_age_days(:ocmr) === nothing
 
             write(published, header * "fs_9001_3T\t123\thttps://example.com\tPUBLIC_URL\tWHOLE_FILE\n")
             e = only(find_datasets(source = :ocmr))
             @test (e.id, e.size_bytes) == ("fs_9001_3T", 123)
-            @test index_age_days(:ocmr) < 1
+            @test catalog_age_days(:ocmr) < 1
 
             # An unusable table does not replace the one fetched before.
             write(published, header)
-            path = @test_logs (:warn, r"fetched earlier") refresh_index(:ocmr)
-            @test path == index_path(:ocmr)
+            path = @test_logs (:warn, r"fetched earlier") ensure_catalog(:ocmr; force = true)
+            @test path == _fetched_catalog_path(:ocmr)
             @test only(find_datasets(; source = :ocmr, offline = true)).id == "fs_9001_3T"
-            @test readdir(dirname(path)) == ["ocmr.index_meta.toml", "ocmr.tsv"]
+            @test readdir(dirname(path)) == ["ocmr.meta.toml", "ocmr.tsv"]
         finally
-            CACHE_DIR[], INDEX_URL[] = old
+            CACHE_DIR[], CATALOG_URL[] = old
         end
     end
 end
@@ -248,20 +248,21 @@ end
     end
 end
 
-@testitem "refresh_index no-arg returns one path per source (offline)" begin
+@testitem "refresh_catalog: a failed fetch keeps the shipped catalogs (offline)" begin
     using MRITestData
-    using MRITestData: CACHE_DIR, INDEX_URL
+    using MRITestData: CACHE_DIR, CATALOG_URL
 
     mktempdir() do tmp
-        old = (CACHE_DIR[], INDEX_URL[])
+        old = (CACHE_DIR[], CATALOG_URL[])
         CACHE_DIR[] = tmp
-        INDEX_URL[] = "file://" * joinpath(tmp, "missing")
+        CATALOG_URL[] = "file://" * joinpath(tmp, "missing")
         try
-            paths = refresh_index()
-            @test length(paths) == length(list_sources())
-            @test all(isfile, paths)
+            @test_logs (:warn, r"shipped with") (:warn, r"shipped with") @test refresh_catalog() === nothing
+            @test catalog_age_days(:ocmr) === nothing
+            @test_throws "unknown source" catalog_age_days(:nope)
+            @test_throws "unknown source" refresh_catalog(:nope)
         finally
-            CACHE_DIR[], INDEX_URL[] = old
+            CACHE_DIR[], CATALOG_URL[] = old
         end
     end
 end

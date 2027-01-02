@@ -22,7 +22,7 @@ jobs:
           version: '1'
       - uses: julia-actions/cache@v3
       - uses: julia-actions/julia-buildpkg@v1
-      # The package reads v1/ of this branch: see `INDEX_URL` in src/catalog/index_cache.jl.
+      # The package reads v1/ of this branch: see `CATALOG_URL` in src/catalog/catalog_update.jl.
       - name: Check out the catalog branch
         id: catalog
         run: |

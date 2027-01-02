@@ -89,7 +89,7 @@ filter(e -> e.anatomy === :knee || e.fully_sampled === true, find_datasets(sourc
 
 The [Interactive browser](@ref) has a query language for the same purpose.
 
-## The dataset index
+## Catalog updates
 
 The package ships with the tables of all sources, so discovery works without a network. The
 tables of `:mridata` and `:ocmr` are also updated between package releases. The latest
@@ -98,9 +98,9 @@ version is fetched on first use and again once older than
 uses the copy fetched earlier or the one that it ships with.
 
 ```julia
-refresh_index(:ocmr)     # fetch the latest table now
-refresh_index()                # every source
-index_age_days(:ocmr)    # nothing if never fetched (shipped table in use)
+refresh_catalog(:ocmr)     # fetch the latest table now
+refresh_catalog()          # every source
+catalog_age_days(:ocmr)    # nothing if never fetched (shipped table in use)
 
 find_datasets(source = :ocmr, offline = true)   # skip the network entirely
 ```

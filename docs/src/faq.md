@@ -75,9 +75,9 @@ huge archive sizes below are the *upstream* totals, not what lands on your disk.
 `download_original(entry; max_bytes = 2_000_000_000)` aborts before pulling a file
 larger than the guard.
 
-### A download or index refresh fails with a network error
+### A download or catalog update fails with a network error
 
-Discovery works without a network: if the latest index cannot be fetched, the package warns
+Discovery works without a network: if the latest catalog cannot be fetched, the package warns
 and uses the copy fetched earlier or the one that it ships with. `offline = true` skips the
 attempt:
 
@@ -136,6 +136,6 @@ filter on it. Some fields (coil counts for OCMR) become known only after
 ### A new dataset of mridata.org or OCMR is missing
 
 The tables of `:mridata` and `:ocmr` are collected once a week, and the package fetches
-them again after 30 days. `refresh_index()` fetches the latest ones now, and
-`index_age_days(src)` tells how old yours are. The other five sources change only with a
+them again after 30 days. `refresh_catalog()` fetches the latest ones now, and
+`catalog_age_days(src)` tells how old yours are. The other five sources change only with a
 package release.

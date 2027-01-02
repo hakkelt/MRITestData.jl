@@ -6,7 +6,7 @@
     # ── Catalog parsing from bundled files ───────────────────────────────────────
     # Not through `find_datasets`, which needs CACHE_DIR.
     for s in _SOURCES
-        _read_catalog(_bundled_index_path(s.name), s.name)
+        _read_catalog(_bundled_catalog_path(s.name), s.name)
     end
 
     # CMRxRecon2024 .mat→ISMRMRD conversion + load (synthetic; no network/CACHE_DIR).

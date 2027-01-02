@@ -186,7 +186,7 @@ The tables of `:ocmr` and `:mridata` are also published between releases. `scrip
 - mridata.org — collected from the pages of `mridata.org/list` (no JSON API exists).
 
 The workflow `catalog.yml` runs the script every week and pushes the tables to `v1/` on the
-`catalog` branch, where `ensure_index` fetches them. A table stays as it
+`catalog` branch, where `ensure_catalog` fetches them. A table stays as it
 was, and the workflow fails, if a request fails, if the number of datasets differs from the one
 that mridata.org states, or if the package cannot read the result. The other table is still
 updated. Sizes are read from the storage server of mridata.org, because the site counts every

@@ -206,6 +206,6 @@ function dataset(source::Symbol, id::AbstractString; offline::Bool = false)
     entries = _catalog_entries(s; offline)
     i = findfirst(e -> e.id == id, entries)
     i === nothing || return entries[i]
-    hint = s.updated ? "; if it is new, `refresh_index()` fetches the latest list" : ""
+    hint = s.updated ? "; if it is new, `refresh_catalog()` fetches the latest list" : ""
     throw(ArgumentError("$(source) has no dataset with the id $(repr(id))$(hint)"))
 end

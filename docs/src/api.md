@@ -25,11 +25,11 @@ allowed_values
 dataset
 ```
 
-## Dataset index
+## Catalog updates
 
 ```@docs
-refresh_index
-index_age_days
+refresh_catalog
+catalog_age_days
 ```
 
 ## Download & cache

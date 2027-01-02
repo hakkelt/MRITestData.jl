@@ -9,7 +9,7 @@ const RUN_NETWORK = get(ENV, "MRITESTDATA_NETWORK_TESTS", "false") == "true"
 # Optional ARGS-based subset filter: pass tag(s) or test name(s) as a single
 # comma-separated string, e.g.
 #   julia --project=test test/runtests.jl ":network"
-#   julia --project=test test/runtests.jl "OCMR: refresh index + download + load"
+#   julia --project=test test/runtests.jl "OCMR: refresh catalog + download + load"
 # Tags must be prefixed with ':', names are matched exactly.
 const FILTER_PARTS = if length(ARGS) > 0
     @assert length(ARGS) == 1 "Pass at most one comma-separated filter string"

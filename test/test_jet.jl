@@ -10,6 +10,6 @@
         @test_call target_modules = (MRITestData,) find_datasets(; source = :ocmr, offline = true)
         @test_call target_modules = (MRITestData,) find_datasets(; source = :mridata, offline = true)
         @test_call target_modules = (MRITestData,) dataset(:ocmr, "fs_0001_1_5T"; offline = true)
-        @test_call target_modules = (MRITestData,) index_age_days(:ocmr)
+        @test_call target_modules = (MRITestData,) catalog_age_days(:ocmr)
     end
 end

@@ -54,7 +54,7 @@
         for s in list_sources()
             @test_throws "has no dataset with the id" dataset(s.name, "not/an/id"; offline = true)
         end
-        @test_throws "refresh_index" dataset(:ocmr, "fs_9999_3T"; offline = true)
+        @test_throws "refresh_catalog" dataset(:ocmr, "fs_9999_3T"; offline = true)
     end
 end
 
@@ -121,7 +121,7 @@ end
 
 @testitem "catalog: static-index sources bypass the fetch/cache layer" begin
     using MRITestData
-    using MRITestData: _bundled_index_path, ensure_index, CACHE_DIR
+    using MRITestData: _bundled_catalog_path, ensure_catalog, CACHE_DIR
 
     mktempdir() do tmp
         old = CACHE_DIR[]
@@ -130,7 +130,7 @@ end
             for s in (:cmrxrecon2024, :cmrxrecon300, :usc_speech, :m4raw, :fastmri)
                 # Even with force=true there is no upstream: the bundled map is returned
                 # as-is and nothing is written into the cache.
-                @test ensure_index(s; force = true) == _bundled_index_path(s)
+                @test ensure_catalog(s; force = true) == _bundled_catalog_path(s)
             end
             @test !isdir(joinpath(tmp, "index"))
         finally

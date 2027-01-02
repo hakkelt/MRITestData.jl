@@ -164,7 +164,7 @@ img = reconstruct(acq, IterativeReconstruction(; maxit = 15))   # CG-SENSE: de-a
 
 ## Next steps
 
-- [Usage](@ref) — filtering, the dataset index, caching.
+- [Usage](@ref) — filtering, catalog updates, caching.
 - [Interactive browser](@ref) — find and download datasets in the terminal.
 - [Dataset contents](@ref) — exactly what each of the seven sources contains.
 - [Reconstruction with Ristretto](@ref) — every source and modality, with example

@@ -35,13 +35,13 @@ the `[workspace] projects = ["test"]` layout, never editing `Manifest.toml`,
   in the format of `table.jl`. How the metadata of a provider becomes entries is in
   `scripts/catalogs/<source>.jl`, outside of the package: after changing a rule or a map in
   `scripts/maps/`, run `scripts/build_catalogs.jl` (a test compares its output with `data/`).
-- **Index** (`index_cache.jl`): the tables of sources with `updated = true` (OCMR, mridata.org) are
+- **Catalog updates** (`catalog_update.jl`): the tables of sources with `updated = true` (OCMR, mridata.org) are
   also published between releases on the `catalog` branch by `.github/workflows/catalog.yml`, which
   runs `scripts/update_catalogs.jl` (the mridata.org scraper; no JSON API exists). The package
-  fetches them into the Scratch space on first use, after `INDEX_TTL_DAYS` (default 30), and on
-  `refresh_index`. Any failure falls back to the copy fetched before, then to `data/`. The package
+  fetches them into the download directory on first use, after `CATALOG_TTL_DAYS` (default 30), and on
+  `refresh_catalog`. Any failure falls back to the copy fetched before, then to `data/`. The package
   itself does not contact the providers for metadata. Unknown columns of a table are ignored; other
-  format changes need a new `_INDEX_FORMAT`, because released versions keep reading the old folder.
+  format changes need a new `_CATALOG_FORMAT`, because released versions keep reading the old folder.
 - **Download/cache** (`src/download/`): `download_original` stores the provider's
   file in `original/<source>/`, which nothing may modify, with `.part`→atomic-rename and a `ProgressMeter` bar (opt out with `progress=false`).
   `entry.location` (`FileLocation`) states how the address leads to a URL (`access`) and how the
@@ -78,7 +78,7 @@ the `[workspace] projects = ["test"]` layout, never editing `Manifest.toml`,
 - **Run the tests of the browser**: `julia --project=MRITestDataTUI/test MRITestDataTUI/test/runtests.jl`
 - **Run a subset** (by tag or exact name):
   `julia --project=test test/runtests.jl ":quality"`
-  `julia --project=test test/runtests.jl "OCMR: refresh index + download + load"`
+  `julia --project=test test/runtests.jl "OCMR: refresh catalog + download + load"`
 - **Run network tests** (live downloads): `MRITESTDATA_NETWORK_TESTS=true julia --project=test test/runtests.jl`
 - **Format with Runic** (required before finishing):
   `runic --inplace .`

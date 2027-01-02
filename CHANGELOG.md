@@ -60,6 +60,8 @@ All notable changes to MRITestData.jl are documented here. The format follows
   sources. `approx_size_bytes` is `size_bytes`. The values of `extra` are strings.
 - **Breaking:** `scanner_model` does not repeat the vendor, and a fast spin echo is a
   `"turbo spin echo"` for all sources.
+- **Breaking:** `refresh_index` is `refresh_catalog` and returns `nothing`; `index_age_days` is
+  `catalog_age_days` and throws for an unknown source.
 - **Breaking:** `allowed_values(:anatomy)` replaces the constants `ANATOMIES`, `CONTRASTS`,
   `TRAJECTORIES`, `CARDIAC_SYNC`, `ECHO_TYPES`, `COIL_DATA`, `SPLITS`, `COHORTS`,
   `UNDERSAMPLING_PATTERNS` and `ORIENTATIONS`. `Source` is not exported.

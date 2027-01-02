@@ -244,7 +244,7 @@ subject × modality):
 (A few Test subjects are missing a modality, hence the uneven counts.)
 
 CMRxRecon-300 has **no upstream index**: its catalog is built from the committed per-set
-member maps, so `refresh_index` has nothing to fetch and simply reports them.
+member maps, and changes only with a package release.
 
 ---
 

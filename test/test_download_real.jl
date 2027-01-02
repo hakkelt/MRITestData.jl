@@ -1,21 +1,21 @@
 # Opt-in real-download tests (tag :network). Skipped unless the runner includes the
 # :network tag (see runtests.jl, gated by MRITESTDATA_NETWORK_TESTS=true). These hit
-# OCMR / mridata.org live, refresh the index, download a relatively-small dataset,
+# OCMR / mridata.org live, refresh the catalog, download a relatively-small dataset,
 # and load it into a RawAcquisitionData.
 
-@testitem "OCMR: refresh index + download + load" tags = [:network] begin
+@testitem "OCMR: refresh catalog + download + load" tags = [:network] begin
     using MRITestData
 
     mktempdir() do tmp
         old = MRITestData.CACHE_DIR[]
         MRITestData.CACHE_DIR[] = tmp
         try
-            # Fetch the published OCMR index, then pick the relatively-smallest
+            # Fetch the published OCMR catalog, then pick the relatively-smallest
             # candidate: a fully-sampled, single-slice file. Try candidates in order
             # until one loads without error (some files have non-standard XML headers
             # that MRIFiles cannot parse).
-            refresh_index(:ocmr)
-            @test index_age_days(:ocmr) !== nothing
+            refresh_catalog(:ocmr)
+            @test catalog_age_days(:ocmr) !== nothing
 
             candidates = filter(
                 e -> e.fully_sampled === true && e.num_slices == 1,

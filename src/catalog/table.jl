@@ -144,6 +144,6 @@ end
 const _CATALOG_CACHE = Dict{Tuple{String, Float64, Int}, Vector{DatasetEntry}}()
 
 function _catalog_entries(s::Source; offline::Bool = false)
-    path = ensure_index(s.name; offline)
+    path = ensure_catalog(s.name; offline)
     return get!(() -> _read_catalog(path, s.name), _CATALOG_CACHE, (path, mtime(path), filesize(path)))
 end
