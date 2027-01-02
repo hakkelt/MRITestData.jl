@@ -77,3 +77,55 @@ end
     acq = AcquisitionData(raw)
     @test numChannels(acq) == 4
 end
+
+@testitem "M4Raw: conversion (offline)" begin
+    using MRITestData
+    using MRITestData: CACHE_DIR, cache_path
+    const HDF5 = MRITestData.HDF5
+
+    xml = """<?xml version="1.0"?><ns0:ismrmrdHeader xmlns:ns0="http://www.ismrm.org/ISMRMRD"><ns0:encoding><ns0:encodedSpace>
+    <ns0:matrixSize><ns0:x>12</ns0:x><ns0:y>10</ns0:y><ns0:z>1</ns0:z></ns0:matrixSize>
+    <ns0:fieldOfView_mm><ns0:x>240.0</ns0:x><ns0:y>200.0</ns0:y><ns0:z>5.0</ns0:z></ns0:fieldOfView_mm>
+    </ns0:encodedSpace></ns0:encoding><ns0:sequenceParameters><ns0:TR>500.0</ns0:TR><ns0:TE>18.4</ns0:TE>
+    <ns0:TI>0.0</ns0:TI></ns0:sequenceParameters></ns0:ismrmrdHeader>"""
+    e = find_datasets(; source = :m4raw, offline = true)[1]
+
+    function convert(k)
+        mktempdir() do tmp
+            old = CACHE_DIR[]
+            CACHE_DIR[] = tmp
+            try
+                path = cache_path(e)
+                mkpath(dirname(path))
+                HDF5.h5open(path, "w") do h
+                    h["kspace"] = k
+                    h["ismrmrd_header"] = xml
+                end
+                return load_ismrmrd(e)
+            finally
+                CACHE_DIR[] = old
+            end
+        end
+    end
+
+    k = randn(ComplexF32, 10, 12, 2, 3)     # (phase, freq, coil, slice) as HDF5.jl reads it
+    k[[1, 2, 10], :, :, :] .= 0
+    raw = convert(k)
+    @test length(raw.profiles) == 7 * 3
+    @test all(p -> p.data == k[p.head.idx.kspace_encode_step_1 + 1, :, :, p.head.idx.slice + 1], raw.profiles)
+    @test all(p -> p.head.read_dir == (1, 0, 0) && p.head.phase_dir == (0, 1, 0), raw.profiles)
+    @test raw.params["encodedSize"] == [12, 10, 3]
+    @test raw.params["encodedFOV"] == [240, 200, 15]
+    @test only(raw.params["TR"]) == 500 && only(raw.params["TE"]) == 18.4
+    @test !haskey(raw.params, "TI")
+
+    # In the GRE files the empty lines are along the other axis.
+    k = randn(ComplexF32, 10, 12, 2, 3)
+    k[:, [1, 2, 12], :, :] .= 0
+    raw = convert(k)
+    @test length(raw.profiles) == 9 * 3
+    @test all(p -> p.data == k[:, p.head.idx.kspace_encode_step_1 + 1, :, p.head.idx.slice + 1], raw.profiles)
+    @test all(p -> p.head.read_dir == (0, 1, 0) && p.head.phase_dir == (1, 0, 0), raw.profiles)
+    @test raw.params["encodedSize"] == [10, 12, 3]
+    @test raw.params["encodedFOV"] == [200, 240, 15]
+end

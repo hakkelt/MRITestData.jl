@@ -4,27 +4,32 @@
 #   • `kspace`             — complex k-space, on-disk shape (slices, coils, freq, phase)
 #   • `reconstruction_rss` — per-repetition RSS magnitude image (ground truth; unused here)
 #   • `ismrmrd_header`     — an ISMRMRD XML header string
-# The data is fully-sampled Cartesian (one repetition per file), so we reuse the
-# CMRxRecon Cartesian builder (`_cmrxrecon_to_ismrmrd`) with an all-true mask.
+# One repetition is in every file.
 #
-# Note on axes: HDF5.jl reads an h5py-written array with its dimensions *reversed* (Julia
-# is column-major), so the on-disk (slices, coils, freq, phase) arrives as Julia
-# (phase, freq, coils, slices). We permute it to the canonical (nx=freq, ny=phase,
-# nc=coils, nz=slices) the builder expects, then add a singleton temporal axis.
+# The k-space has the axes of the image, filled with zeros to 256 x 256 on both sides of the phase
+# encoding (195 to 198 lines are acquired). HDF5.jl reads the on-disk (slices, coils, freq, phase) in
+# reverse order, as (phase, freq, coils, slices). In the GRE files the phase encoding is along the
+# other axis of the image, so the empty lines tell which axis it is.
 
-# Permute the HDF5-read kspace (phase, freq, coils, slices) into the canonical
-# (nx=freq, ny=phase, nc=coils, nz=slices, nt=1) the Cartesian builder expects.
+# The k-space as (readout, phase encoding, coils, slices, 1), and whether the phase encoding is along
+# the axis of the image that is the readout in the other files.
 function _m4raw_canonical_kspace(a::AbstractArray)
     ndims(a) == 4 || error("expected 4-D M4Raw kspace (phase, freq, coils, slices), got $(ndims(a))-D")
-    p = permutedims(a, (2, 1, 3, 4))     # (freq, phase, coils, slices)
-    nx, ny, nc, nz = size(p)
-    return reshape(p, nx, ny, nc, nz, 1)
+    has_empty_line(dim) = any(i -> all(iszero, selectdim(a, dim, i)), axes(a, dim))
+    swapped = has_empty_line(2) && !has_empty_line(1)
+    k = swapped ? a : permutedims(a, (2, 1, 3, 4))
+    return reshape(k, size(k)..., 1), swapped
 end
 
 function _convert(::Val{:m4raw}, e::DatasetEntry, original::AbstractString, dest::AbstractString)
-    k = _m4raw_canonical_kspace(_read_fastmri_layout(original).kspace)
-    mask = trues(size(k, 1), size(k, 2))
+    raw = _read_fastmri_layout(original)
+    k, swapped = _m4raw_canonical_kspace(raw.kspace)
+    header = _fastmri_parse_header(raw.header)
+    fov = header.enc_fov_x === nothing || header.enc_fov_y === nothing ? nothing : (header.enc_fov_x, header.enc_fov_y)
     return _cmrxrecon_to_ismrmrd(
-        k, mask, dest; field_strength_T = e.field_strength, vendor = _vendor_name(e),
+        k, _cmrxrecon_sampling_mask(k), dest;
+        fov = swapped && fov !== nothing ? reverse(fov) : fov, thickness_mm = header.thickness, swapped,
+        field_strength_T = e.field_strength, vendor = _vendor_name(e), model = e.scanner_model,
+        sequence = _sequence_params(e, header.sequence),
     )
 end

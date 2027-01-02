@@ -25,6 +25,14 @@ function _fastmri_parse_header(xml::AbstractString)
         m === nothing && return nothing, nothing
         return parse(Int, m.captures[1]), parse(Int, m.captures[2])
     end
+    # Thickness of a slice: field of view over matrix size in z, of the encoded space.
+    function _thickness(s)
+        size_z = match(r"<matrixSize>.*?<z>(\d+)</z>"s, s)
+        fov_z = match(r"<fieldOfView_mm>.*?<z>([\d.]+)</z>"s, s)
+        (size_z === nothing || fov_z === nothing) && return nothing
+        thickness = parse(Float64, something(fov_z[1])) / parse(Int, something(size_z[1]))
+        return isfinite(thickness) && thickness > 0 ? thickness : nothing
+    end
     function _fov(s)
         m = match(r"<fieldOfView_mm>\s*<x>([\d.]+)</x>\s*<y>([\d.]+)</y>"s, s)
         m === nothing && return nothing, nothing
@@ -53,6 +61,8 @@ function _fastmri_parse_header(xml::AbstractString)
     recon_nx, recon_ny = recon_m !== nothing ? _mat(recon_m.match) : (nothing, nothing)
     recon_fov_x, recon_fov_y = recon_m !== nothing ? _fov(recon_m.match) : (nothing, nothing)
     lim_min, lim_max, lim_ctr = _lim(xml, "kspace_encoding_step_1")
+    # Zero stands for a parameter that the sequence does not have.
+    _positive(tag) = (v = _num(Float64, _tag(xml, tag)); v === nothing || v <= 0 ? nothing : v)
 
     return (
         enc_nx = enc_nx, enc_ny = enc_ny,
@@ -63,6 +73,11 @@ function _fastmri_parse_header(xml::AbstractString)
         vendor = _tag(xml, "systemVendor"), model = _tag(xml, "systemModel"),
         field_strength = _num(Float64, _tag(xml, "systemFieldStrength_T")),
         h1_frequency = _num(Int, _tag(xml, "H1resonanceFrequency_Hz")),
+        thickness = enc_m === nothing ? nothing : _thickness(enc_m.match),
+        sequence = (
+            TR = _positive("TR"), TE = _positive("TE"), TI = _positive("TI"), flipAngle_deg = _positive("flipAngle_deg"),
+            protocolName = _tag(xml, "protocolName"), institutionName = _tag(xml, "institutionName"),
+        ),
     )
 end
 
@@ -207,13 +222,14 @@ function _convert(::Val{:fastmri}, e::DatasetEntry, original::AbstractString, de
         (enc_fov_y = recon_fov_y / recon_ny * enc_ny)
     # Slices, or partitions of the single slab of a stack of stars.
     nslices, size_z = is_radial ? (1, _FASTMRI_BREAST_SLICES) : (nz, nz)
+    fov_z = is_radial ? Float64(size_z) : _slab_mm(nz, something(hdr.thickness, e.slice_thickness_mm, Some(nothing)))
     params = _ismrmrd_params(;
         nx = nx, ny = ny, nz = nslices, nt = 1, nc = nc,
         trajectory = string(e.trajectory),
         enc_size = [enc_nx, enc_ny, size_z],
         recon_size = [recon_nx, recon_ny, size_z],
-        enc_fov = [enc_fov_x, enc_fov_y, Float64(size_z)],
-        recon_fov = [recon_fov_x, recon_fov_y, Float64(size_z)],
+        enc_fov = [enc_fov_x, enc_fov_y, fov_z],
+        recon_fov = [recon_fov_x, recon_fov_y, fov_z],
         nrep = nt,
         field_strength_T = something(hdr.field_strength, e.field_strength, Some(nothing)),
         h1_frequency_hz = hdr.h1_frequency,
@@ -222,6 +238,7 @@ function _convert(::Val{:fastmri}, e::DatasetEntry, original::AbstractString, de
         enc_lim_1 = MRIBase.Limit(lim_min, lim_max, lim_ctr),
         enc_lim_2 = is_radial ? MRIBase.Limit(0, nz - 1, _FASTMRI_BREAST_KZ_CENTER) : MRIBase.Limit(0, 0, 0),
         slice_center = div(nslices - 1, 2),
+        sequence = _sequence_params(e, hdr.sequence),
     )
     return _write_ismrmrd(dest, params, profiles)
 end

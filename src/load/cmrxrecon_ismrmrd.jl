@@ -64,7 +64,10 @@ end
 # Cartesian: one whole-line profile per acquired (frame → contrast, slice, ky). A line
 # is acquired if the mask selects any sample in it. Real slice/contrast indices (MRIBase
 # handles multi-slice Cartesian); repetition stays 0.
-function _cmrxrecon_cartesian_profiles(k, mb, nx, ny, nc, nz, nt, nmt; ky_offset::Int = 0, flags::UInt64 = UInt64(0), start_counter::UInt32 = UInt32(0))
+function _cmrxrecon_cartesian_profiles(
+        k, mb, nx, ny, nc, nz, nt, nmt; ky_offset::Int = 0, flags::UInt64 = UInt64(0),
+        start_counter::UInt32 = UInt32(0), swapped::Bool = false,
+    )
     profiles = Profile[]
     counter = start_counter
     for t in 1:nt
@@ -75,7 +78,7 @@ function _cmrxrecon_cartesian_profiles(k, mb, nx, ny, nc, nz, nt, nmt; ky_offset
             counter += UInt32(1)
             head = _acquisition_header(;
                 nx = nx, nc = nc, step = ky + ky_offset - 1,
-                slice = z - 1, contrast = t - 1, counter = counter, flags = flags,
+                slice = z - 1, contrast = t - 1, counter = counter, flags = flags, swapped,
             )
             push!(profiles, Profile(head, Matrix{Float32}(undef, 0, 0), ComplexF32.(line)))
         end
@@ -225,12 +228,14 @@ end
 # ── Builder + orchestration ─────────────────────────────────────────────────────
 
 """
-    _cmrxrecon_to_ismrmrd(k, mask, dest; fov_x, fov_y, field_strength_T, vendor, calib_data) -> dest
+    _cmrxrecon_to_ismrmrd(k, mask, dest; fov, matrix, thickness_mm, calib_data, swapped, header...) -> dest
 
 Build a valid Cartesian ISMRMRD `.h5` at `dest` from a CMRxRecon k-space array `k`
-(`(nx,ny,nc,nz,nt)`, or 4D for BlackBlood) and its `mask`. FOV kwargs (mm) and
-field_strength_T come from the info-CSV annotation; when absent the matrix size is used
-as a FOV placeholder (encoding/recon size still reflect the true matrix dimensions).
+(`(nx,ny,nc,nz,nt)`, or 4D for BlackBlood) and its `mask`. `fov` (mm) and `matrix` are those of the
+image. The k-space of CMRxRecon2024 has twice as many samples along the readout as the image has
+pixels, so its field of view is twice as large. Without them, the size of the k-space stands in for
+the field of view. `swapped` scans have the phase encoding along the first image axis. `header` goes
+to `_ismrmrd_params`.
 
 `calib_data` is the CMRxRecon-300 `Calib` array (same axes, fewer phase-encode lines).
 When its lines are copies of imaging lines (`_cmrxrecon_calib_offset` finds the offset),
@@ -251,11 +256,12 @@ function _cmrxrecon_to_ismrmrd(
         k::AbstractArray,
         mask::AbstractArray,
         dest::AbstractString;
-        fov_x::Union{Float64, Nothing} = nothing,
-        fov_y::Union{Float64, Nothing} = nothing,
-        field_strength_T::Union{Real, Nothing} = nothing,
-        vendor::Union{AbstractString, Nothing} = nothing,
+        fov::Union{NTuple{2, Float64}, Nothing} = nothing,
+        matrix::Union{NTuple{2, Int}, Nothing} = nothing,
+        thickness_mm::Union{Real, Nothing} = nothing,
         calib_data::Union{AbstractArray, Nothing} = nothing,
+        swapped::Bool = false,
+        header...,
     )
     k5 = _cmrxrecon_as5d(k)
     nx, ny, nc, nz, nt = size(k5)
@@ -277,7 +283,7 @@ function _cmrxrecon_to_ismrmrd(
     if offset !== nothing
         profiles, counter = _cmrxrecon_profiles_with_calib(k5, mb, c5, offset, nx, ny, nc, nz, nt, nmt)
     else
-        profiles, counter = _cmrxrecon_cartesian_profiles(k5, mb, nx, ny, nc, nz, nt, nmt)
+        profiles, counter = _cmrxrecon_cartesian_profiles(k5, mb, nx, ny, nc, nz, nt, nmt; swapped)
     end
 
     if c5 !== nothing && offset === nothing
@@ -306,24 +312,23 @@ function _cmrxrecon_to_ismrmrd(
         append!(profiles, c_profiles)
     end
 
-    fov = [
-        fov_x !== nothing ? fov_x : Float64(nx),
-        fov_y !== nothing ? fov_y : Float64(ny),
-        Float64(nz),
-    ]
+    matrix = something(matrix, (nx, ny))
+    fov = something(fov, Float64.(matrix))
+    slab = _slab_mm(nz, thickness_mm)
     params = _ismrmrd_params(;
         nx = nx, ny = ny, nz = nz, nt = nt, nc = nc,
-        enc_fov = fov, field_strength_T = field_strength_T, vendor = vendor,
+        enc_fov = [(fov .* (nx, ny) ./ matrix)..., slab],
+        recon_size = [matrix..., nz], recon_fov = [fov..., slab],
+        header...,
     )
     return _write_ismrmrd(dest, params, profiles)
 end
 
-# Per-frame acquired-line mask derived from the data itself: a phase-encode line is
-# "acquired" in a frame iff it carries any non-zero sample. CMRxRecon2024 FullSample data
-# is genuinely fully sampled (every line non-zero → all-true mask), but CMRxRecon-300 `_ks`
-# files are **undersampled** (regular k-t pattern, e.g. R≈3) zero-filled to the full matrix
-# — deriving the mask from the zero pattern records the true sampling so the ISMRMRD is not
-# mislabelled as fully sampled. Returns an (nx, ny, nt) Bool mask.
+# Per-frame acquired-line mask derived from the data itself: a phase-encode line is "acquired" in a
+# frame iff it carries any non-zero sample. Every source fills lines that were not acquired with
+# zeros: CMRxRecon-300 those of its regular k-t undersampling (R≈3), the mapping scans of both
+# CMRxRecon sources one edge of k-space (partial Fourier), and M4Raw both edges. Returns an
+# (nx, ny, nt) Bool mask.
 function _cmrxrecon_sampling_mask(k::AbstractArray)
     k5 = _cmrxrecon_as5d(k)
     nx, ny, _, _, nt = size(k5)
@@ -341,13 +346,10 @@ function _convert(::Union{Val{:cmrxrecon2024}, Val{:cmrxrecon300}}, e::DatasetEn
         haskey(calib, "Calib") && (d["Calib"] = calib["Calib"])
     end
     k, calib_data = _cmrxrecon_kspace(d)
-    # CMRxRecon2024 entries are fully sampled. CMRxRecon-300 k-space is undersampled and filled
-    # with zeros to the full matrix, so the acquired lines are read from the data.
-    mask = e.source === :cmrxrecon300 ? _cmrxrecon_sampling_mask(k) : trues(size(k, 1), size(k, 2))
-    fov_x, fov_y = something(e.fov_mm, (nothing, nothing))
     return _cmrxrecon_to_ismrmrd(
-        k, mask, dest;
-        fov_x, fov_y, calib_data, vendor = _vendor_name(e),
+        k, _cmrxrecon_sampling_mask(k), dest;
+        fov = e.fov_mm, matrix = e.matrix_size, thickness_mm = e.slice_thickness_mm, calib_data,
+        vendor = _vendor_name(e), model = e.scanner_model, sequence = _sequence_params(e),
         field_strength_T = something(e.measured_field_strength, e.field_strength),
     )
 end

@@ -47,6 +47,8 @@ function _read_fastmri_layout(path::AbstractString)
         kspace = _fastmri_complex_kspace(read(h["kspace"]::HDF5.Dataset))
         mask = haskey(h, "mask") ? read(h["mask"]::HDF5.Dataset) : nothing
         header = haskey(h, "ismrmrd_header") ? String(read(h["ismrmrd_header"]::HDF5.Dataset)) : ""
+        # M4Raw has a namespace prefix on every tag.
+        header = replace(header, r"<(/?)\w+:" => s"<\1")
         (kspace = kspace, mask = mask, header = header)
     end
 end

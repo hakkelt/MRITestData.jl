@@ -172,6 +172,22 @@ end
         @test kbc[2] == [1, 4]
     end
 
+    @testset "the readout is oversampled, and edge lines can be missing" begin
+        dest = tempname() * ".h5"
+        _cmrxrecon_to_ismrmrd(
+            k, trues(nx, ny), dest;
+            fov = (300.0, 280.0), matrix = (nx ÷ 2, ny), thickness_mm = 8.0, sequence = (TR = 40.0, TE = nothing),
+        )
+        params = load_ismrmrd(dest).params
+        @test params["encodedSize"] == [nx, ny, nz] && params["encodedFOV"] == [600, 280, 8nz]
+        @test params["reconSize"] == [nx ÷ 2, ny, nz] && params["reconFOV"] == [300, 280, 8nz]
+        @test only(params["TR"]) == 40 && !haskey(params, "TE")
+
+        edge = copy(k)
+        edge[:, 1:3, :, :, :] .= 0
+        @test vec(any(MRITestData._cmrxrecon_sampling_mask(edge); dims = (1, 3))) == (1:ny .> 3)
+    end
+
     @testset "BlackBlood 4D (no temporal axis)" begin
         kb = ComplexF32.(reshape(1:(nx * ny * nc * nz), nx, ny, nc, nz))
         mask = falses(nx, ny)
