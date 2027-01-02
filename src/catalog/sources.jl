@@ -27,6 +27,9 @@ Source(name, title, homepage, terms; extra = Dict{String, String}(), updated = f
 
 Base.show(io::IO, s::Source) = print(io, "Source(", repr(s.name), ", ", repr(s.title), ")")
 
+# Keys of `extra` whose values are integers. All others are strings.
+const _NUMERIC_EXTRA = ("contrasts", "repetitions", "multi_coil_elements")
+
 const _SOURCES = [
     Source(
         :mridata, "mridata.org", "http://mridata.org", "http://mridata.org/terms"; updated = true,

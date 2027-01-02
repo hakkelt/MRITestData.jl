@@ -87,6 +87,8 @@ end
     read_text(text) = mktemp((path, io) -> (write(io, text); close(io); _read_catalog(path, :ocmr)))
     header = "id\tlocation.address\tlocation.access\tlocation.packing\tfrom_the_future\n"
     @test only(read_text(header * "1\tu\tPUBLIC_URL\tWHOLE_FILE\tx\n")).name == "1"
+    newer = "id\tlocation.address\tlocation.access\tlocation.packing\tanatomy\n1\tu\tPUBLIC_URL\tWHOLE_FILE\telbow\n"
+    @test only(read_text(newer)).anatomy === nothing     # a value that only later versions have
     @test_throws "2 cells instead of 5" read_text(header * "1\tu\n")
     @test_throws "unknown Access" read_text(header * "1\tu\tFTP\tWHOLE_FILE\tx\n")
     @test_throws "no address" read_text(header * "1\t\tPUBLIC_URL\tWHOLE_FILE\tx\n")

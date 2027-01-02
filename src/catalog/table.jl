@@ -5,7 +5,9 @@
 # with `#` come first and hold a column name and the value that the column has in every row. Then
 # follow the names of the other columns, and one row per dataset. Columns are named after the
 # fields of `DatasetEntry`, with `location.` or `calibration.` before the fields of a
-# `FileLocation`, and `extra.` before the keys of `extra`. Unknown columns are ignored.
+# `FileLocation`, and `extra.` before the keys of `extra`. Unknown columns are ignored, and a value
+# that is not in the vocabulary of its field is read as unknown: both can be in a catalog that was
+# published after this version of the package.
 
 struct CatalogTable
     constants::Dict{String, String}
@@ -68,7 +70,11 @@ end
 function _table_entry(table::CatalogTable, row, source::Symbol)
     function cell(name, ::Type{T}) where {T}
         text = _cell(table, row, name)
-        return isempty(text) ? nothing : _parse_cell(T, text)
+        isempty(text) && return nothing
+        value = _parse_cell(T, text)
+        # A file format that this version does not know must not pass for another one.
+        name == "file_format" && return value
+        return value in get(_VOCABULARIES, Symbol(name), (value,)) ? value : nothing
     end
     id = String(_cell(table, row, "id"))
     size_bytes = cell("size_bytes", Int)
@@ -125,11 +131,12 @@ function _table_entry(table::CatalogTable, row, source::Symbol)
 end
 
 function _table_extra(table::CatalogTable, row)
-    extra = Pair{String, String}[]
+    extra = Pair{String, Union{String, Int}}[]
     for name in Iterators.flatten((keys(table.constants), keys(table.columns)))
         startswith(name, "extra.") || continue
         text = _cell(table, row, name)
-        isempty(text) || push!(extra, chopprefix(name, "extra.") => text)
+        key = chopprefix(name, "extra.")
+        isempty(text) || push!(extra, key => key in _NUMERIC_EXTRA ? parse(Int, text) : String(text))
     end
     return extra
 end
@@ -141,9 +148,12 @@ end
 
 # Entries of the tables that were read before. The key has the time and the size of the file, so
 # that a new version is read again.
+# `_SESSION_LOCK` protects this and the other tables that are filled in the course of a session.
 const _CATALOG_CACHE = Dict{Tuple{String, Float64, Int}, Vector{DatasetEntry}}()
 
 function _catalog_entries(s::Source; offline::Bool = false)
-    path = ensure_catalog(s.name; offline)
-    return get!(() -> _read_catalog(path, s.name), _CATALOG_CACHE, (path, mtime(path), filesize(path)))
+    return lock(_SESSION_LOCK) do
+        path = ensure_catalog(s.name; offline)
+        get!(() -> _read_catalog(path, s.name), _CATALOG_CACHE, (path, mtime(path), filesize(path)))
+    end
 end

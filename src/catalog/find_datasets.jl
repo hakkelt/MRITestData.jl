@@ -6,17 +6,20 @@ of its `extra` (see [`Source`](@ref)), with
 
 - a value, e.g. `anatomy = :knee`;
 - a collection of values, e.g. `source = (:ocmr, :cmrxrecon300)`;
+- a `Regex` for a field that holds a string, e.g. `scanner_model = r"prisma"i`;
 - a function that takes the value and returns a `Bool`, e.g. `num_slices = >(10)`. It is not called
   for unknown values, which never match;
 - `nothing`, for datasets whose value is not known;
 - `missing`, for no filter.
 
-An unknown name, and a value that the field cannot have, are errors.
+An unknown name, and a value that the field cannot have, are errors. So is a vendor that no dataset
+has.
 
 # Keywords
-- `text`: a string (upper and lower case are the same) or a `Regex` to find in `name`, `id` and the
-  values of `extra`.
-- `offline`: whether to use the catalog on this computer, without looking for a newer version.
+- `text`: a string (upper and lower case are the same) or a `Regex` to find in any field that holds a
+  string, or in `extra`.
+- `offline`: whether to use the catalog on this computer. Otherwise the catalogs of OCMR and
+  mridata.org are fetched on first use and then every $(CATALOG_TTL_DAYS) days.
 
 # Examples
 ```julia
@@ -24,7 +27,8 @@ find_datasets(anatomy = :knee, fully_sampled = true)
 find_datasets(source = :ocmr, field_strength = (1.5, 3.0))
 find_datasets(text = "prisma")
 find_datasets(receiver_channels = >=(8))
-find_datasets(source = :ocmr, slice_mode = "stack")      # a key of `extra`
+find_datasets(source = :ocmr, slice_mode = "stack")      # keys of `extra`
+find_datasets(source = :mridata, contrasts = >=(2))
 ```
 
 The result is a table for packages that support Tables.jl: `DataFrame(find_datasets(anatomy = :knee))`.
@@ -40,6 +44,7 @@ function find_datasets(;
             _check_filter(name, filter)
             push!(fields, name => filter)
         elseif any(s -> haskey(s.extra, String(name)), sources)
+            _check_extra_filter(String(name), filter)
             push!(extras, String(name) => filter)
         else
             throw(ArgumentError("find_datasets: no field and no `extra` key of the selected sources has the name $(name)"))
@@ -71,6 +76,7 @@ _is_collection(filter, holds_pairs::Bool) =
 function _filter_hit(value, filter)::Bool
     filter === missing && return true
     filter isa Function && return value !== nothing && filter(value)::Bool
+    filter isa Regex && return value isa AbstractString && occursin(filter, value)
     return _is_collection(filter, value isa Tuple) ? value in filter : value == filter
 end
 
@@ -83,6 +89,9 @@ function _check_filter(name::Symbol, filter)
     end
     if name === :source && filter isa Symbol
         _source(filter)
+    elseif name === :vendor && filter isa Symbol
+        vendors = unique(e.vendor for s in _SOURCES for e in _catalog_entries(s; offline = true) if e.vendor !== nothing)
+        filter in vendors || throw(ArgumentError("find_datasets: no dataset has the vendor $(repr(filter)), only $(join(map(repr, sort!(vendors)), ", "))"))
     elseif haskey(_VOCABULARIES, name)
         filter in _VOCABULARIES[name] ||
             throw(ArgumentError("find_datasets: $(name) = $(repr(filter)) is not one of $(_VOCABULARIES[name])"))
@@ -92,7 +101,17 @@ function _check_filter(name::Symbol, filter)
     return nothing
 end
 
+# Throws if `filter` can never match the values of `extra` under `key`.
+function _check_extra_filter(key::String, filter)
+    (filter === missing || filter === nothing || filter isa Function) && return nothing
+    _is_collection(filter, false) && return foreach(f -> _check_extra_filter(key, f), filter)
+    T = key in _NUMERIC_EXTRA ? Real : Union{AbstractString, Regex}
+    filter isa T || throw(ArgumentError("find_datasets: $(key) = $(repr(filter)) has the wrong type, $(T <: Real ? "the values are numbers" : "the values are strings")"))
+    return nothing
+end
+
 _fits_field(F::Type, value) = value isa F
+_fits_field(F::Type, ::Regex) = F >: String
 _fits_field(F::Type, ::AbstractString) = F >: String
 _fits_field(F::Type, value::Bool) = F >: Bool
 _fits_field(F::Type, ::Real) = F >: Int || F >: Float64
@@ -100,7 +119,10 @@ _fits_field(F::Type, ::NTuple{2, Real}) = F >: NTuple{2, Int} || F >: NTuple{2, 
 
 _matches_text(::DatasetEntry, ::Missing) = true
 _matches_text(e::DatasetEntry, needle::Union{AbstractString, Regex}) =
-    _text_hit(e.name, needle) || _text_hit(e.id, needle) || any(v -> _text_hit(v, needle), values(e.extra))
+    any(field -> _text_hit(getfield(e, field), needle), _STRING_FIELDS) || any(v -> _text_hit(v, needle), values(e.extra))
 
+const _STRING_FIELDS = Tuple(f for f in fieldnames(DatasetEntry) if fieldtype(DatasetEntry, f) >: String)
+
+_text_hit(_, _) = false
 _text_hit(text::AbstractString, needle::Regex) = occursin(needle, text)
 _text_hit(text::AbstractString, lowercase_needle::AbstractString) = occursin(lowercase_needle, lowercase(text))

@@ -88,7 +88,7 @@ OP       := '=' | '!=' | '<' | '<=' | '>' | '>='
 
 `AND`/`OR` are case-insensitive keywords and `AND` binds tighter than `OR`; parenthesize
 to override. A value is a bare word, a `'single'`/`"double"`-quoted string, a number, or
-the bare word `nothing` (also `null`/`missing`/`none`) meaning "no value" — `R = nothing`
+the bare word `nothing` (also `null`/`missing`) meaning "no value" — `R = nothing`
 finds entries without an acceleration, `R != nothing` the ones with. Numbers take a size
 suffix `K`/`M`/`G` (1000-based) or `Ki`/`Mi`/`Gi` (1024-based) with an optional trailing
 `B` (`size < 100M`); a lone trailing `T` is ignored, so `b0=3T` reads as `3`. A string

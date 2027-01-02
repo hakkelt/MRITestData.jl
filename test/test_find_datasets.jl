@@ -37,6 +37,28 @@
         @test all_of(e -> e.field_strength in (1.5, 3.0), mem)
     end
 
+    @testset "values that cannot match are errors" begin
+        mridata(; filters...) = find_datasets(; source = :mridata, offline = true, filters...)
+        two = mridata(contrasts = 2)
+        @test !isempty(two) && all(e -> e.extra["contrasts"] === 2, two)
+        @test length(mridata(contrasts = >=(2))) >= length(two)
+        @test_throws "the values are numbers" mridata(contrasts = "2")
+        @test_throws "the values are numbers" mridata(contrasts = (1, "2"))
+        @test_throws "the values are strings" find_datasets(source = :ocmr, slice_mode = :stack, offline = true)
+        @test_throws ":siemens" find_datasets(vendor = :Siemens, offline = true)
+        # The vendor exists, only not in this source.
+        @test isempty(find_datasets(source = :ocmr, vendor = :ge, offline = true))
+    end
+
+    @testset "text and regular expressions" begin
+        prisma = find_datasets(text = "prisma", offline = true)
+        @test !isempty(prisma)
+        @test prisma == find_datasets(text = r"prisma"i, offline = true)
+        @test Set(prisma) ⊇ Set(find_datasets(scanner_model = r"Prisma", offline = true)) != Set()
+        @test !isempty(find_datasets(source = :mridata, coil_name = r"Knee", offline = true))
+        @test_throws "wrong type" find_datasets(num_slices = r"1", offline = true)
+    end
+
     @testset "extra-field filters" begin
         # OCMR decodes cohort (volunteer/patient) as a core field, not `extra`.
         withcohort = filter(e -> e.cohort !== nothing, find_datasets(; source = :ocmr, offline = true))

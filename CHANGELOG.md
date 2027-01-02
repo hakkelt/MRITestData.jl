@@ -57,7 +57,12 @@ All notable changes to MRITestData.jl are documented here. The format follows
 - **Breaking:** `DatasetEntry` has the new fields `protocol_name`, `repetition_time_ms`,
   `echo_time_ms`, `flip_angle_deg`, `matrix_size`, `fov_mm`, `slice_thickness_mm` and
   `measured_field_strength`, which were in `extra` under different names and as text for some
-  sources. `approx_size_bytes` is `size_bytes`. The values of `extra` are strings.
+  sources. `approx_size_bytes` is `size_bytes`. The values of `extra` are strings, except the numbers
+  `contrasts`, `repetitions` and `multi_coil_elements`.
+- `text` searches all fields that hold a string, e.g. the scanner model. Fields that hold a string can
+  also be filtered with a `Regex`.
+- **Breaking:** in the query language of the browser, `none` is a value of `cardiac_sync`, and no
+  longer stands for an unknown value.
 - **Breaking:** `scanner_model` does not repeat the vendor, and a fast spin echo is a
   `"turbo spin echo"` for all sources.
 - The terms of use are shown at the first download from each source, not whenever the package is
@@ -97,6 +102,19 @@ All notable changes to MRITestData.jl are documented here. The format follows
 
 - An unknown field name in the search overlay of the browser is shown as an error.
 - `mridata-browser` has `--help`, and unknown arguments are errors.
+- Converted CMRxRecon2024 files state the field of view of the oversampled readout, which is twice that
+  of the image, and the size of the image. Lines of the mapping scans that were not acquired are left
+  out, as they are for CMRxRecon-300.
+- Converted M4Raw files have the field of view of the scan, only the acquired lines, and for GRE scans
+  the right phase-encoding direction.
+- Converted files state TR, TE, TI, flip angle, slice thickness, protocol and institution where they
+  are known.
+- Ctrl-C stops a download.
+- Several processes can download or convert the same dataset at the same time.
+- `max_bytes` counts the calibration file, and is checked before anything is downloaded.
+- Catalogs can be read from a download directory without write permission.
+- A catalog that cannot be fetched is not requested again for an hour, unless by `refresh_catalog`.
+- Error messages do not contain the signature of a download link.
 - `subject_id` of fastMRI breast scans has its leading zeros, as in the file names.
 - Scan parameters of CMRxRecon2024 (TR, TE, flip angle, FOV, matrix size) were those of a different
   subject for some scans, because subjects are numbered from `P001` in each of the three sets.
@@ -121,8 +139,6 @@ All notable changes to MRITestData.jl are documented here. The format follows
 
 ### Fixed
 
-- An unknown field name in the search overlay of the browser is shown as an error.
-- `mridata-browser` has `--help`, and unknown arguments are errors.
 - **fastMRI prostate and breast files were converted wrongly.** The 50 diffusion images of a
   prostate file, which differ in b-value and direction, were added up; they are now separate
   repetitions. In prostate T2 files the lines sampled by two averages counted twice; each line is
@@ -164,8 +180,6 @@ All notable changes to MRITestData.jl are documented here. The format follows
 
 ### Fixed
 
-- An unknown field name in the search overlay of the browser is shown as an error.
-- `mridata-browser` has `--help`, and unknown arguments are errors.
 - Range requests against pre-signed URLs retry transient failures. Synapse's S3 front
   answers a fraction of valid range requests with 403 AccessDenied, so a CMRxRecon download
   of many blocks almost always failed. A range request that fails with 403 or 5xx is now
@@ -198,8 +212,6 @@ All notable changes to MRITestData.jl are documented here. The format follows
 
 ### Fixed
 
-- An unknown field name in the search overlay of the browser is shown as an error.
-- `mridata-browser` has `--help`, and unknown arguments are errors.
 - `load_raw` fills in a missing receiver dwell time. The USC Speech exporter leaves
   `sample_time_us = 0` in every profile header, which made `AcquisitionData(raw)` (and any
   other consumer of the trajectory) fail with `ArgumentError: range step cannot be zero`;

@@ -141,7 +141,7 @@ function mridata_entry(card::AbstractDict)
         _field_strengths(get(card, "field_strength", nothing))...,
         location = FileLocation(mridata_url(card["id"]); access = REDIRECTING_URL),
         extra = [
-            key => card[key] for key in ("project", "coil_name", "contrasts", "repetitions", "upload_date")
+            key => key in _NUMERIC_EXTRA ? parse(Int, card[key]) : card[key] for key in ("project", "coil_name", "contrasts", "repetitions", "upload_date")
                 if haskey(card, key)
         ],
     )

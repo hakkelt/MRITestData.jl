@@ -93,7 +93,7 @@ function _cmrxrecon_entry(row, col)
         blood_signal_nulling = series.blood_signal_nulling,
         file_format = :matlab_v73,
         location = location,
-        extra = hardware_coils === nothing ? () : ("multi_coil_elements" => string(hardware_coils),),
+        extra = hardware_coils === nothing ? () : ("multi_coil_elements" => hardware_coils,),
     )
 end
 

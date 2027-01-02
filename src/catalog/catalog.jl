@@ -1,5 +1,5 @@
 # Source-specific metadata of an entry. Immutable, because entries are shared between queries.
-const ExtraMetadata = Base.ImmutableDict{String, String}
+const ExtraMetadata = Base.ImmutableDict{String, Union{String, Int}}
 
 """
     DatasetEntry
@@ -75,7 +75,7 @@ Entries come from the catalog. The constructor and the type `FileLocation` are i
 - `calibration::FileLocation`: a second file with separately acquired calibration lines.
 
 ## Other
-- `extra`: dictionary of strings with metadata that only this source has; see
+- `extra`: dictionary with metadata that only this source has, strings and integers; see
   [`Source`](@ref).
 """
 struct DatasetEntry
@@ -184,12 +184,6 @@ function Base.show(io::IO, e::DatasetEntry)
     end
     e.field_strength === nothing || print(io, ", ", e.field_strength, "T")
     return print(io, ")")
-end
-
-# A copy of `e` with some fields replaced.
-function _with(e::DatasetEntry; changes...)
-    fields = NamedTuple(f => getfield(e, f) for f in fieldnames(DatasetEntry))
-    return DatasetEntry(; fields..., changes...)
 end
 
 """

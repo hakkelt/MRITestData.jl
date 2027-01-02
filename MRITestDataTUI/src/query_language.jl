@@ -17,16 +17,23 @@
 abstract type QueryNode end
 
 # The right-hand side of `field = nothing` / `field != nothing` (also spelled `null`,
-# `missing`, `none`) — "the field carries no value". `:eq` matches missing entries,
+# `missing`) — "the field carries no value". `none` is not one of them, as it is a value of
+# `cardiac_sync`. `:eq` matches missing entries,
 # `:neq` matches the ones that have a value.
 struct _QMissing end
 const _QMISSING = _QMissing()
+
+# A number as it was typed. Fields that hold text, such as `subject_id`, are compared with the text.
+struct _QNumber
+    value::Float64
+    text::String
+end
 
 """
     QCmp(field, op, value)
 
 One `field OP value` comparison in a parsed query expression (see [`parse_query_expr`](@ref)).
-`op` is one of `:eq`, `:neq`, `:lt`, `:lte`, `:gt`, `:gte`; `value` is a `String`, `Float64`,
+`op` is one of `:eq`, `:neq`, `:lt`, `:lte`, `:gt`, `:gte`; `value` is a `String`, a `_QNumber`, a
 `Bool`, or the missing-value sentinel.
 """
 struct QCmp <: QueryNode
@@ -228,10 +235,10 @@ function _parse_cmp(p::_QParser)
         val_tok.text
     elseif val_tok.kind == :number
         n = _parse_number(val_tok.text)
-        n === nothing ? throw(QueryParseError("invalid numeric literal", val_tok.pos)) : n
+        n === nothing ? throw(QueryParseError("invalid numeric literal", val_tok.pos)) : _QNumber(n, val_tok.text)
     elseif val_tok.kind == :bareword
         lc = lowercase(val_tok.text)
-        if lc in ("nothing", "null", "missing", "none")
+        if lc in ("nothing", "null", "missing")
             _QMISSING           # sentinel: "field has no value"
         elseif lc == "true"
             true
@@ -268,7 +275,7 @@ const _QUERY_ENTRY_FIELDS = Dict(lowercase(String(f)) => f for f in fieldnames(D
 function _query_field_accessor(name::String, known_extra::Dict{String, String})
     key = lowercase(name)
     alias = get(_QUERY_FIELD_ALIASES, key, nothing)
-    alias === :__sampling && return e -> _sampling_value(e)
+    alias === :__sampling && return e -> (v = _sampling_value(e); v === nothing ? nothing : _fmt_sampling(v))
     alias !== nothing && return e -> getfield(e, alias)
     fsym = get(_QUERY_ENTRY_FIELDS, key, nothing)
     fsym !== nothing && return e -> getfield(e, fsym)
@@ -293,10 +300,9 @@ _query_str(v) = string(v)
 function _query_eq(v, lit::Bool)
     return v === lit
 end
-function _query_eq(v, lit::Real)
-    v isa Real || return false
-    vn = Float64(v)
-    return !isnan(vn) && vn == Float64(lit)
+function _query_eq(v, lit::_QNumber)
+    v isa Union{AbstractString, Symbol} && return _query_eq(v, lit.text)
+    return v isa Real && Float64(v) == lit.value
 end
 function _query_eq(v, lit::AbstractString)
     s = _query_str(v)
@@ -325,10 +331,8 @@ function _query_cmp(v, op::Symbol, lit)
     end
     # Ordering comparisons are numeric-only; a non-numeric literal or field value never
     # satisfies one (mirrors Tachikoma's `apply_filter` for `:numeric` columns).
-    lit isa Real || return false
-    vn = v isa Real ? Float64(v) : nothing
-    (vn === nothing || isnan(vn)) && return false
-    ln = Float64(lit)
+    lit isa _QNumber && v isa Real || return false
+    vn, ln = Float64(v), lit.value
     op == :lt && return vn < ln
     op == :lte && return vn <= ln
     op == :gt && return vn > ln

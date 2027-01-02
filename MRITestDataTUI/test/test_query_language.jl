@@ -1,6 +1,8 @@
 @testitem "query language: parser" begin
     using MRITestDataTUI: _QMISSING, parse_query_expr, QueryParseError, QCmp, QAnd, QOr
 
+    number(node) = node.value.value
+
     @testset "single comparison, every operator" begin
         for (txt, op) in
             [("a=1", :eq), ("a!=1", :neq), ("a<1", :lt), ("a<=1", :lte), ("a>1", :gt), ("a>=1", :gte)]
@@ -8,7 +10,7 @@
             @test node isa QCmp
             @test node.field == "a"
             @test node.op == op
-            @test node.value == 1.0
+            @test number(node) == 1.0
         end
     end
 
@@ -30,23 +32,23 @@
         @test parse_query_expr("a=bareword").value == "bareword"
         @test parse_query_expr("a=true").value === true
         @test parse_query_expr("a=false").value === false
-        @test parse_query_expr("a=-1.5").value == -1.5
+        @test number(parse_query_expr("a=-1.5")) == -1.5
         # missing-value sentinel, however spelled
-        for w in ("nothing", "null", "missing", "none", "NOTHING")
+        for w in ("nothing", "null", "missing", "NOTHING")
             @test parse_query_expr("a=$w").value === _QMISSING
         end
     end
 
     @testset "size suffixes on numeric literals" begin
-        @test parse_query_expr("size<100M").value == 100_000_000.0
-        @test parse_query_expr("size<=2GiB").value == 2.0 * 1024^3
-        @test parse_query_expr("size>500KB").value == 500_000.0
-        @test parse_query_expr("size<1.5G").value == 1.5e9
+        @test number(parse_query_expr("size<100M")) == 100_000_000.0
+        @test number(parse_query_expr("size<=2GiB")) == 2.0 * 1024^3
+        @test number(parse_query_expr("size>500KB")) == 500_000.0
+        @test number(parse_query_expr("size<1.5G")) == 1.5e9
         # a plain number is unchanged; a non-numeric word stays a bareword
-        @test parse_query_expr("frames>10").value == 10.0
+        @test number(parse_query_expr("frames>10")) == 10.0
         @test parse_query_expr("anatomy=knee").value == "knee"
         # a lone trailing 'T' is ignored so field strength works; 'P' is not a suffix
-        @test parse_query_expr("b0=3T").value == 3.0
+        @test number(parse_query_expr("b0=3T")) == 3.0
         @test parse_query_expr("a=3P").value == "3P"
     end
 
@@ -84,6 +86,18 @@ end
         b0 = search("b0=3")
         @test !isempty(b0)
         @test all(e -> e.field_strength == 3.0, b0)
+    end
+
+    @testset "values as they are displayed" begin
+        entries = find_datasets(offline = true)
+        # `none` is a value of `cardiac_sync`, not the lack of one.
+        @test length(search("cardiac_sync=none")) == count(e -> e.cardiac_sync === :none, entries) > 0
+        @test length(search("sampling='fully sampled'")) == count(e -> e.fully_sampled === true, entries)
+        @test !isempty(search("sampling=undersampled"))
+        # Text that looks like a number, and numbers in `extra`.
+        @test !isempty(search("subject_id=2022061001"))
+        @test length(search("contrasts=1")) == count(e -> get(e.extra, "contrasts", 0) == 1, entries) > 0
+        @test !isempty(search("contrasts>1"))
     end
 
     @testset "size comparison with a suffix" begin

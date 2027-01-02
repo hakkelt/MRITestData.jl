@@ -3,7 +3,8 @@
 
 using MRITestData
 using MRITestData: Access, DatasetEntry, FileLocation, PUBLIC_URL, REDIRECTING_URL, SIGNED_URL,
-    SYNAPSE_PARTS, TARGZ_MEMBER, TARXZ_MEMBER, WHOLE_FILE, ZIP_MEMBER, _archive_parts
+    SYNAPSE_PARTS, TARGZ_MEMBER, TARXZ_MEMBER, WHOLE_FILE, ZIP_MEMBER, _NUMERIC_EXTRA,
+    _archive_parts
 
 # ── Maps ───────────────────────────────────────────────────────────────
 # Text of a cell, "" when there is no such column.
@@ -204,7 +205,7 @@ function _entry_cells(e::DatasetEntry)
         append!(cells, _location_cells("calibration.", e.calibration))
         push!(cells, "calibration.size" => _cell_text(e.calibration.size))
     end
-    return append!(cells, sort!(["extra." * k => v for (k, v) in e.extra]))
+    return append!(cells, sort!(["extra." * k => _cell_text(v) for (k, v) in e.extra]))
 end
 
 """
