@@ -800,8 +800,8 @@ per-column filter/sort state (column indices move underneath it); an expression 
 keeps it.
 
 After selecting a dataset you are asked to confirm (`y`/`n`) and to choose a
-destination path. The default is a file in the current directory with the name of the
-dataset; press Enter to accept it. CMRxRecon downloads need a Synapse access token; if none is
+destination: a file name, or an existing folder. The default is a file in the current directory with
+the name of the dataset; press Enter to accept it. A file that exists is never replaced. CMRxRecon downloads need a Synapse access token; if none is
 configured you are prompted for one (stored in your settings for reuse).
 
 Returns the path of the downloaded file, or `nothing` if you quit without downloading.
@@ -831,26 +831,37 @@ function run_browser(; offline::Bool = false, filters...)
     request = model.request
     request === nothing && return nothing
 
-    println("\nDownloading to: $(request.dest)")
-    try
-        # The browser always names an explicit destination, so it downloads via `dir=`
-        # (which works even when no default download path has been configured) and then
-        # renames to the exact file name the user asked for.
-        dir = dirname(request.dest)
-        isempty(dir) && (dir = pwd())
-        got = download_original(request.entry; dir, progress = true)
-        if abspath(got) != abspath(request.dest)
-            mkpath(dirname(request.dest))
-            mv(got, request.dest; force = true)
-        end
+    dest = try
+        _download_to(request.dest, request.entry)
     catch err
         # A one-line summary for the terminal, then rethrow: an expired credential, a
         # missing token or a stale offset map all need the actual exception to diagnose.
         println("Download failed: $(sprint(showerror, err))")
         rethrow()
     end
-    println("Done — file at $(request.dest)")
-    return request.dest
+    println("Done — file at $(dest)")
+    return dest
+end
+
+# Download the files of `e` to `dest`, a file name or an existing folder. Files that exist are never
+# replaced. The files get their names in a temporary folder next to `dest`, so that an interrupted
+# download leaves nothing behind.
+function _download_to(dest::AbstractString, e::DatasetEntry; progress::Bool = true)
+    dest = abspath(expanduser(dest))
+    (isdir(dest) || isempty(basename(dest))) && (dest = joinpath(dest, basename(cache_path(e))))
+    ispath(dest) && error("$(dest) exists already, choose another name")
+    println("\nDownloading to: $(dest)")
+    mkpath(dirname(dest))
+    mktempdir(dirname(dest)) do tmp
+        got = download_original(e; dir = tmp, progress)
+        # A calibration file has the name of the main file with a suffix.
+        stem, new_stem = first(splitext(basename(got))), first(splitext(dest))
+        for name in readdir(dirname(got))
+            target = name == basename(got) ? dest : new_stem * chopprefix(name, stem)
+            mv(joinpath(dirname(got), name), target)
+        end
+    end
+    return dest
 end
 
 const _USAGE = """

@@ -110,6 +110,9 @@ All notable changes to MRITestData.jl are documented here. The format follows
 - Converted files state TR, TE, TI, flip angle, slice thickness, protocol and institution where they
   are known.
 - Ctrl-C stops a download.
+- The browser never replaces a file or deletes a folder: choosing an existing folder as the destination
+  deleted it with its content. `~` stands for the home directory, and the calibration file gets the
+  name of the main file.
 - Several processes can download or convert the same dataset at the same time.
 - `max_bytes` counts the calibration file, and is checked before anything is downloaded.
 - Catalogs can be read from a download directory without write permission.

@@ -407,3 +407,39 @@ end
     @test m.stage === :query
     @test contains(m.query_error, "anatomi")
 end
+
+@testitem "browser: a download never replaces or deletes files (offline)" begin
+    using MRITestData: DatasetEntry, FileLocation
+    using MRITestDataTUI: _download_to
+
+    withenv("XDG_CONFIG_HOME" => mktempdir(), "HOME" => mktempdir()) do
+        mktempdir() do tmp
+            source, calibration = joinpath(tmp, "source"), joinpath(tmp, "calibration")
+            write(source, "data")
+            write(calibration, "calib")
+            file(path) = FileLocation("file://" * path; size = filesize(path))
+            e = DatasetEntry(;
+                source = :cmrxrecon300, id = "A/P001/x", name = "x", file_format = :matlab_v73,
+                location = file(source), calibration = file(calibration),
+            )
+            get_file(dest) = redirect_stdout(() -> _download_to(dest, e; progress = false), devnull)
+
+            folder = joinpath(tmp, "results")
+            mkpath(folder)
+            write(joinpath(folder, "mine.txt"), "mine")
+            path = get_file(folder)
+            @test dirname(path) == folder && read(path, String) == "data"
+            @test read(joinpath(folder, "mine.txt"), String) == "mine"
+            @test length(readdir(folder)) == 3      # with the calibration file, and no other folder
+
+            @test_throws "exists already" get_file(joinpath(folder, "mine.txt"))
+            @test read(joinpath(folder, "mine.txt"), String) == "mine"
+
+            path = get_file(joinpath(tmp, "new", "scan.mat"))
+            @test sort(readdir(dirname(path))) == ["scan.mat", "scan_calib.mat"]
+            @test read(joinpath(dirname(path), "scan_calib.mat"), String) == "calib"
+
+            Sys.iswindows() || @test get_file("~/scan.mat") == joinpath(homedir(), "scan.mat")
+        end
+    end
+end
