@@ -48,7 +48,7 @@ const _OCMR_FOV = Dict("ali" => "with aliasing", "noa" => "no aliasing")
 const _OCMR_SUBJECT = Dict("vol" => :volunteer, "pat" => :patient)
 # `viw` (view) onto `orientation` — DICOM View Code Sequence (0054,0220); no cardiac-MR
 # Context Group exists (see docs/src/internals.md, Taxonomy design principles), so
-# these are local symbols from `ORIENTATIONS`.
+# these are local symbols from `allowed_values(:orientation)`.
 const _OCMR_VIEW = Dict("lax" => :long_axis, "sax" => :short_axis)
 
 # A coded column, or `nothing` when the column is absent or the cell is blank.

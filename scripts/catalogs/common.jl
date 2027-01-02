@@ -2,7 +2,7 @@
 # that the package reads (src/catalog/table.jl).
 
 using MRITestData
-using MRITestData: Access, DatasetEntry, FileLocation, PUBLIC_URL, REDIRECTING_URL, SIGNED_URL, SPLITS,
+using MRITestData: Access, DatasetEntry, FileLocation, PUBLIC_URL, REDIRECTING_URL, SIGNED_URL,
     SYNAPSE_PARTS, TARGZ_MEMBER, TARXZ_MEMBER, WHOLE_FILE, ZIP_MEMBER, _archive_parts
 
 # ── Maps ───────────────────────────────────────────────────────────────
@@ -71,7 +71,7 @@ end
     _normalize_split(s) -> Union{Symbol,Nothing}
 
 Map a source's own split/set vocabulary (`"train"`, `"multicoil_train"`, `"TrainingSet"`,
-`"validation"`, `"DemoData"`, `"gre"`, ...) onto [`SPLITS`](@ref). `nothing` when `s` is
+`"validation"`, `"DemoData"`, `"gre"`, ...) onto `allowed_values(:split)`. `nothing` when `s` is
 empty or unrecognised (never silently guessed).
 """
 function _normalize_split(s::AbstractString)
